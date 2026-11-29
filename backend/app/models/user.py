@@ -23,6 +23,8 @@ class User(Base):
     field_of_study = Column(String, nullable=True)
     education_level = Column(String, nullable=True)
     skills = Column(String, nullable=True)  # Comma-separated or JSON string
+    # Teacher/staff role asked for at sign-up, waiting for an admin to approve. NULL when nothing is pending.
+    requested_role = Column(String, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
 
 

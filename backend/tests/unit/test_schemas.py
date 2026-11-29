@@ -20,7 +20,7 @@ def test_user_create_valid_defaults_to_student():
 
 def test_user_create_rejects_bad_email():
     with pytest.raises(ValidationError):
-        UserCreate(email="not-an-email", full_name="A", password="pw")
+        UserCreate(email="not-an-email", full_name="A", password="pw123456")
 
 
 def test_user_create_requires_password_and_name():
@@ -31,6 +31,15 @@ def test_user_create_requires_password_and_name():
 def test_user_create_rejects_empty_password():
     with pytest.raises(ValidationError):
         UserCreate(email="a@b.com", full_name="A", password="")
+
+
+@pytest.mark.parametrize("password,ok", [("1234567", False), ("12345678", True), ("x" * 128, True), ("x" * 129, False)])
+def test_user_create_password_length(password, ok):
+    if ok:
+        assert UserCreate(email="a@b.com", full_name="A", password=password).password == password
+    else:
+        with pytest.raises(ValidationError):
+            UserCreate(email="a@b.com", full_name="A", password=password)
 
 
 def test_profile_update_all_optional():

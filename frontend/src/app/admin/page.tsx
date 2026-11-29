@@ -43,10 +43,11 @@ import { NotificationDropdown } from '@/components/NotificationDropdown';
 import { AlertSettingsModal } from '@/components/AlertSettingsModal';
 import { StaffAnalyticsView } from '@/components/StaffAnalyticsView';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { RoleGuard } from '@/components/RoleGuard';
 
 type AdminTab = 'overview' | 'crawlers' | 'moderation' | 'users' | 'analytics' | 'logs';
 
-export default function AdminPage() {
+function AdminPortal() {
   const [activeTab, setActiveTab] = useState<AdminTab>('overview');
   const [sources, setSources] = useState<ScraperSource[]>([]);
   const [logs, setLogs] = useState<ScraperLog[]>([]);
@@ -88,17 +89,49 @@ export default function AdminPage() {
     loadData();
   }, []);
 
+  const [decidingId, setDecidingId] = useState<number | null>(null);
+
+  // Any role update also settles a pending teacher/staff request on the server.
+  const saveRole = async (userId: number, newRole: UserRole) => {
+    const updated = await updateUserRole(userId, newRole);
+    setUsersList(prev => prev.map(u => (u.id === userId ? updated : u)));
+    return updated;
+  };
+
   const handleRoleChange = async (userId: number, newRole: UserRole) => {
     try {
-      await updateUserRole(userId, newRole);
-      setUsersList(prev => prev.map(u => u.id === userId ? { ...u, role: newRole } : u));
+      await saveRole(userId, newRole);
       toast.success('User role updated successfully', {
         description: `User role changed to ${newRole.toUpperCase()}`,
       });
-    } catch {
-      toast.error('Failed to update user role');
+    } catch (err) {
+      toast.error('Failed to update user role', {
+        description: err instanceof Error ? err.message : undefined,
+      });
     }
   };
+
+  const handleDecideRequest = async (user: User, approve: boolean) => {
+    if (!user.requested_role) return;
+    setDecidingId(user.id);
+    try {
+      // Approve = grant the requested role. Decline = keep the current role (clears the request).
+      await saveRole(user.id, approve ? user.requested_role : user.role);
+      toast.success(approve ? `${user.full_name} is now ${user.requested_role}` : 'Request declined', {
+        description: approve
+          ? 'The new access applies the next time they open the app.'
+          : `${user.full_name} keeps ${user.role} access.`,
+      });
+    } catch (err) {
+      toast.error("Couldn't save that decision", {
+        description: err instanceof Error ? err.message : undefined,
+      });
+    } finally {
+      setDecidingId(null);
+    }
+  };
+
+  const pendingUsers = usersList.filter(u => u.requested_role);
 
   const filteredUsers = usersList.filter(u => {
     const matchesRole = roleFilter === 'all' || u.role === roleFilter;
@@ -284,6 +317,14 @@ export default function AdminPage() {
             >
               <Users className="w-4 h-4" />
               <span>User Roles & RBAC</span>
+              {pendingUsers.length > 0 && (
+                <span
+                  className="ml-auto min-w-[20px] h-5 px-1.5 rounded-full bg-amber-400 text-slate-900 text-[10px] font-black flex items-center justify-center"
+                  title={`${pendingUsers.length} role request(s) waiting`}
+                >
+                  {pendingUsers.length}
+                </span>
+              )}
             </button>
 
             <button
@@ -649,6 +690,56 @@ export default function AdminPage() {
           )}
 
           {/* TAB 4: USERS & RBAC ROLES */}
+          {activeTab === 'users' && pendingUsers.length > 0 && (
+            <section
+              aria-labelledby="pending-requests-title"
+              className="bg-amber-50/70 rounded-2xl border border-amber-200 shadow-sm overflow-hidden mb-4"
+            >
+              <div className="px-4 py-3 border-b border-amber-200/80">
+                <h3 id="pending-requests-title" className="text-sm font-bold text-amber-900">
+                  Pending approvals ({pendingUsers.length})
+                </h3>
+                <p className="text-[11px] text-amber-800/80">
+                  These people asked for teacher or staff access at sign-up. They have student access until you decide.
+                </p>
+              </div>
+              <ul className="divide-y divide-amber-200/70 text-xs">
+                {pendingUsers.map(user => (
+                  <li key={user.id} className="px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="font-bold text-slate-900">
+                        {user.full_name}{' '}
+                        <span className="font-semibold text-slate-500">wants</span>{' '}
+                        <span className="uppercase text-amber-800">{user.requested_role}</span>
+                      </p>
+                      <p className="text-[11px] text-slate-500 truncate">
+                        {user.email}
+                        {user.field_of_study ? ` · ${user.field_of_study}` : ''}
+                      </p>
+                    </div>
+                    <div className="flex items-center space-x-2 shrink-0">
+                      <button
+                        onClick={() => handleDecideRequest(user, false)}
+                        disabled={decidingId === user.id}
+                        className="px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold disabled:opacity-50"
+                      >
+                        Decline
+                      </button>
+                      <button
+                        onClick={() => handleDecideRequest(user, true)}
+                        disabled={decidingId === user.id}
+                        className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold flex items-center space-x-1 disabled:opacity-50"
+                      >
+                        <Check className="w-3.5 h-3.5" />
+                        <span>Approve as {user.requested_role}</span>
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
           {activeTab === 'users' && (
             <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden space-y-4">
               <div className="p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -723,6 +814,11 @@ export default function AdminPage() {
                           >
                             <span>{user.role}</span>
                           </span>
+                          {user.requested_role && (
+                            <span className="ml-1.5 px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200 text-[10px] font-bold uppercase">
+                              Requested {user.requested_role}
+                            </span>
+                          )}
                         </td>
                         <td className="p-4">
                           <select
@@ -816,5 +912,14 @@ export default function AdminPage() {
         onCancel={() => setToDelete(null)}
       />
     </div>
+  );
+}
+
+// Admins only. The API enforces the same rule; this keeps others off a page that can't load for them.
+export default function AdminPage() {
+  return (
+    <RoleGuard allow={['admin']}>
+      <AdminPortal />
+    </RoleGuard>
   );
 }

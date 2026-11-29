@@ -155,5 +155,6 @@ def test_admin_manages_users_and_crawlers(http):
 
 def test_visitor_cannot_become_admin(http):
     email = f"e2e-eve-{time.time_ns()}@x.kh"
-    http.post("/auth/register", json={"email": email, "password": "x", "full_name": "Eve", "role": "admin"})
-    assert http.get("/auth/users", headers=login(http, email, "x")).status_code == 403
+    reg = http.post("/auth/register", json={"email": email, "password": "Eve12345", "full_name": "Eve", "role": "admin"})
+    assert reg.status_code == 200 and reg.json()["role"] == "student"
+    assert http.get("/auth/users", headers=login(http, email, "Eve12345")).status_code == 403

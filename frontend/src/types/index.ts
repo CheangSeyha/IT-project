@@ -13,6 +13,7 @@ export interface User {
   field_of_study?: string;
   education_level?: string;
   skills?: string;
+  requested_role?: UserRole | null; // teacher/staff asked for at sign-up, waiting for admin approval
   created_at?: string;
 }
 

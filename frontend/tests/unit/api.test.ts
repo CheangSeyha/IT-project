@@ -255,3 +255,56 @@ describe('deleteOpportunity error message', () => {
     expect(lastCall().url.pathname).toBe('/api/v1/opportunities/5');
   });
 });
+
+// ---------- Sprint 2: session + redirects ----------
+describe('safeNextPath', () => {
+  it.each([
+    ['/staff', '/staff'],
+    ['/opportunities/3?tab=x', '/opportunities/3?tab=x'],
+    [null, '/'],
+    ['', '/'],
+    ['https://evil.example', '/'],
+    ['//evil.example', '/'],
+    ['/\\evil.example', '/'],
+    ['javascript:alert(1)', '/'],
+  ])('%s -> %s', (input, expected) => {
+    expect(api.safeNextPath(input as string | null)).toBe(expected);
+  });
+});
+
+describe('fetchCurrentUser', () => {
+  it('returns null without calling the server when there is no token', async () => {
+    expect(await api.fetchCurrentUser()).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('returns the fresh user from /auth/me', async () => {
+    api.saveAuthSession('tok', student);
+    fetchMock.mockResolvedValueOnce(jsonResponse({ ...student, role: 'staff' }));
+    expect((await api.fetchCurrentUser())?.role).toBe('staff');
+    expect(lastCall().url.pathname).toBe('/api/v1/auth/me');
+    expect(lastCall().headers.Authorization).toBe('Bearer tok');
+  });
+
+  it('returns null for an expired token (401)', async () => {
+    api.saveAuthSession('tok', student);
+    fetchMock.mockResolvedValueOnce(jsonResponse({ detail: 'Authentication required' }, 401));
+    expect(await api.fetchCurrentUser()).toBeNull();
+  });
+
+  it('throws on server errors so nobody is logged out by an outage', async () => {
+    api.saveAuthSession('tok', student);
+    fetchMock.mockResolvedValueOnce(jsonResponse({}, 500));
+    await expect(api.fetchCurrentUser()).rejects.toThrow();
+  });
+});
+
+describe('registerUser validation errors', () => {
+  it('turns a 422 field-error list into a readable message', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse({
+      detail: [{ loc: ['body', 'password'], msg: 'String should have at least 8 characters', type: 'string_too_short' }],
+    }, 422));
+    await expect(api.registerUser({ email: 'a@b.c', password: 'short', full_name: 'A', role: 'student' }))
+      .rejects.toThrow('String should have at least 8 characters');
+  });
+});

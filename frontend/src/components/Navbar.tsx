@@ -192,6 +192,14 @@ export const Navbar: React.FC<NavbarProps> = ({
                   <span className="text-[9px] px-1.5 py-0.2 rounded-full bg-blue-100 text-blue-800 font-bold uppercase">
                     {currentUser.role}
                   </span>
+                  {currentUser.requested_role && (
+                    <span
+                      className="text-[9px] px-1.5 py-0.2 rounded-full bg-amber-100 text-amber-800 font-bold uppercase hidden sm:inline"
+                      title={`Your ${currentUser.requested_role} access is waiting for admin approval`}
+                    >
+                      {currentUser.requested_role} pending
+                    </span>
+                  )}
                 </Link>
 
                 {currentUser.role === 'admin' && (

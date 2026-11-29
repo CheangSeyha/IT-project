@@ -20,19 +20,77 @@ async def test_register_new_user(client):
 
 
 async def test_register_duplicate_email(client):
-    res = await client.post(f"{API}/register", json={"email": STUDENT, "password": "pw", "full_name": "Dup"})
+    res = await client.post(f"{API}/register", json={"email": STUDENT, "password": "pw123456", "full_name": "Dup"})
     assert res.status_code == 400
 
 
 async def test_register_invalid_email(client):
-    res = await client.post(f"{API}/register", json={"email": "bad", "password": "pw", "full_name": "X"})
+    res = await client.post(f"{API}/register", json={"email": "bad", "password": "pw123456", "full_name": "X"})
     assert res.status_code == 422
 
 
 async def test_register_cannot_create_admin(client):
     res = await client.post(f"{API}/register",
-                            json={"email": "eve@x.com", "password": "pw", "full_name": "Eve", "role": "admin"})
-    assert res.status_code != 200 or res.json()["role"] != "admin"
+                            json={"email": "eve@x.com", "password": "pw123456", "full_name": "Eve", "role": "admin"})
+    assert res.status_code == 200
+    body = res.json()
+    assert body["role"] == "student" and body["requested_role"] is None  # admin is never requestable
+
+
+# --- Sprint 2: teacher/staff need admin approval ---
+def signup(role, email=None):
+    return {"email": email or f"{role}-new@x.com", "password": "pw123456", "full_name": f"New {role}", "role": role}
+
+
+@pytest.mark.parametrize("role", ["teacher", "staff"])
+async def test_register_as_teacher_or_staff_waits_for_approval(client, role):
+    body = (await client.post(f"{API}/register", json=signup(role))).json()
+    assert body["role"] == "student" and body["requested_role"] == role
+
+    # Until approved, they cannot post verified listings.
+    headers = await auth_headers(client, body["email"], "pw123456")
+    res = await client.post("/api/v1/opportunities", headers=headers, json={
+        "title": "Sneaky", "organization": "X", "category": "job", "location_type": "local", "description": "d"})
+    assert res.status_code == 403
+    assert (await client.get(f"{API}/me", headers=headers)).json()["requested_role"] == role
+
+
+@pytest.mark.parametrize("role", ["student", "public"])
+async def test_register_self_service_roles_need_no_approval(client, role):
+    body = (await client.post(f"{API}/register", json=signup(role))).json()
+    assert body["role"] == role and body["requested_role"] is None
+
+
+@pytest.mark.parametrize("password", ["", "short", "1234567"])
+async def test_register_rejects_short_passwords(client, password):
+    res = await client.post(f"{API}/register", json={**signup("student"), "password": password})
+    assert res.status_code == 422
+
+
+async def test_admin_sees_pending_and_approves(client, admin_headers):
+    staff = (await client.post(f"{API}/register", json=signup("staff"))).json()
+    (await client.post(f"{API}/register", json=signup("student"))).json()
+
+    pending = (await client.get(f"{API}/users?pending=true", headers=admin_headers)).json()
+    assert [u["email"] for u in pending] == [staff["email"]]
+
+    res = await client.put(f"{API}/users/{staff['id']}/role", json={"role": "staff"}, headers=admin_headers)
+    assert res.json()["role"] == "staff" and res.json()["requested_role"] is None
+    assert (await client.get(f"{API}/users?pending=true", headers=admin_headers)).json() == []
+
+    # The approved role works on the user's next request.
+    headers = await auth_headers(client, staff["email"], "pw123456")
+    assert (await client.get("/api/v1/tracking/analytics", headers=headers)).status_code == 200
+
+
+async def test_admin_declines_by_keeping_current_role(client, admin_headers):
+    teacher = (await client.post(f"{API}/register", json=signup("teacher"))).json()
+    res = await client.put(f"{API}/users/{teacher['id']}/role", json={"role": "student"}, headers=admin_headers)
+    assert res.json()["role"] == "student" and res.json()["requested_role"] is None
+
+
+async def test_pending_filter_is_admin_only(client, student_headers):
+    assert (await client.get(f"{API}/users?pending=true", headers=student_headers)).status_code == 403
 
 
 # --- login ---
@@ -134,3 +192,10 @@ async def test_last_admin_cannot_demote_self(client, admin_headers):
     me = (await client.get(f"{API}/me", headers=admin_headers)).json()
     res = await client.put(f"{API}/users/{me['id']}/role", json={"role": "student"}, headers=admin_headers)
     assert res.status_code in (400, 409)
+
+
+# --- CORS comes from settings.CORS_ORIGINS ---
+@pytest.mark.parametrize("origin,allowed", [("http://localhost:3000", True), ("https://evil.example", False)])
+async def test_cors_preflight(client, origin, allowed):
+    res = await client.options(f"{API}/me", headers={"Origin": origin, "Access-Control-Request-Method": "GET"})
+    assert (res.headers.get("access-control-allow-origin") == origin) is allowed

@@ -5,12 +5,19 @@ const API = 'http://127.0.0.1:8010/api/v1';
 
 // The sign-in inputs have stable ids (and matching <label htmlFor>), so restyling
 // placeholders or copy doesn't break every test that needs a logged-in user.
-async function login(page: Page, email: string, password = 'password123') {
+async function submitLogin(page: Page, email: string, password: string) {
   await page.goto('/login');
   await page.locator('#signin-email').fill(email);
   await page.locator('#signin-password').fill(password);
   await page.locator('form').filter({ has: page.locator('#signin-email') })
     .locator('button[type="submit"]').click();
+}
+
+// Signs in and waits until the app has left /login, i.e. the session is stored.
+// (Waiting for a user's name is not enough: the login page's demo cards show those names too.)
+async function login(page: Page, email: string, password = 'password123') {
+  await submitLogin(page, email, password);
+  await page.waitForURL(url => !url.pathname.startsWith('/login'), { timeout: 15_000 });
 }
 
 const bookmarkSaved = (page: Page) =>
@@ -45,7 +52,7 @@ test.describe('visitor (not logged in)', () => {
 
 test.describe('login', () => {
   test('wrong password shows an error and stays on /login', async ({ page }) => {
-    await login(page, 'student@opphub.kh', 'wrong-password');
+    await submitLogin(page, 'student@opphub.kh', 'wrong-password');
     await expect(page.getByText('Invalid email or password')).toBeVisible();
     await expect(page).toHaveURL(/\/login/);
   });
@@ -128,14 +135,38 @@ test.describe('catalogue', () => {
   });
 });
 
-test.describe('known bugs (expected to fail until fixed)', () => {
-  test('FE-07: the sign-up form does not let anyone pick Staff', async ({ page }) => {
-    test.fail(true, 'FE-07: anyone can self-register as Teacher or Staff (fixed in Sprint 2)');
-    await page.goto('/login?mode=register');
-    // Wait for the sign-up form to finish animating in: checking that something is absent
-    // passes instantly on a half-loaded page.
-    await expect(page.getByText('Select Your Ecosystem Role *')).toBeVisible();
-    // The role picker is buttons, not a <select>, so look for the Staff button itself.
-    await expect(page.getByRole('button', { name: /Career Staff/ })).toHaveCount(0);
+// FE-07 (fixed in Sprint 2): Teacher/Staff sign-ups now wait for admin approval.
+test.describe('access control', () => {
+  test('choosing Staff at sign-up explains it needs admin approval', async ({ page }) => {
+    await page.goto('/login?mode=register&role=staff');
+    await expect(page.getByRole('note')).toContainText('need admin approval');
+  });
+
+  test('a Staff sign-up gets student access until an admin approves', async ({ request }) => {
+    const email = `pw-staff-${Date.now()}@x.kh`;
+    const res = await request.post(`${API}/auth/register`, {
+      data: { email, password: 'Staff12345', full_name: 'PW Staff', role: 'staff' },
+    });
+    const body = await res.json();
+    expect(body.role).toBe('student');
+    expect(body.requested_role).toBe('staff');
+  });
+
+  test('a logged-out visitor on /staff is sent to login and back', async ({ page }) => {
+    await page.goto('/staff');
+    await expect(page).toHaveURL(/\/login\?next=%2Fstaff/);
+    // Sign in on this page (not via login(), which would drop the ?next= parameter).
+    await page.locator('#signin-email').fill('staff@opphub.kh');
+    await page.locator('#signin-password').fill('password123');
+    await page.locator('form').filter({ has: page.locator('#signin-email') })
+      .locator('button[type="submit"]').click();
+    await expect(page).toHaveURL(/\/staff$/);
+  });
+
+  test('a student opening /admin is sent home', async ({ page }) => {
+    await login(page, 'student@opphub.kh');
+    await expect(page.getByText('Sokha Chan').first()).toBeVisible();
+    await page.goto('/admin');
+    await expect(page).toHaveURL(/\/$/);
   });
 });

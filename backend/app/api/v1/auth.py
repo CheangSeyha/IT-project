@@ -20,6 +20,10 @@ from app.schemas.user import (
 )
 
 router = APIRouter()
+
+# Roles anyone may pick at sign-up, and roles that need an admin to approve them.
+SELF_SERVICE_ROLES = {UserRole.STUDENT, UserRole.PUBLIC}
+APPROVAL_ROLES = {UserRole.TEACHER, UserRole.STAFF}
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl=f"{settings.API_V1_STR}/auth/login-form", auto_error=False)
 
 
@@ -69,12 +73,14 @@ async def register(user_in: UserCreate, db: AsyncSession = Depends(get_db)):
     if res.scalars().first():
         raise HTTPException(status_code=400, detail="Email already registered")
         
+    # Teacher/staff can post verified listings, so those start as student until an admin approves.
+    # Admin is never granted (or requested) through sign-up.
     new_user = User(
         email=user_in.email,
         hashed_password=get_password_hash(user_in.password),
         full_name=user_in.full_name,
-        # Admin accounts can only be granted by an existing admin.
-        role=UserRole.STUDENT if user_in.role == UserRole.ADMIN else user_in.role,
+        role=user_in.role if user_in.role in SELF_SERVICE_ROLES else UserRole.STUDENT,
+        requested_role=user_in.role.value if user_in.role in APPROVAL_ROLES else None,
         field_of_study=user_in.field_of_study,
         education_level=user_in.education_level,
         skills=user_in.skills,
@@ -159,12 +165,15 @@ async def update_alert_settings(
 async def list_users(
     role: Optional[UserRole] = Query(None, description="Filter by user role"),
     q: Optional[str] = Query(None, description="Search keyword in name or email"),
+    pending: Optional[bool] = Query(None, description="Only users waiting for teacher/staff approval"),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(require_role([UserRole.ADMIN])),
 ):
     query = select(User)
     if role:
         query = query.where(User.role == role)
+    if pending:
+        query = query.where(User.requested_role.isnot(None))
     if q:
         query = query.where(or_(User.email.ilike(f"%{q}%"), User.full_name.ilike(f"%{q}%")))
     query = query.order_by(User.id.asc())
@@ -188,6 +197,8 @@ async def update_user_role(
         if res.scalar_one() <= 1:
             raise HTTPException(status_code=400, detail="Cannot remove the last admin")
     user.role = role_in.role
+    # Any admin decision (approve, or keep the current role) settles a pending request.
+    user.requested_role = None
     await db.commit()
     await db.refresh(user)
     return user

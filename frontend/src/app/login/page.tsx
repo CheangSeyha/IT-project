@@ -27,12 +27,16 @@ import {
   Building2,
   Check,
 } from 'lucide-react';
-import { loginUser, registerUser, getStoredLanguage, saveStoredLanguage } from '@/services/api';
+import { loginUser, registerUser, getStoredLanguage, saveStoredLanguage, safeNextPath } from '@/services/api';
 import { Language } from '@/types';
+
+const PASSWORD_MIN_LENGTH = 8; // keep in sync with backend app/schemas/user.py
 
 function LoginContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  // Where to go after signing in, e.g. /login?next=/staff from a guarded page.
+  const nextPath = safeNextPath(searchParams.get('next'));
   const [authMode, setAuthMode] = useState<'signin' | 'register'>('signin');
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -98,7 +102,7 @@ function LoginContent() {
         }
       );
       setTimeout(() => {
-        router.push('/');
+        router.push(nextPath);
       }, 500);
     } catch {
       toast.error(
@@ -131,7 +135,7 @@ function LoginContent() {
         }
       );
       setTimeout(() => {
-        router.push('/');
+        router.push(nextPath);
       }, 500);
     } catch {
       toast.error(
@@ -157,9 +161,9 @@ function LoginContent() {
       return;
     }
 
-    if (registerData.password.length < 6) {
+    if (registerData.password.length < PASSWORD_MIN_LENGTH) {
       toast.error(
-        language === 'km' ? 'ពាក្យសម្ងាត់ត្រូវមានយ៉ាងតិច ៦ តួអក្សរ' : 'Password must be at least 6 characters'
+        language === 'km' ? 'ពាក្យសម្ងាត់ត្រូវមានយ៉ាងតិច ៨ តួអក្សរ' : `Password must be at least ${PASSWORD_MIN_LENGTH} characters`
       );
       return;
     }
@@ -175,21 +179,27 @@ function LoginContent() {
         education_level: registerData.educationLevel,
       });
       await loginUser(registerData.email, registerData.password);
+      const pendingRole = newUser.requested_role;
       toast.success(
         language === 'km' ? `បានបង្កើតគណនីសម្រាប់ ${newUser.full_name}!` : `Account created for ${newUser.full_name}!`,
         {
-          description:
-            language === 'km'
-              ? 'ប្រវត្តិរូបរបស់អ្នកត្រូវបានរក្សាទុក។ កំពុងប្តូរទៅទំព័រដើម...'
-              : 'Your profile has been saved. Redirecting to catalog...',
+          description: pendingRole
+            ? language === 'km'
+              ? 'សំណើរបស់អ្នកកំពុងរង់ចាំការអនុម័តពីអ្នកគ្រប់គ្រង។ ពេលនេះ អ្នកអាចប្រើគណនីជាសិស្សបាន។'
+              : `Your ${pendingRole} access is waiting for admin approval. Until then you have student access.`
+            : language === 'km'
+            ? 'ប្រវត្តិរូបរបស់អ្នកត្រូវបានរក្សាទុក។ កំពុងប្តូរទៅទំព័រដើម...'
+            : 'Your profile has been saved. Redirecting to catalog...',
+          duration: pendingRole ? 8000 : undefined,
         }
       );
       setTimeout(() => {
-        router.push('/');
+        router.push(nextPath);
       }, 500);
-    } catch {
+    } catch (err) {
       toast.error(
-        language === 'km' ? 'ការចុះឈ្មោះមិនបានសម្រេច។ សូមព្យាយាមម្តងទៀត។' : 'Registration failed. Please try again.'
+        language === 'km' ? 'ការចុះឈ្មោះមិនបានសម្រេច។ សូមព្យាយាមម្តងទៀត។' : 'Registration failed. Please try again.',
+        { description: err instanceof Error && err.message !== 'Registration failed' ? err.message : undefined }
       );
     } finally {
       setLoading(false);
@@ -681,6 +691,16 @@ function LoginContent() {
                           );
                         })}
                       </div>
+                      {(registerData.role === 'teacher' || registerData.role === 'staff') && (
+                        <p
+                          role="note"
+                          className="mt-2 px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-[11px] font-semibold text-amber-800 leading-relaxed"
+                        >
+                          {language === 'km'
+                            ? 'គណនីគ្រូ និងបុគ្គលិក ត្រូវការការអនុម័តពីអ្នកគ្រប់គ្រង។ អ្នកនឹងប្រើគណនីជាសិស្ស រហូតដល់ពេលត្រូវបានអនុម័ត។'
+                            : `${registerData.role === 'teacher' ? 'Teacher' : 'Staff'} accounts need admin approval before you can post verified listings. You'll have student access until then.`}
+                        </p>
+                      )}
                     </div>
 
                     {/* Full Name & Email */}
@@ -744,8 +764,9 @@ function LoginContent() {
                             setRegisterData((prev) => ({ ...prev, password: e.target.value }))
                           }
                           placeholder={
-                            language === 'km' ? 'យ៉ាងតិច ៦ តួអក្សរ' : 'Minimum 6 characters'
+                            language === 'km' ? 'យ៉ាងតិច ៨ តួអក្សរ' : `Minimum ${PASSWORD_MIN_LENGTH} characters`
                           }
+                          minLength={PASSWORD_MIN_LENGTH}
                           className="w-full bg-slate-50 border border-slate-200/90 rounded-2xl pl-12 pr-10 py-2 text-xs font-semibold text-slate-900 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all"
                           required
                         />
