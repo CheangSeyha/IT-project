@@ -1,6 +1,7 @@
 import pytest
 
 from tests.conftest import auth_headers, STAFF, TEACHER, STUDENT
+from tests.crawler_fakes import RSS
 
 API = "/api/v1/scrapers"
 SOURCE = {"name": "Test Board", "target_url": "https://example.com/jobs", "category": "job"}
@@ -29,7 +30,8 @@ async def test_list_sources(client, admin_headers):
     assert ids == sorted(ids) and len(ids) >= 1
 
 
-async def test_create_run_and_delete_source(client, admin_headers):
+async def test_create_run_and_delete_source(client, admin_headers, fake_web):
+    fake_web.add(SOURCE["target_url"], RSS, "application/rss+xml")
     src = (await client.post(f"{API}/sources", json=SOURCE, headers=admin_headers)).json()
     assert src["status"] == "active" and src["items_scraped_total"] == 0
     assert src["location_type"] == "local" and src["schedule_interval"] == "Every 6 hours"
@@ -64,6 +66,7 @@ async def test_logs_limited_to_20(client, admin_headers):
 
 
 async def test_health_metrics_match_sources(client, admin_headers):
+    await client.post(f"{API}/sources/1/run", headers=admin_headers)  # nothing is seeded: make one real log
     m = (await client.get(f"{API}/health-metrics", headers=admin_headers)).json()
     sources = (await client.get(f"{API}/sources", headers=admin_headers)).json()
     assert m["total_sources"] == len(sources)

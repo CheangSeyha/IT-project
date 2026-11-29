@@ -13,6 +13,7 @@ import {
   ApplicationStatus,
   ApplicationTrackerItem,
   OpportunityPage,
+  ScraperSourceInput,
 } from '@/types';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
@@ -594,13 +595,10 @@ export async function fetchScraperSources(): Promise<ScraperSource[]> {
   return await res.json();
 }
 
-export async function createScraperSource(data: {
-  name: string;
-  target_url: string;
-  category: string;
-  location_type?: string;
-  schedule_interval?: string;
-}): Promise<ScraperSource> {
+/** Only name, URL and category are required; the API fills in the other settings' defaults. */
+export async function createScraperSource(
+  data: Pick<ScraperSourceInput, 'name' | 'target_url' | 'category'> & Partial<ScraperSourceInput>
+): Promise<ScraperSource> {
   const res = await fetch(`${API_BASE_URL}/scrapers/sources`, {
     method: 'POST',
     headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
@@ -608,9 +606,27 @@ export async function createScraperSource(data: {
   });
 
   if (!res.ok) {
-    throw new Error('Failed to create scraper source');
+    const err = await res.json().catch(() => ({}));
+    throw new Error(errorDetail(err.detail) || 'Failed to create scraper source');
   }
 
+  return await res.json();
+}
+
+/** Change a source's settings, or pause/resume it with { status }. */
+export async function updateScraperSource(
+  sourceId: number,
+  changes: Partial<ScraperSourceInput> & { status?: ScraperSource['status'] }
+): Promise<ScraperSource> {
+  const res = await fetch(`${API_BASE_URL}/scrapers/sources/${sourceId}`, {
+    method: 'PUT',
+    headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify(changes),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(errorDetail(err.detail) || 'Failed to update scraper source');
+  }
   return await res.json();
 }
 

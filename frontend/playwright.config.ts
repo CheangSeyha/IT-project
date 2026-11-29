@@ -30,7 +30,8 @@ export default defineConfig({
       command: `"${PYTHON}" -m uvicorn app.main:app --host 127.0.0.1 --port ${API_PORT}`,
       cwd: BACKEND_DIR,
       url: `http://127.0.0.1:${API_PORT}/health`,
-      env: { DATABASE_URL: `sqlite+aiosqlite:///${E2E_DB}`, SECRET_KEY: 'e2e-secret' },
+      // CRAWLER_OFFLINE: browser tests must never crawl real websites.
+      env: { DATABASE_URL: `sqlite+aiosqlite:///${E2E_DB}`, SECRET_KEY: 'e2e-secret', CRAWLER_OFFLINE: '1' },
       reuseExistingServer: false,
       timeout: 60_000,
     },

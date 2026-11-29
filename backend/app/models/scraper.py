@@ -22,6 +22,12 @@ class ScraperSource(Base):
     last_run_at = Column(DateTime, nullable=True)
     status = Column(Enum(ScraperStatus), default=ScraperStatus.ACTIVE, nullable=False)
     items_scraped_total = Column(Integer, default=0)
+    # How to read the target URL: "rss" (RSS/Atom feed), "jsonld" (schema.org JobPosting data),
+    # or "auto" (feed if it looks like one, else JobPosting data).
+    parser = Column(String, default="auto", nullable=False)
+    # Optional regex for links on a listing page that lead to detail pages with JobPosting data.
+    detail_link_pattern = Column(String, nullable=True)
+    max_items = Column(Integer, default=20, nullable=False)
 
 
 class ScraperLog(Base):

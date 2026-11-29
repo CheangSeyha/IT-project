@@ -23,9 +23,13 @@ import {
   Bell,
   SlidersHorizontal,
   Users,
+  AlertTriangle,
+  XCircle,
+  Pause,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { ScraperSource, ScraperLog, Opportunity, NotificationItem, User, UserRole } from '@/types';
+import { ScraperSource, ScraperSourceInput, ScraperLog, Opportunity, NotificationItem, User, UserRole } from '@/types';
+import { timeAgo } from '@/lib/utils';
 import {
   fetchScraperSources,
   fetchScraperLogs,
@@ -34,6 +38,7 @@ import {
   fetchAdminUsers,
   updateUserRole,
   createScraperSource,
+  updateScraperSource,
   triggerScraperSource,
   updateOpportunity,
   deleteOpportunity,
@@ -153,13 +158,12 @@ function AdminPortal() {
     try {
       const newLog = await triggerScraperSource(id);
       setLogs(prev => [newLog, ...prev]);
-      // Reload sources so the totals and the success rate come from the server, not a local guess.
+      // Reload from the server: totals, success rate, status and the new listings.
       fetchScraperSources().then(setSources).catch(() => {});
-      toast.success('Crawler Spider Finished Successfully', {
-        description: `Found ${newLog.items_found} items, ${newLog.new_items} new normalized.`,
-      });
+      fetchAllOpportunities().then(res => setOpportunities(res.items)).catch(() => {});
+      announceRun(newLog);
     } catch {
-      toast.error('Crawler failed to run on server');
+      toast.error("Couldn't reach the server to start the crawl");
     } finally {
       setRunningId(null);
     }
@@ -169,13 +173,20 @@ function AdminPortal() {
   const handleRunAllScrapers = async () => {
     setRunningId(-1);
     try {
-      for (const s of sources) {
-        await triggerScraperSource(s.id).catch(() => {});
+      const runs: ScraperLog[] = [];
+      for (const s of sources.filter(src => src.status !== 'paused')) {
+        const result = await triggerScraperSource(s.id).catch(() => null);
+        if (result) runs.push(result);
       }
-      const [newSrcs, newLogs] = await Promise.all([fetchScraperSources(), fetchScraperLogs()]);
+      const [newSrcs, newLogs, opps] = await Promise.all([fetchScraperSources(), fetchScraperLogs(), fetchAllOpportunities()]);
       setSources(newSrcs);
       setLogs(newLogs);
-      toast.success('All Scrapers Executed');
+      setOpportunities(opps.items);
+      const failed = runs.filter(r => r.status === 'ERROR').length;
+      const added = runs.reduce((n, r) => n + r.new_items, 0);
+      (failed ? toast.warning : toast.success)(`Ran ${runs.length} source${runs.length === 1 ? '' : 's'}`, {
+        description: `${added} new listing${added === 1 ? '' : 's'}${failed ? `, ${failed} failed (see Logs)` : ''}.`,
+      });
     } catch {
       toast.error('Failed to execute all crawlers');
     } finally {
@@ -183,20 +194,21 @@ function AdminPortal() {
     }
   };
 
-  const handleAddSource = async (newSource: ScraperSource) => {
+  // Throws on failure so the modal stays open and shows the server's reason.
+  const handleAddSource = async (input: ScraperSourceInput) => {
+    const created = await createScraperSource(input);
+    setSources(prev => [...prev, created]);
+    toast.success('Crawler source added', { description: 'Use "Run" to crawl it now.' });
+  };
+
+  const handleTogglePause = async (source: ScraperSource) => {
+    const next = source.status === 'paused' ? 'active' : 'paused';
     try {
-      const created = await createScraperSource({
-        name: newSource.name,
-        target_url: newSource.target_url,
-        category: newSource.category,
-        location_type: newSource.location_type,
-        schedule_interval: newSource.schedule_interval,
-      });
-      setSources(prev => [...prev, created]);
-      toast.success('Target crawler URL added to pipeline');
-    } catch {
-      setSources(prev => [...prev, newSource]);
-      toast.info('Target crawler URL saved');
+      const updated = await updateScraperSource(source.id, { status: next });
+      setSources(prev => prev.map(s => (s.id === source.id ? { ...s, ...updated } : s)));
+      toast.success(next === 'paused' ? `${source.name} paused` : `${source.name} resumed`);
+    } catch (err) {
+      toast.error("Couldn't change the source", { description: err instanceof Error ? err.message : undefined });
     }
   };
 
@@ -468,7 +480,7 @@ function AdminPortal() {
                   <span className="text-xs font-medium text-slate-500 block">Deduplication Efficiency</span>
                   <span className="text-2xl font-black text-indigo-600 mt-1 block">{dedupEfficiency}</span>
                   <span className="text-[11px] text-slate-400 font-medium mt-1 block" title="The Run button records a simulated run until the real crawler is built.">
-                    Duplicates in crawler run logs (runs are simulated)
+                    Duplicates skipped across crawler runs
                   </span>
                 </div>
 
@@ -556,7 +568,10 @@ function AdminPortal() {
                     {filteredSources.map(source => (
                       <tr key={source.id} className="hover:bg-slate-50/70 transition-colors">
                         <td className="py-3.5 px-5">
-                          <span className="font-bold text-slate-900 block">{source.name}</span>
+                          <span className="font-bold text-slate-900 flex items-center gap-1.5">
+                            {source.name}
+                            <SourceStatus status={source.status} />
+                          </span>
                           <a
                             href={source.target_url}
                             target="_blank"
@@ -566,6 +581,10 @@ function AdminPortal() {
                             <span>{source.target_url}</span>
                             <ExternalLink className="w-2.5 h-2.5" />
                           </a>
+                          <span className="text-[10px] text-slate-400">
+                            {source.parser === 'rss' ? 'RSS / Atom feed' : source.parser === 'jsonld' ? 'JobPosting pages' : 'Auto-detect'}
+                            {' · up to '}{source.max_items} per run
+                          </span>
                         </td>
                         <td className="py-3.5 px-4 capitalize font-semibold">{source.category}</td>
                         <td className="py-3.5 px-4">
@@ -581,7 +600,9 @@ function AdminPortal() {
                           </span>
                         </td>
                         <td className="py-3.5 px-4 text-slate-600">{source.schedule_interval}</td>
-                        <td className="py-3.5 px-4 text-slate-500">{source.last_run_at || 'Pending'}</td>
+                        <td className="py-3.5 px-4 text-slate-500" title={source.last_run_at ? new Date(`${source.last_run_at}Z`).toLocaleString() : undefined}>
+                          {source.last_run_at ? timeAgo(source.last_run_at) : 'Never'}
+                        </td>
                         <td className="py-3.5 px-4 font-bold text-slate-900">{source.items_scraped_total}</td>
                         <td
                           className={`py-3.5 px-4 font-bold ${
@@ -591,7 +612,15 @@ function AdminPortal() {
                         >
                           {source.success_rate == null ? 'No runs' : `${source.success_rate}%`}
                         </td>
-                        <td className="py-3.5 px-5 text-right">
+                        <td className="py-3.5 px-5 text-right whitespace-nowrap">
+                          <button
+                            onClick={() => handleTogglePause(source)}
+                            className="mr-1.5 p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 border border-slate-200 inline-flex align-middle"
+                            title={source.status === 'paused' ? 'Resume scheduled runs' : 'Pause scheduled runs'}
+                            aria-label={source.status === 'paused' ? `Resume ${source.name}` : `Pause ${source.name}`}
+                          >
+                            {source.status === 'paused' ? <Play className="w-3 h-3" /> : <Pause className="w-3 h-3" />}
+                          </button>
                           <button
                             onClick={() => handleTriggerScraper(source.id)}
                             disabled={runningId === source.id}
@@ -600,12 +629,12 @@ function AdminPortal() {
                             {runningId === source.id ? (
                               <>
                                 <RefreshCw className="w-3 h-3 animate-spin" />
-                                <span>Ingesting...</span>
+                                <span>Crawling…</span>
                               </>
                             ) : (
                               <>
                                 <Play className="w-3 h-3" />
-                                <span>Run Spider</span>
+                                <span>Run now</span>
                               </>
                             )}
                           </button>
@@ -873,22 +902,30 @@ function AdminPortal() {
               </div>
 
               <div className="space-y-2.5">
+                {logs.length === 0 && (
+                  <p className="text-center text-slate-400 py-8">No crawler runs yet. Use &quot;Run now&quot; on a source.</p>
+                )}
                 {logs.map(log => (
                   <div
                     key={log.id}
                     className="flex flex-col sm:flex-row sm:items-center sm:justify-between p-3.5 rounded-xl bg-slate-50 border border-slate-100 text-xs"
                   >
-                    <div className="flex items-center space-x-2.5">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                      <div>
+                    <div className="flex items-start space-x-2.5 min-w-0">
+                      <RunStatusIcon status={log.status} />
+                      <div className="min-w-0">
                         <span className="font-bold text-slate-900">{log.source_name}</span>
-                        <span className="text-slate-400 block text-[11px]">{log.started_at}</span>
+                        <span className="text-slate-400 block text-[11px]" title={new Date(`${log.started_at}Z`).toLocaleString()}>
+                          {log.status} · {timeAgo(log.started_at)}
+                        </span>
+                        {log.error_message && (
+                          <span className="block text-[11px] text-rose-700 break-words mt-0.5">{log.error_message}</span>
+                        )}
                       </div>
                     </div>
                     <div className="flex items-center space-x-4 text-slate-600 mt-2 sm:mt-0 font-medium">
                       <span>Found: <strong className="text-slate-800">{log.items_found}</strong></span>
-                      <span>Normalized New: <strong className="text-emerald-700">{log.new_items}</strong></span>
-                      <span>Duplicates Deduplicated: <strong className="text-amber-700">{log.duplicates}</strong></span>
+                      <span>New: <strong className="text-emerald-700">{log.new_items}</strong></span>
+                      <span>Duplicates skipped: <strong className="text-amber-700">{log.duplicates}</strong></span>
                     </div>
                   </div>
                 ))}
@@ -928,5 +965,31 @@ export default function AdminPage() {
     <RoleGuard allow={['admin']}>
       <AdminPortal />
     </RoleGuard>
+  );
+}
+
+function announceRun(log: ScraperLog) {
+  const counts = `Found ${log.items_found}, ${log.new_items} new, ${log.duplicates} duplicate${log.duplicates === 1 ? '' : 's'} skipped.`;
+  if (log.status === 'SUCCESS') toast.success(`${log.source_name}: crawl finished`, { description: counts });
+  else if (log.status === 'PARTIAL') toast.warning(`${log.source_name}: some pages failed`, { description: `${counts} ${log.error_message ?? ''}` });
+  else toast.error(`${log.source_name}: crawl failed`, { description: log.error_message ?? 'Unknown error' });
+}
+
+function RunStatusIcon({ status }: { status: string }) {
+  if (status === 'SUCCESS') return <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" aria-label="Succeeded" />;
+  if (status === 'PARTIAL') return <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" aria-label="Partly failed" />;
+  return <XCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" aria-label="Failed" />;
+}
+
+function SourceStatus({ status }: { status: ScraperSource['status'] }) {
+  const style = {
+    active: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    paused: 'bg-slate-100 text-slate-600 border-slate-200',
+    error: 'bg-rose-50 text-rose-700 border-rose-200',
+  }[status];
+  return (
+    <span className={`px-1.5 py-0.5 rounded-full border text-[9px] font-bold uppercase ${style}`}>
+      {status === 'error' ? 'last run failed' : status}
+    </span>
   );
 }

@@ -43,10 +43,17 @@ def _add_missing_columns(sync_conn) -> list[str]:
     new_columns = {
         "opportunities": {"created_by": "INTEGER REFERENCES users(id) ON DELETE SET NULL"},
         "users": {"requested_role": "VARCHAR"},
+        "scraper_sources": {
+            "parser": "VARCHAR NOT NULL DEFAULT 'auto'",
+            "detail_link_pattern": "VARCHAR",
+            "max_items": "INTEGER NOT NULL DEFAULT 20",
+        },
     }
     added = []
     inspector = inspect(sync_conn)
     for table, columns in new_columns.items():
+        if not inspector.has_table(table):
+            continue  # create_all makes new tables with every column already
         existing = {c["name"] for c in inspector.get_columns(table)}
         for name, ddl in columns.items():
             if name not in existing:

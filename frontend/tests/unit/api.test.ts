@@ -400,3 +400,21 @@ describe('tracker and bookmark helpers', () => {
     expect(lastCall().url.pathname).toBe('/api/v1/tracking/bookmarks');
   });
 });
+
+// ---------- Sprint 5: crawler sources ----------
+describe('crawler source API', () => {
+  it('updateScraperSource PUTs the changes', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse({ id: 4, status: 'paused' }));
+    await api.updateScraperSource(4, { status: 'paused' });
+    const { url, init } = lastCall();
+    expect(url.pathname).toBe('/api/v1/scrapers/sources/4');
+    expect(init.method).toBe('PUT');
+    expect(JSON.parse(init.body as string)).toEqual({ status: 'paused' });
+  });
+
+  it('passes validation errors through', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse({ detail: 'Parser must be one of: auto, jsonld, rss' }, 422));
+    await expect(api.createScraperSource({ name: 'x', target_url: 'https://x', category: 'job', parser: 'rss' }))
+      .rejects.toThrow('Parser must be one of');
+  });
+});

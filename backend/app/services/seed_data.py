@@ -4,7 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.security import get_password_hash
 from app.models.user import User, UserRole
 from app.models.opportunity import Opportunity, OpportunityCategory, LocationType, WorkFormat
-from app.models.scraper import ScraperSource, ScraperLog, ScraperStatus
+from app.models.scraper import ScraperSource, ScraperStatus
 from app.models.tracking import CuratedCollection
 
 
@@ -401,83 +401,45 @@ async def seed_initial_data(db: AsyncSession, backfill_owners: bool = False):
     ]
     db.add_all(opportunities)
 
-    # 3. Seed Scraper Sources
+    # 3. Seed crawler sources: real, crawlable feeds/pages (checked against each site's robots.txt).
+    #    No run history is seeded: the logs only ever show real runs.
     sources = [
         ScraperSource(
-            name="CamHR Career Portal",
-            target_url="https://www.camhr.com/jobs",
+            name="JobNet Cambodia",
+            target_url="https://www.jobnet.com.kh/jobs-in-cambodia",
             category="job",
             location_type="local",
             schedule_interval="Every 6 hours",
-            last_run_at=now - timedelta(hours=2),
+            parser="jsonld",  # each job page carries schema.org JobPosting data
+            detail_link_pattern=r"^/job/[^/]+/\d+$",
+            max_items=20,
             status=ScraperStatus.ACTIVE,
-            items_scraped_total=142,
+            items_scraped_total=0,
         ),
         ScraperSource(
-            name="BongThom Classifieds & NGO Careers",
-            target_url="https://www.bongthom.com/jobs",
-            category="job",
-            location_type="local",
-            schedule_interval="Every 6 hours",
-            last_run_at=now - timedelta(hours=3),
-            status=ScraperStatus.ACTIVE,
-            items_scraped_total=98,
-        ),
-        ScraperSource(
-            name="CADT & University Tech Notices",
-            target_url="https://cadt.edu.kh/announcements",
-            category="upskilling",
-            location_type="local",
+            name="Scholars4Dev",
+            target_url="https://www.scholars4dev.com/feed/",
+            category="scholarship",
+            location_type="international",
             schedule_interval="Daily",
-            last_run_at=now - timedelta(hours=14),
+            parser="rss",
+            max_items=20,
             status=ScraperStatus.ACTIVE,
-            items_scraped_total=35,
+            items_scraped_total=0,
         ),
         ScraperSource(
-            name="UK Chevening Cambodia Board",
-            target_url="https://www.chevening.org/scholarship/cambodia/",
+            name="Opportunity Desk",
+            target_url="https://opportunitydesk.org/feed/",
             category="scholarship",
             location_type="international",
-            schedule_interval="Weekly",
-            last_run_at=now - timedelta(days=2),
+            schedule_interval="Daily",
+            parser="rss",
+            max_items=20,
             status=ScraperStatus.ACTIVE,
-            items_scraped_total=12,
-        ),
-        ScraperSource(
-            name="Embassy of Japan MEXT Gateway",
-            target_url="https://www.kh.emb-japan.go.jp/itpr_en/mext_postgrad.html",
-            category="scholarship",
-            location_type="international",
-            schedule_interval="Weekly",
-            last_run_at=now - timedelta(days=3),
-            status=ScraperStatus.ACTIVE,
-            items_scraped_total=18,
+            items_scraped_total=0,
         ),
     ]
     db.add_all(sources)
-
-    # 4. Seed Scraper Logs
-    logs = [
-        ScraperLog(
-            source_name="CamHR Career Portal",
-            started_at=now - timedelta(hours=2, minutes=10),
-            finished_at=now - timedelta(hours=2),
-            status="SUCCESS",
-            items_found=24,
-            new_items=5,
-            duplicates=19,
-        ),
-        ScraperLog(
-            source_name="BongThom Classifieds",
-            started_at=now - timedelta(hours=3, minutes=15),
-            finished_at=now - timedelta(hours=3),
-            status="SUCCESS",
-            items_found=18,
-            new_items=4,
-            duplicates=14,
-        ),
-    ]
-    db.add_all(logs)
 
     await db.commit()
 
