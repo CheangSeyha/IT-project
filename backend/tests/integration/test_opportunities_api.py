@@ -140,5 +140,79 @@ async def test_delete(client, admin_headers, student_headers):
 
 
 async def test_teacher_cannot_delete_crawled_listing(client, teacher_headers):
-    crawled = next(i for i in await all_items(client) if i["source_name"] != "OppHub Verified Listing")
+    crawled = next(i for i in await all_items(client) if i["created_by"] is None)
     assert (await client.delete(f"{API}/{crawled['id']}", headers=teacher_headers)).status_code == 403
+    assert (await client.put(f"{API}/{crawled['id']}", json={"title": "x"}, headers=teacher_headers)).status_code == 403
+
+
+# --- Ownership (Sprint 1) ---
+async def me(client, headers):
+    return (await client.get("/api/v1/auth/me", headers=headers)).json()
+
+
+@pytest.mark.parametrize("who", [TEACHER, STAFF])
+async def test_poster_can_edit_and_delete_own_listing(client, who):
+    headers = await auth_headers(client, who)
+    opp = (await client.post(API, json=new_opportunity(source_name="Faculty Academic Bulletin"), headers=headers)).json()
+    assert opp["created_by"] == (await me(client, headers))["id"]
+
+    res = await client.put(f"{API}/{opp['id']}", json={"title": "Edited", "deadline": "2027-01-31T23:59:59"}, headers=headers)
+    assert res.status_code == 200
+    assert res.json()["title"] == "Edited" and res.json()["deadline"].startswith("2027-01-31")
+
+    assert (await client.delete(f"{API}/{opp['id']}", headers=headers)).status_code == 200
+    assert (await client.get(f"{API}/{opp['id']}")).status_code == 404
+
+
+async def test_poster_cannot_touch_someone_elses_listing(client, teacher_headers, staff_headers):
+    staff_opp = (await client.post(API, json=new_opportunity(), headers=staff_headers)).json()
+    res = await client.put(f"{API}/{staff_opp['id']}", json={"title": "Hijacked"}, headers=teacher_headers)
+    assert res.status_code == 403
+    assert res.json()["detail"] == "You can only change listings you posted"
+    assert (await client.delete(f"{API}/{staff_opp['id']}", headers=teacher_headers)).status_code == 403
+    assert (await client.get(f"{API}/{staff_opp['id']}")).json()["title"] == "Test Backend Intern"
+
+
+async def test_admin_can_manage_any_listing(client, teacher_headers, admin_headers):
+    opp = (await client.post(API, json=new_opportunity(), headers=teacher_headers)).json()
+    assert (await client.put(f"{API}/{opp['id']}", json={"title": "Moderated"}, headers=admin_headers)).status_code == 200
+    assert (await client.delete(f"{API}/{opp['id']}", headers=admin_headers)).status_code == 200
+
+
+async def test_created_by_cannot_be_spoofed(client, teacher_headers, admin_headers):
+    admin_id = (await me(client, admin_headers))["id"]
+    opp = (await client.post(API, json=new_opportunity(created_by=admin_id), headers=teacher_headers)).json()
+    assert opp["created_by"] == (await me(client, teacher_headers))["id"]
+    res = await client.put(f"{API}/{opp['id']}", json={"created_by": admin_id}, headers=teacher_headers)
+    assert res.json()["created_by"] != admin_id
+
+
+async def test_non_admin_cannot_change_verification(client, teacher_headers, admin_headers):
+    opp = (await client.post(API, json=new_opportunity(), headers=teacher_headers)).json()
+    res = await client.put(f"{API}/{opp['id']}", json={"is_verified": False}, headers=teacher_headers)
+    assert res.json()["is_verified"] is True
+    res = await client.put(f"{API}/{opp['id']}", json={"is_verified": False}, headers=admin_headers)
+    assert res.json()["is_verified"] is False
+
+
+async def test_mine_lists_only_my_postings(client, teacher_headers, staff_headers):
+    mine = (await client.post(API, json=new_opportunity(title="Mine"), headers=teacher_headers)).json()
+    (await client.post(API, json=new_opportunity(title="Not mine"), headers=staff_headers)).json()
+    teacher_id = (await me(client, teacher_headers))["id"]
+
+    res = await client.get(f"{API}/mine", headers=teacher_headers)
+    assert res.status_code == 200
+    items = res.json()
+    assert items[0]["id"] == mine["id"]  # newest first
+    assert all(i["created_by"] == teacher_id for i in items)
+    assert "Not mine" not in {i["title"] for i in items}
+
+
+async def test_seeded_faculty_listings_belong_to_the_teacher(client, teacher_headers):
+    items = (await client.get(f"{API}/mine", headers=teacher_headers)).json()
+    assert items and all(i["source_name"] == "Faculty Academic Bulletin" for i in items)
+
+
+async def test_mine_requires_poster_role(client, student_headers):
+    assert (await client.get(f"{API}/mine")).status_code == 401
+    assert (await client.get(f"{API}/mine", headers=student_headers)).status_code == 403

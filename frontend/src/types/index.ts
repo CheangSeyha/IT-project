@@ -44,6 +44,7 @@ export interface Opportunity {
   source_url: string;
   source_name: string;
   is_verified: boolean;
+  created_by?: number | null; // user id of the poster; null for crawled listings
   is_bookmarked?: boolean;
   created_at: string;
   updated_at?: string;

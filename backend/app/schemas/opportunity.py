@@ -56,6 +56,7 @@ class OpportunityUpdate(BaseModel):
 
 class OpportunityResponse(OpportunityBase):
     id: int
+    created_by: Optional[int] = None
     created_at: datetime
     updated_at: datetime
     is_bookmarked: bool = False

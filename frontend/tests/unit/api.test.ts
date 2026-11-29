@@ -229,3 +229,29 @@ describe('scrapers', () => {
     await expect(api.createScraperSource({ name: 'n', target_url: 'u', category: 'job' })).rejects.toThrow();
   });
 });
+
+// ---------- Sprint 1: my postings ----------
+describe('fetchMyOpportunities', () => {
+  it('GETs /opportunities/mine with the auth token', async () => {
+    api.saveAuthSession('tok', student);
+    fetchMock.mockResolvedValueOnce(jsonResponse([makeOpportunity({ created_by: 2 })]));
+    const items = await api.fetchMyOpportunities();
+    const { url, headers } = lastCall();
+    expect(url.pathname).toBe('/api/v1/opportunities/mine');
+    expect(headers.Authorization).toBe('Bearer tok');
+    expect(items[0].created_by).toBe(2);
+  });
+
+  it('throws the server reason so the error state can show it', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse({ detail: 'Authentication required' }, 401));
+    await expect(api.fetchMyOpportunities()).rejects.toThrow('Authentication required');
+  });
+});
+
+describe('deleteOpportunity error message', () => {
+  it('passes the 403 reason through', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse({ detail: 'You can only change listings you posted' }, 403));
+    await expect(api.deleteOpportunity(5)).rejects.toThrow('You can only change listings you posted');
+    expect(lastCall().url.pathname).toBe('/api/v1/opportunities/5');
+  });
+});

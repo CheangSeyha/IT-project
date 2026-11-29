@@ -35,11 +35,13 @@ export default defineConfig({
       timeout: 60_000,
     },
     {
-      command: 'npm run dev -- --port 3000',
+      // CI tests a production build: `next dev` compiles each page on first visit, which made
+      // the first test of every page slow enough to time out on GitHub's runners.
+      command: process.env.CI ? 'npm run build && npm run start -- --port 3000' : 'npm run dev -- --port 3000',
       url: WEB_URL,
-      env: { NEXT_PUBLIC_API_URL: `http://127.0.0.1:${API_PORT}/api/v1` },
+      env: { NEXT_PUBLIC_API_URL: `http://127.0.0.1:${API_PORT}/api/v1`, NEXT_TELEMETRY_DISABLED: '1' },
       reuseExistingServer: !process.env.CI,
-      timeout: 120_000,
+      timeout: process.env.CI ? 300_000 : 120_000,
     },
   ],
 });

@@ -1,5 +1,5 @@
 from datetime import datetime, timedelta
-from typing import Optional
+from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select, func, or_, and_
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -17,7 +17,17 @@ from app.schemas.opportunity import (
 )
 
 router = APIRouter()
-MANUAL_SOURCE_NAME = "OppHub Verified Listing"
+POSTER_ROLES = [UserRole.TEACHER, UserRole.STAFF, UserRole.ADMIN]
+
+
+async def get_manageable_opportunity(db: AsyncSession, opportunity_id: int, user: User) -> Opportunity:
+    """Load a listing the user may edit or delete: admins any, others only their own."""
+    opp = await db.get(Opportunity, opportunity_id)
+    if not opp:
+        raise HTTPException(status_code=404, detail="Opportunity not found")
+    if user.role != UserRole.ADMIN and opp.created_by != user.id:
+        raise HTTPException(status_code=403, detail="You can only change listings you posted")
+    return opp
 
 
 @router.get("", response_model=OpportunityListResponse)
@@ -115,6 +125,19 @@ async def get_opportunity_counts(
     return counts
 
 
+@router.get("/mine", response_model=List[OpportunityResponse])
+async def list_my_opportunities(
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_role(POSTER_ROLES)),
+):
+    res = await db.execute(
+        select(Opportunity)
+        .where(Opportunity.created_by == current_user.id)
+        .order_by(Opportunity.created_at.desc(), Opportunity.id.desc())
+    )
+    return [OpportunityResponse.from_orm(o) for o in res.scalars().all()]
+
+
 @router.get("/{opportunity_id}", response_model=OpportunityResponse)
 async def get_opportunity(
     opportunity_id: int,
@@ -140,11 +163,11 @@ async def get_opportunity(
 async def create_opportunity(
     opp_in: OpportunityCreate,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(require_role([UserRole.TEACHER, UserRole.STAFF, UserRole.ADMIN])),
+    current_user: User = Depends(require_role(POSTER_ROLES)),
 ):
-    new_opp = Opportunity(**opp_in.dict())
-    if current_user.role in [UserRole.TEACHER, UserRole.STAFF, UserRole.ADMIN]:
-        new_opp.is_verified = True
+    # Only trusted roles can post, so their listings are verified by default.
+    new_opp = Opportunity(**opp_in.dict(), created_by=current_user.id)
+    new_opp.is_verified = True
     db.add(new_opp)
     await db.commit()
     await db.refresh(new_opp)
@@ -156,14 +179,14 @@ async def update_opportunity(
     opportunity_id: int,
     opp_in: OpportunityUpdate,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(require_role([UserRole.TEACHER, UserRole.STAFF, UserRole.ADMIN])),
+    current_user: User = Depends(require_role(POSTER_ROLES)),
 ):
-    res = await db.execute(select(Opportunity).where(Opportunity.id == opportunity_id))
-    opp = res.scalars().first()
-    if not opp:
-        raise HTTPException(status_code=404, detail="Opportunity not found")
+    opp = await get_manageable_opportunity(db, opportunity_id, current_user)
 
     update_data = opp_in.dict(exclude_unset=True)
+    if current_user.role != UserRole.ADMIN:
+        # Verification is an admin moderation decision.
+        update_data.pop("is_verified", None)
     for field, val in update_data.items():
         setattr(opp, field, val)
     opp.updated_at = datetime.utcnow()
@@ -177,15 +200,9 @@ async def update_opportunity(
 async def delete_opportunity(
     opportunity_id: int,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(require_role([UserRole.TEACHER, UserRole.STAFF, UserRole.ADMIN])),
+    current_user: User = Depends(require_role(POSTER_ROLES)),
 ):
-    res = await db.execute(select(Opportunity).where(Opportunity.id == opportunity_id))
-    opp = res.scalars().first()
-    if not opp:
-        raise HTTPException(status_code=404, detail="Opportunity not found")
-    # Crawled listings come from external sources; only admins may remove them.
-    if current_user.role != UserRole.ADMIN and opp.source_name != MANUAL_SOURCE_NAME:
-        raise HTTPException(status_code=403, detail="Only admins can delete crawled listings")
+    opp = await get_manageable_opportunity(db, opportunity_id, current_user)
 
     await db.delete(opp)
     await db.commit()

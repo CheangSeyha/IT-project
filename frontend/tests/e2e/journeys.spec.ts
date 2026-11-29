@@ -3,13 +3,18 @@ import { test, expect, type Page } from '@playwright/test';
 
 const API = 'http://127.0.0.1:8010/api/v1';
 
+// The sign-in inputs have stable ids (and matching <label htmlFor>), so restyling
+// placeholders or copy doesn't break every test that needs a logged-in user.
 async function login(page: Page, email: string, password = 'password123') {
   await page.goto('/login');
-  await page.getByPlaceholder('e.g. student@opphub.kh').fill(email);
-  await page.getByPlaceholder('Enter your password').fill(password);
-  await page.locator('form').filter({ has: page.getByPlaceholder('e.g. student@opphub.kh') })
+  await page.locator('#signin-email').fill(email);
+  await page.locator('#signin-password').fill(password);
+  await page.locator('form').filter({ has: page.locator('#signin-email') })
     .locator('button[type="submit"]').click();
 }
+
+const bookmarkSaved = (page: Page) =>
+  page.waitForResponse(r => r.url().includes('/tracking/bookmarks/') && r.request().method() === 'POST' && r.ok());
 
 const card = (page: Page, title: string) =>
   page.locator('#work-catalog').locator('div.group', { hasText: title }).first();
@@ -63,12 +68,17 @@ test.describe('student journey', () => {
 
   test('bookmark is saved on the server and survives a reload', async ({ page }) => {
     const target = card(page, 'Chevening Master\'s Scholarship 2027');
-    await target.getByTitle('Save Bookmark').click();
+    // The icon flips before the server answers (optimistic UI), so wait for the save itself;
+    // reloading earlier can cancel the request and lose the bookmark.
+    await Promise.all([bookmarkSaved(page), target.getByTitle('Save Bookmark').click()]);
     await expect(target.getByTitle('Remove Bookmark')).toBeVisible();
     await page.reload();
     await expect(card(page, 'Chevening Master\'s Scholarship 2027').getByTitle('Remove Bookmark')).toBeVisible();
     // clean up
-    await card(page, 'Chevening Master\'s Scholarship 2027').getByTitle('Remove Bookmark').click();
+    await Promise.all([
+      bookmarkSaved(page),
+      card(page, 'Chevening Master\'s Scholarship 2027').getByTitle('Remove Bookmark').click(),
+    ]);
   });
 
   test('track a listing and move it through the pipeline', async ({ page }) => {
@@ -79,12 +89,13 @@ test.describe('student journey', () => {
     await select.selectOption('interviewing');
     await expect(page.getByText('1 Interviewing')).toBeVisible();
 
-    // the change reached the backend
+    // the change reached the backend (the app saves in the background, so poll briefly)
     const token = await page.evaluate(() => localStorage.getItem('opphub_token'));
-    const res = await page.request.get(`${API}/tracking/applications`, { headers: { Authorization: `Bearer ${token}` } });
-    const apps = await res.json();
-    expect(apps.some((a: { status: string; opportunity: { title: string } }) =>
-      a.status === 'interviewing' && a.opportunity.title === title)).toBe(true);
+    await expect.poll(async () => {
+      const res = await page.request.get(`${API}/tracking/applications`, { headers: { Authorization: `Bearer ${token}` } });
+      const apps: { status: string; opportunity: { title: string } }[] = await res.json();
+      return apps.some(a => a.status === 'interviewing' && a.opportunity.title === title);
+    }, { timeout: 10_000 }).toBe(true);
   });
 });
 
@@ -106,17 +117,25 @@ test.describe('role pages', () => {
   });
 });
 
-test.describe('known bugs (expected to fail until fixed)', () => {
-  test('FE-01: the catalogue shows every listing, not only the first 10', async ({ page, request }) => {
-    test.fail(true, 'FE-01: frontend never requests more than the first page of 10');
+test.describe('catalogue', () => {
+  // FE-01 (fixed): the frontend now asks for up to 100 listings, not the API's default page of 10.
+  // Above 100 listings this needs real pagination.
+  test('shows every listing (up to 100), not only the first 10', async ({ page, request }) => {
     const total = (await (await request.get(`${API}/opportunities`)).json()).total;
+    expect(total).toBeGreaterThan(10);
     await page.goto('/');
     await expect(page.getByText(/Showing/).first()).toContainText(String(total), { timeout: 10_000 });
   });
+});
 
-  test('FE-07: the sign-up form does not offer Teacher/Staff roles', async ({ page }) => {
-    test.fail(true, 'FE-07: anyone can self-register as Teacher or Staff');
+test.describe('known bugs (expected to fail until fixed)', () => {
+  test('FE-07: the sign-up form does not let anyone pick Staff', async ({ page }) => {
+    test.fail(true, 'FE-07: anyone can self-register as Teacher or Staff (fixed in Sprint 2)');
     await page.goto('/login?mode=register');
-    await expect(page.locator('option[value="staff"]')).toHaveCount(0, { timeout: 5_000 });
+    // Wait for the sign-up form to finish animating in: checking that something is absent
+    // passes instantly on a half-loaded page.
+    await expect(page.getByText('Select Your Ecosystem Role *')).toBeVisible();
+    // The role picker is buttons, not a <select>, so look for the Staff button itself.
+    await expect(page.getByRole('button', { name: /Career Staff/ })).toHaveCount(0);
   });
 });

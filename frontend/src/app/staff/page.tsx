@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
 import {
@@ -8,48 +8,77 @@ import {
   BarChart3,
   Plus,
   ArrowLeft,
-  Building,
-  Calendar,
-  MapPin,
-  ExternalLink,
-  Trash2,
   FileCheck2,
 } from 'lucide-react';
-import { Opportunity, FilterState } from '@/types';
-import { fetchOpportunities, deleteOpportunity } from '@/services/api';
+import { Opportunity } from '@/types';
+import { fetchMyOpportunities, deleteOpportunity } from '@/services/api';
 import { Navbar } from '@/components/Navbar';
 import { StaffAnalyticsView } from '@/components/StaffAnalyticsView';
 import { StaffPostModal } from '@/components/StaffPostModal';
+import { MyPostingsList, LoadState } from '@/components/MyPostingsList';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 
 export default function StaffPage() {
   const [activeTab, setActiveTab] = useState<'analytics' | 'postings'>('analytics');
   const [showPostModal, setShowPostModal] = useState(false);
-  const [institutionalOpps, setInstitutionalOpps] = useState<Opportunity[]>([]);
+  const [editing, setEditing] = useState<Opportunity | null>(null);
+  const [myPostings, setMyPostings] = useState<Opportunity[]>([]);
+  const [loadState, setLoadState] = useState<LoadState>('loading');
+  const [loadError, setLoadError] = useState('');
+  const [toDelete, setToDelete] = useState<Opportunity | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
-  useEffect(() => {
-    fetchOpportunities({ verifiedOnly: true } as Partial<FilterState> as FilterState)
-      .then(res => {
-        if (res && res.items && res.items.length > 0) {
-          setInstitutionalOpps(res.items.filter(o => o.is_verified));
-        }
-      })
-      .catch(() => {});
+  const loadMyPostings = useCallback(async () => {
+    setLoadState('loading');
+    try {
+      setMyPostings(await fetchMyOpportunities());
+      setLoadState('ready');
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : '');
+      setLoadState('error');
+    }
   }, []);
 
+  useEffect(() => {
+    loadMyPostings();
+  }, [loadMyPostings]);
+
+  const openCreate = () => {
+    setEditing(null);
+    setShowPostModal(true);
+  };
+
+  const openEdit = (opp: Opportunity) => {
+    setEditing(opp);
+    setShowPostModal(true);
+  };
+
   const handleAddOpportunity = (newOpp: Opportunity) => {
-    setInstitutionalOpps(prev => [newOpp, ...prev]);
+    setMyPostings(prev => [newOpp, ...prev]);
+    setActiveTab('postings');
     toast.success('Verified Institutional Opportunity Published!', {
       description: `${newOpp.title} is now broadcasted to students and public search.`,
     });
   };
 
-  const handleDeletePosting = async (id: number) => {
-    setInstitutionalOpps(prev => prev.filter(o => o.id !== id));
+  const handleUpdateOpportunity = (updated: Opportunity) => {
+    setMyPostings(prev => prev.map(o => (o.id === updated.id ? updated : o)));
+  };
+
+  const confirmDelete = async () => {
+    if (!toDelete) return;
+    setDeleting(true);
     try {
-      await deleteOpportunity(id);
-      toast.info('Posting deleted from institutional database');
-    } catch {
-      toast.info('Posting removed locally');
+      await deleteOpportunity(toDelete.id);
+      setMyPostings(prev => prev.filter(o => o.id !== toDelete.id));
+      toast.success('Listing deleted', { description: `"${toDelete.title}" was removed for everyone.` });
+      setToDelete(null);
+    } catch (err) {
+      toast.error("Couldn't delete this listing", {
+        description: err instanceof Error ? err.message : 'Check your connection and try again.',
+      });
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -85,7 +114,7 @@ export default function StaffPage() {
 
           {/* Action Button: Post Verified Opportunity */}
           <button
-            onClick={() => setShowPostModal(true)}
+            onClick={openCreate}
             className="px-4 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white rounded-xl text-xs font-bold shadow-md shadow-emerald-600/20 flex items-center space-x-2 transition-all self-start sm:self-auto"
           >
             <Plus className="w-4 h-4" />
@@ -116,7 +145,7 @@ export default function StaffPage() {
             }`}
           >
             <FileCheck2 className="w-3.5 h-3.5 text-emerald-600" />
-            <span>Verified Postings ({institutionalOpps.length})</span>
+            <span>My Postings{loadState === 'ready' ? ` (${myPostings.length})` : ''}</span>
           </button>
         </div>
 
@@ -126,83 +155,16 @@ export default function StaffPage() {
             <StaffAnalyticsView />
           </div>
         ) : (
-          <div className="space-y-4">
-            <div className="bg-white rounded-3xl border border-slate-200/90 shadow-2xs overflow-hidden">
-              <div className="p-5 border-b border-slate-100 flex items-center justify-between">
-                <div>
-                  <h3 className="text-sm font-bold text-slate-900">Institutional Postings</h3>
-                  <p className="text-[11px] text-slate-500">Official career, internship, and scholarship listings</p>
-                </div>
-                <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200">
-                  {institutionalOpps.length} Verified
-                </span>
-              </div>
-
-              <div className="divide-y divide-slate-100 text-xs">
-                {institutionalOpps.map(opp => (
-                  <div
-                    key={opp.id}
-                    className="p-4 hover:bg-slate-50/80 transition-colors flex flex-col md:flex-row md:items-center justify-between gap-3"
-                  >
-                    <div className="space-y-1">
-                      <div className="flex items-center space-x-2">
-                        <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-md bg-blue-50 text-blue-700">
-                          {opp.category}
-                        </span>
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 flex items-center space-x-1">
-                          <ShieldCheck className="w-3 h-3" />
-                          <span>Verified Partner</span>
-                        </span>
-                        <span className="text-[11px] text-slate-400">
-                          {opp.location_type === 'local' ? 'Cambodia' : 'International'}
-                        </span>
-                      </div>
-                      <h4 className="font-extrabold text-slate-900 text-sm">{opp.title}</h4>
-                      <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-500">
-                        <span className="flex items-center space-x-1">
-                          <Building className="w-3 h-3 text-slate-400" />
-                          <span>{opp.organization}</span>
-                        </span>
-                        <span className="flex items-center space-x-1">
-                          <MapPin className="w-3 h-3 text-slate-400" />
-                          <span>{opp.province_city || opp.country}</span>
-                        </span>
-                        {opp.deadline && (
-                          <span className="flex items-center space-x-1 text-amber-700 font-semibold">
-                            <Calendar className="w-3 h-3" />
-                            <span>Deadline: {new Date(opp.deadline).toLocaleDateString()}</span>
-                          </span>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="flex items-center space-x-2 self-end md:self-auto shrink-0">
-                      <Link
-                        href={`/opportunities/${opp.id}`}
-                        className="px-3 py-1.5 rounded-xl border border-slate-200 hover:bg-white text-slate-700 font-semibold flex items-center space-x-1 transition-colors"
-                      >
-                        <ExternalLink className="w-3 h-3" />
-                        <span>View</span>
-                      </Link>
-                      <button
-                        onClick={() => handleDeletePosting(opp.id)}
-                        className="p-1.5 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
-                        title="Delete listing"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                ))}
-
-                {institutionalOpps.length === 0 && (
-                  <div className="p-8 text-center text-slate-400">
-                    No institutional opportunities posted yet. Click &quot;Post Verified Opportunity&quot; to publish one.
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
+          <MyPostingsList
+            postings={myPostings}
+            state={loadState}
+            errorMessage={loadError}
+            onRetry={loadMyPostings}
+            onCreate={openCreate}
+            onEdit={openEdit}
+            onDelete={setToDelete}
+            subtitle="Official career, internship, and scholarship listings you posted"
+          />
         )}
       </main>
 
@@ -210,6 +172,17 @@ export default function StaffPage() {
         isOpen={showPostModal}
         onClose={() => setShowPostModal(false)}
         onAddOpportunity={handleAddOpportunity}
+        editing={editing}
+        onUpdateOpportunity={handleUpdateOpportunity}
+      />
+
+      <ConfirmDialog
+        isOpen={!!toDelete}
+        title="Delete this listing?"
+        message={<>&lsquo;{toDelete?.title}&rsquo; will be removed for everyone. This can&apos;t be undone.</>}
+        busy={deleting}
+        onConfirm={confirmDelete}
+        onCancel={() => setToDelete(null)}
       />
     </div>
   );
