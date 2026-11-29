@@ -5,12 +5,19 @@ const API = 'http://127.0.0.1:8010/api/v1';
 
 // The sign-in inputs have stable ids (and matching <label htmlFor>), so restyling
 // placeholders or copy doesn't break every test that needs a logged-in user.
-async function login(page: Page, email: string, password = 'password123') {
+async function submitLogin(page: Page, email: string, password: string) {
   await page.goto('/login');
   await page.locator('#signin-email').fill(email);
   await page.locator('#signin-password').fill(password);
   await page.locator('form').filter({ has: page.locator('#signin-email') })
     .locator('button[type="submit"]').click();
+}
+
+// Signs in and waits until the app has left /login, i.e. the session is stored.
+// (Waiting for a user's name is not enough: the login page's demo cards show those names too.)
+async function login(page: Page, email: string, password = 'password123') {
+  await submitLogin(page, email, password);
+  await page.waitForURL(url => !url.pathname.startsWith('/login'), { timeout: 15_000 });
 }
 
 const bookmarkSaved = (page: Page) =>
@@ -45,7 +52,7 @@ test.describe('visitor (not logged in)', () => {
 
 test.describe('login', () => {
   test('wrong password shows an error and stays on /login', async ({ page }) => {
-    await login(page, 'student@opphub.kh', 'wrong-password');
+    await submitLogin(page, 'student@opphub.kh', 'wrong-password');
     await expect(page.getByText('Invalid email or password')).toBeVisible();
     await expect(page).toHaveURL(/\/login/);
   });
