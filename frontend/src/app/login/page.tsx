@@ -550,7 +550,7 @@ function LoginContent() {
                     className="space-y-4"
                   >
                     <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                      <label htmlFor="signin-email" className="block text-xs font-bold text-slate-700 mb-1.5">
                         {language === 'km' ? 'អាសយដ្ឋានអ៊ីមែល' : 'Email Address'}
                       </label>
                       <div className="relative flex items-center">
@@ -558,6 +558,7 @@ function LoginContent() {
                           <Mail className="w-4 h-4" />
                         </div>
                         <input
+                          id="signin-email"
                           type="email"
                           value={email}
                           onChange={(e) => setEmail(e.target.value)}
@@ -569,7 +570,7 @@ function LoginContent() {
                     </div>
 
                     <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                      <label htmlFor="signin-password" className="block text-xs font-bold text-slate-700 mb-1.5">
                         {language === 'km' ? 'ពាក្យសម្ងាត់' : 'Password'}
                       </label>
                       <div className="relative flex items-center">
@@ -577,6 +578,7 @@ function LoginContent() {
                           <Lock className="w-4 h-4" />
                         </div>
                         <input
+                          id="signin-password"
                           type={showPassword ? 'text' : 'password'}
                           value={password}
                           onChange={(e) => setPassword(e.target.value)}

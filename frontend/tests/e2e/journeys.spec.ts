@@ -3,13 +3,18 @@ import { test, expect, type Page } from '@playwright/test';
 
 const API = 'http://127.0.0.1:8010/api/v1';
 
+// The sign-in inputs have stable ids (and matching <label htmlFor>), so restyling
+// placeholders or copy doesn't break every test that needs a logged-in user.
 async function login(page: Page, email: string, password = 'password123') {
   await page.goto('/login');
-  await page.getByPlaceholder('e.g. student@opphub.kh').fill(email);
-  await page.getByPlaceholder('Enter your password').fill(password);
-  await page.locator('form').filter({ has: page.getByPlaceholder('e.g. student@opphub.kh') })
+  await page.locator('#signin-email').fill(email);
+  await page.locator('#signin-password').fill(password);
+  await page.locator('form').filter({ has: page.locator('#signin-email') })
     .locator('button[type="submit"]').click();
 }
+
+const bookmarkSaved = (page: Page) =>
+  page.waitForResponse(r => r.url().includes('/tracking/bookmarks/') && r.request().method() === 'POST' && r.ok());
 
 const card = (page: Page, title: string) =>
   page.locator('#work-catalog').locator('div.group', { hasText: title }).first();
@@ -63,12 +68,17 @@ test.describe('student journey', () => {
 
   test('bookmark is saved on the server and survives a reload', async ({ page }) => {
     const target = card(page, 'Chevening Master\'s Scholarship 2027');
-    await target.getByTitle('Save Bookmark').click();
+    // The icon flips before the server answers (optimistic UI), so wait for the save itself;
+    // reloading earlier can cancel the request and lose the bookmark.
+    await Promise.all([bookmarkSaved(page), target.getByTitle('Save Bookmark').click()]);
     await expect(target.getByTitle('Remove Bookmark')).toBeVisible();
     await page.reload();
     await expect(card(page, 'Chevening Master\'s Scholarship 2027').getByTitle('Remove Bookmark')).toBeVisible();
     // clean up
-    await card(page, 'Chevening Master\'s Scholarship 2027').getByTitle('Remove Bookmark').click();
+    await Promise.all([
+      bookmarkSaved(page),
+      card(page, 'Chevening Master\'s Scholarship 2027').getByTitle('Remove Bookmark').click(),
+    ]);
   });
 
   test('track a listing and move it through the pipeline', async ({ page }) => {
@@ -79,12 +89,13 @@ test.describe('student journey', () => {
     await select.selectOption('interviewing');
     await expect(page.getByText('1 Interviewing')).toBeVisible();
 
-    // the change reached the backend
+    // the change reached the backend (the app saves in the background, so poll briefly)
     const token = await page.evaluate(() => localStorage.getItem('opphub_token'));
-    const res = await page.request.get(`${API}/tracking/applications`, { headers: { Authorization: `Bearer ${token}` } });
-    const apps = await res.json();
-    expect(apps.some((a: { status: string; opportunity: { title: string } }) =>
-      a.status === 'interviewing' && a.opportunity.title === title)).toBe(true);
+    await expect.poll(async () => {
+      const res = await page.request.get(`${API}/tracking/applications`, { headers: { Authorization: `Bearer ${token}` } });
+      const apps: { status: string; opportunity: { title: string } }[] = await res.json();
+      return apps.some(a => a.status === 'interviewing' && a.opportunity.title === title);
+    }, { timeout: 10_000 }).toBe(true);
   });
 });
 
@@ -106,10 +117,12 @@ test.describe('role pages', () => {
   });
 });
 
-test.describe('known bugs (expected to fail until fixed)', () => {
-  test('FE-01: the catalogue shows every listing, not only the first 10', async ({ page, request }) => {
-    test.fail(true, 'FE-01: frontend never requests more than the first page of 10');
+test.describe('catalogue', () => {
+  // FE-01 (fixed): the frontend now asks for up to 100 listings, not the API's default page of 10.
+  // Above 100 listings this needs real pagination.
+  test('shows every listing (up to 100), not only the first 10', async ({ page, request }) => {
     const total = (await (await request.get(`${API}/opportunities`)).json()).total;
+    expect(total).toBeGreaterThan(10);
     await page.goto('/');
     await expect(page.getByText(/Showing/).first()).toContainText(String(total), { timeout: 10_000 });
   });
@@ -135,9 +148,10 @@ test.describe('access control', () => {
   test('a logged-out visitor on /staff is sent to login and back', async ({ page }) => {
     await page.goto('/staff');
     await expect(page).toHaveURL(/\/login\?next=%2Fstaff/);
-    await page.getByPlaceholder('e.g. student@opphub.kh').fill('staff@opphub.kh');
-    await page.getByPlaceholder('Enter your password').fill('password123');
-    await page.locator('form').filter({ has: page.getByPlaceholder('e.g. student@opphub.kh') })
+    // Sign in on this page (not via login(), which would drop the ?next= parameter).
+    await page.locator('#signin-email').fill('staff@opphub.kh');
+    await page.locator('#signin-password').fill('password123');
+    await page.locator('form').filter({ has: page.locator('#signin-email') })
       .locator('button[type="submit"]').click();
     await expect(page).toHaveURL(/\/staff$/);
   });
