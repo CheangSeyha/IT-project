@@ -85,7 +85,8 @@ export interface ScraperSource {
   last_run_at?: string;
   status: 'active' | 'paused' | 'error';
   items_scraped_total: number;
-  successRate: number; // e.g. 98%
+  runs: number; // logged runs
+  success_rate: number | null; // % of logged runs that succeeded; null before the first run
 }
 
 export interface ScraperLog {
@@ -118,7 +119,6 @@ export interface CuratedCollection {
   description: string;
   opportunityIds: number[];
   createdAt: string;
-  viewsCount: number;
 }
 
 export interface FilterState {
@@ -136,13 +136,27 @@ export interface FilterState {
   highMatchOnly: boolean;
 }
 
+// Every number is counted from recorded events (backend/app/services/analytics.py).
 export interface StaffAnalyticsData {
   opportunity_views: number;
+  views_last_7_days: number;
+  views_change_pct: number | null; // vs the 7 days before; null when there is nothing to compare
+  unique_viewers: number; // signed-in people
+  searches_last_30_days: number;
   student_bookmarks: number;
   applications_started: number;
   verified_postings: number;
-  top_keywords: { keyword: string; count: number; growth: string }[];
-  category_distribution: Record<string, number>;
+  top_searches: { query: string; count: number; previous_count: number; change_pct: number | null }[];
+  searches_without_results: { query: string; count: number }[];
+  top_viewed: { id: number; title: string; organization: string; views: number }[];
+  top_listing_skills: { skill: string; listings: number }[];
+  category_engagement: Record<OpportunityCategory, number>; // % of views + bookmarks + applications
+  engagement_events: number;
+}
+
+export interface OpportunityPage {
+  items: Opportunity[];
+  total: number;
 }
 
 export interface AlertSettings {

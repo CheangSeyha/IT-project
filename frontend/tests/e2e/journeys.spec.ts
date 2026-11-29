@@ -150,9 +150,8 @@ test.describe('role pages', () => {
 });
 
 test.describe('catalogue', () => {
-  // FE-01 (fixed): the frontend now asks for up to 100 listings, not the API's default page of 10.
-  // Above 100 listings this needs real pagination.
-  test('shows every listing (up to 100), not only the first 10', async ({ page, request }) => {
+  // FE-01 (fixed): listings load in pages of 24 with "Load more" (see the pagination test at the end).
+  test('shows every listing, not only the first 10', async ({ page, request }) => {
     const total = (await (await request.get(`${API}/opportunities`)).json()).total;
     expect(total).toBeGreaterThan(10);
     await page.goto('/');
@@ -193,5 +192,53 @@ test.describe('access control', () => {
     await expect(page.getByText('Sokha Chan').first()).toBeVisible();
     await page.goto('/admin');
     await expect(page).toHaveURL(/\/$/);
+  });
+});
+
+test.describe('staff analytics', () => {
+  test('a student search shows up in the staff dashboard', async ({ page, browser }) => {
+    await login(page, 'student@opphub.kh');
+    await page.getByRole('searchbox', { name: 'Search opportunities' }).fill('fastapi');
+    // The catalogue records the search once the typing pauses.
+    await page.waitForResponse(r => r.url().includes('q=fastapi') && r.url().includes('log_search=true'));
+
+    const staff = await browser.newPage();
+    await login(staff, 'staff@opphub.kh');
+    await staff.goto('/staff');
+    await expect(staff.getByText('“fastapi”')).toBeVisible({ timeout: 15_000 });
+    await staff.close();
+  });
+});
+
+// Runs last: it adds listings, then removes them, so earlier tests see only the demo seed.
+test.describe('pagination', () => {
+  test('loads 24 at a time with "Load more"', async ({ page, request }) => {
+    const token = (await (await request.post(`${API}/auth/login`, {
+      form: { username: 'admin@opphub.kh', password: 'password123' },
+    })).json()).access_token;
+    const auth = { Authorization: `Bearer ${token}` };
+    const seeded = (await (await request.get(`${API}/opportunities`)).json()).total;
+    const extra = 25 - seeded + 3; // 28 listings in total: 24 on page 1, 4 more
+    const created: number[] = [];
+    try {
+      for (let i = 0; i < extra; i++) {
+        const res = await request.post(`${API}/opportunities`, {
+          headers: auth,
+          data: { title: `Paging Test Listing ${i}`, organization: 'E2E', category: 'job', location_type: 'local', description: 'x' },
+        });
+        created.push((await res.json()).id);
+      }
+      const total = seeded + extra;
+
+      await page.goto('/');
+      await expect(page.getByText(/Showing/).first()).toContainText(`Showing 24 of ${total} listings`);
+      await page.getByRole('button', { name: `Load ${total - 24} more` }).click();
+      await expect(page.getByText(/Showing/).first()).toContainText(`Showing ${total} listings`);
+      await expect(page.getByRole('button', { name: /Load \d+ more/ })).toHaveCount(0);
+      // The oldest demo listing is only on page 2, and is now visible.
+      await expect(page.getByText('Senior Full-Stack Developer (FastAPI & Next.js)').first()).toBeVisible();
+    } finally {
+      for (const id of created) await request.delete(`${API}/opportunities/${id}`, { headers: auth });
+    }
   });
 });

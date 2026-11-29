@@ -11,6 +11,8 @@ import {
   StaffAnalyticsData,
   UserRole,
   ApplicationStatus,
+  ApplicationTrackerItem,
+  OpportunityPage,
 } from '@/types';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
@@ -120,14 +122,12 @@ function getAuthHeaders(extraHeaders: Record<string, string> = {}): Record<strin
 
 // ----------------- Opportunities -----------------
 
-export async function fetchOpportunities(filters?: FilterState): Promise<{ items: Opportunity[]; total: number }> {
+/** Catalogue filters as API query parameters. Shared by the list and the counts so they always agree. */
+function filterParams(filters?: Partial<FilterState>, { includeCategory = true } = {}): URLSearchParams {
   const params = new URLSearchParams();
-  // Ensure we load all listings from backend
-  params.append('page_size', '100');
-
   if (filters) {
-    if (filters.searchQuery) params.append('q', filters.searchQuery);
-    if (filters.category && filters.category !== 'all') params.append('category', filters.category);
+    if (filters.searchQuery?.trim()) params.append('q', filters.searchQuery.trim());
+    if (includeCategory && filters.category && filters.category !== 'all') params.append('category', filters.category);
     if (filters.locationType && filters.locationType !== 'all') params.append('location_type', filters.locationType);
     if (filters.provinceCity) params.append('province_city', filters.provinceCity);
     if (filters.country) params.append('country', filters.country);
@@ -139,6 +139,24 @@ export async function fetchOpportunities(filters?: FilterState): Promise<{ items
     if (filters.educationLevel) params.append('education_level', filters.educationLevel);
     if (filters.highMatchOnly) params.append('min_match', String(HIGH_MATCH_THRESHOLD));
   }
+  return params;
+}
+
+export const CATALOGUE_PAGE_SIZE = 24;
+const MAX_PAGE_SIZE = 100; // the API's limit
+
+/**
+ * One page of listings. `logSearch` records the keyword for staff search analytics
+ * (only the public catalogue sets it, and only page 1 is counted).
+ */
+export async function fetchOpportunities(
+  filters?: Partial<FilterState>,
+  { page = 1, pageSize = MAX_PAGE_SIZE, logSearch = false }: { page?: number; pageSize?: number; logSearch?: boolean } = {}
+): Promise<OpportunityPage> {
+  const params = filterParams(filters);
+  params.append('page', String(page));
+  params.append('page_size', String(Math.min(pageSize, MAX_PAGE_SIZE)));
+  if (logSearch) params.append('log_search', 'true');
 
   const response = await fetch(`${API_BASE_URL}/opportunities?${params.toString()}`, {
     headers: getAuthHeaders(),
@@ -152,9 +170,31 @@ export async function fetchOpportunities(filters?: FilterState): Promise<{ items
   return { items: data.items || [], total: data.total || 0 };
 }
 
-export async function fetchCategoryCounts(): Promise<Record<string, number>> {
+/** Every listing matching the filters, following pages (dashboards that need the full list). */
+export async function fetchAllOpportunities(filters?: Partial<FilterState>): Promise<OpportunityPage> {
+  const first = await fetchOpportunities(filters, { page: 1 });
+  const items = [...first.items];
+  const pages = Math.ceil(first.total / MAX_PAGE_SIZE);
+  for (let page = 2; page <= pages; page++) {
+    items.push(...(await fetchOpportunities(filters, { page })).items);
+  }
+  return { items, total: first.total };
+}
+
+/** Count that someone opened a listing. Fire-and-forget: analytics must never break the page. */
+export function recordOpportunityView(opportunityId: number): void {
+  fetch(`${API_BASE_URL}/opportunities/${opportunityId}/view`, {
+    method: 'POST',
+    headers: getAuthHeaders(),
+    keepalive: true,
+  }).catch(() => {});
+}
+
+/** Listings per category under the current filters (ignoring the category filter itself). */
+export async function fetchCategoryCounts(filters?: Partial<FilterState>): Promise<Record<string, number>> {
   try {
-    const res = await fetch(`${API_BASE_URL}/opportunities/counts`, {
+    const params = filterParams(filters, { includeCategory: false });
+    const res = await fetch(`${API_BASE_URL}/opportunities/counts?${params.toString()}`, {
       headers: getAuthHeaders(),
     });
     if (res.ok) {
@@ -380,6 +420,37 @@ export async function fetchApplications(): Promise<Record<number, ApplicationSta
   return map;
 }
 
+/**
+ * The student's tracked applications with their listings embedded, so the tracker board works
+ * even for listings that aren't on the catalogue page currently loaded.
+ */
+export async function fetchTrackedApplications(): Promise<{
+  statuses: Record<number, ApplicationStatus>;
+  opportunities: Opportunity[];
+}> {
+  const res = await fetch(`${API_BASE_URL}/tracking/applications`, { headers: getAuthHeaders() });
+  if (res.status === 401) {
+    throw new Error('Your session has expired. Please log in again.');
+  }
+  if (!res.ok) return { statuses: {}, opportunities: [] };
+  const list: ApplicationTrackerItem[] = await res.json();
+  const statuses: Record<number, ApplicationStatus> = {};
+  const opportunities: Opportunity[] = [];
+  for (const item of list) {
+    statuses[item.opportunity_id] = item.status;
+    if (item.opportunity) opportunities.push(item.opportunity);
+  }
+  return { statuses, opportunities };
+}
+
+/** Ids of every listing the user bookmarked (not just the ones on the loaded page). */
+export async function fetchBookmarkIds(): Promise<number[]> {
+  const res = await fetch(`${API_BASE_URL}/tracking/bookmarks`, { headers: getAuthHeaders() });
+  if (!res.ok) return [];
+  const list: Opportunity[] = await res.json();
+  return list.map(o => o.id);
+}
+
 export async function applyToOpportunity(
   opportunityId: number,
   notes?: string
@@ -455,7 +526,6 @@ export async function fetchCuratedCollections(): Promise<CuratedCollection[]> {
     description: c.description || '',
     opportunityIds: c.opportunity_ids ? c.opportunity_ids.split(',').map((x: string) => parseInt(x, 10)).filter((n: number) => !isNaN(n)) : [],
     createdAt: c.created_at ? new Date(c.created_at).toLocaleDateString() : 'Recent',
-    viewsCount: c.opportunity_ids ? c.opportunity_ids.split(',').length * 4 : 0,
   }));
 }
 
@@ -484,7 +554,6 @@ export async function createCuratedCollection(data: {
     description: c.description || '',
     opportunityIds: c.opportunity_ids ? c.opportunity_ids.split(',').map((x: string) => parseInt(x, 10)).filter((n: number) => !isNaN(n)) : [],
     createdAt: 'Just now',
-    viewsCount: 0,
   };
 }
 
@@ -522,11 +591,7 @@ export async function fetchScraperSources(): Promise<ScraperSource[]> {
     return [];
   }
 
-  const list = await res.json();
-  return list.map((s: { id: number; name: string; target_url: string; category: string; location_type: string; schedule_interval: string; last_run_at?: string; status: 'active' | 'paused' | 'error'; items_scraped_total: number }) => ({
-    ...s,
-    successRate: s.status === 'active' ? 100 : (s.status === 'error' ? 0 : 75),
-  }));
+  return await res.json();
 }
 
 export async function createScraperSource(data: {
@@ -546,8 +611,7 @@ export async function createScraperSource(data: {
     throw new Error('Failed to create scraper source');
   }
 
-  const s = await res.json();
-  return { ...s, successRate: 100 };
+  return await res.json();
 }
 
 export async function deleteScraperSource(sourceId: number): Promise<void> {

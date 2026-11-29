@@ -36,7 +36,8 @@ export const AddSourceModal: React.FC<AddSourceModalProps> = ({
       last_run_at: 'Pending',
       status: 'active',
       items_scraped_total: 0,
-      successRate: 100.0,
+      runs: 0,
+      success_rate: null,
     };
 
     onAddSource(newSrc);

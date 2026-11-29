@@ -366,7 +366,8 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                 <Search className="w-4 h-4" />
               </div>
               <input
-                type="text"
+                type="search"
+                aria-label={language === 'km' ? 'ស្វែងរកឱកាស' : 'Search opportunities'}
                 placeholder={placeholderQueries[placeholderIndex]}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}

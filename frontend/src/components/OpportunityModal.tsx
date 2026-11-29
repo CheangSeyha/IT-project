@@ -1,12 +1,12 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { toast } from 'sonner';
 import confetti from 'canvas-confetti';
 import Link from 'next/link';
 import { Opportunity, ApplicationStatus, Language } from '@/types';
-import { getStoredUser } from '@/services/api';
+import { getStoredUser, recordOpportunityView } from '@/services/api';
 import { matchTier } from '@/components/MatchBadge';
 import {
   X,
@@ -64,6 +64,12 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<'overview' | 'requirements' | 'funding' | 'match'>('overview');
   const [copied, setCopied] = useState(false);
+
+  // Count one view each time a listing is opened (for staff analytics).
+  const openedId = opportunity?.id;
+  useEffect(() => {
+    if (openedId != null) recordOpportunityView(openedId);
+  }, [openedId]);
 
   if (!opportunity) return null;
 

@@ -22,6 +22,8 @@ class ScraperSourceResponse(BaseModel):
     last_run_at: Optional[datetime] = None
     status: ScraperStatus
     items_scraped_total: int
+    runs: int = 0
+    success_rate: Optional[float] = None  # % of logged runs that succeeded; None before the first run
 
     class Config:
         from_attributes = True

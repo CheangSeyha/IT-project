@@ -15,7 +15,7 @@ import {
   BookOpen,
 } from 'lucide-react';
 import { Opportunity } from '@/types';
-import { fetchOpportunities, fetchMyOpportunities, createOpportunity, deleteOpportunity } from '@/services/api';
+import { fetchAllOpportunities, fetchMyOpportunities, createOpportunity, deleteOpportunity } from '@/services/api';
 import { MyPostingsList, LoadState } from '@/components/MyPostingsList';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Navbar } from '@/components/Navbar';
@@ -46,7 +46,7 @@ function TeacherPortal() {
   const [registrationLink, setRegistrationLink] = useState('');
 
   useEffect(() => {
-    fetchOpportunities()
+    fetchAllOpportunities()
       .then(res => {
         if (res && res.items) {
           setOpportunities(res.items);

@@ -17,7 +17,7 @@ import { User, Opportunity } from '@/types';
 import {
   getStoredUser,
   updateUserProfile,
-  fetchOpportunities,
+  fetchAllOpportunities,
 } from '@/services/api';
 import { Navbar } from '@/components/Navbar';
 import { AlertSettingsModal } from '@/components/AlertSettingsModal';
@@ -46,7 +46,7 @@ function ProfileContent() {
       }
     }
 
-    fetchOpportunities().then(res => {
+    fetchAllOpportunities().then(res => {
       if (res && res.items) {
         setAllOpportunities(res.items);
       }

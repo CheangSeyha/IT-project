@@ -16,7 +16,7 @@ import {
   Check,
 } from 'lucide-react';
 import { Opportunity } from '@/types';
-import { fetchOpportunityById, getStoredUser, toggleBookmarkApi } from '@/services/api';
+import { fetchOpportunityById, getStoredUser, toggleBookmarkApi, recordOpportunityView } from '@/services/api';
 import { Navbar } from '@/components/Navbar';
 
 export default function OpportunityDetailPage() {
@@ -33,7 +33,10 @@ export default function OpportunityDetailPage() {
       if (id) {
         const item = await fetchOpportunityById(id);
         setOpp(item);
-        if (item) setBookmarked(!!item.is_bookmarked);
+        if (item) {
+          setBookmarked(!!item.is_bookmarked);
+          recordOpportunityView(item.id);
+        }
       }
       setLoading(false);
     }
