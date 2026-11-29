@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { toast } from 'sonner';
 import { FilterState, WorkFormat, Language } from '@/types';
+import { HIGH_MATCH_THRESHOLD } from '@/services/api';
 import {
   Filter,
   RotateCcw,
@@ -20,6 +21,8 @@ interface FilterSidebarProps {
   setFilters: React.Dispatch<React.SetStateAction<FilterState>>;
   onReset: () => void;
   language?: Language;
+  /** Signed-in student/applicant with a profile, so match scores exist. */
+  canMatch?: boolean;
 }
 
 export const FilterSidebar: React.FC<FilterSidebarProps> = ({
@@ -27,6 +30,7 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
   setFilters,
   onReset,
   language = 'en',
+  canMatch = false,
 }) => {
   const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
 
@@ -129,8 +133,12 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
       </div>
 
       {/* High Profile Match Quick Toggle Card */}
-      <div className="bg-gradient-to-r from-blue-50/90 via-indigo-50/50 to-blue-50/90 p-3.5 rounded-2xl border border-blue-200/70 shadow-xs hover:border-blue-300 transition-all">
-        <label className="flex items-center justify-between cursor-pointer select-none">
+      <div
+        className={`bg-gradient-to-r from-blue-50/90 via-indigo-50/50 to-blue-50/90 p-3.5 rounded-2xl border border-blue-200/70 shadow-xs transition-all ${
+          canMatch ? 'hover:border-blue-300' : 'opacity-60'
+        }`}
+      >
+        <label className={`flex items-center justify-between select-none ${canMatch ? 'cursor-pointer' : 'cursor-not-allowed'}`}>
           <div className="flex items-center space-x-2.5">
             <div className="w-7 h-7 rounded-xl bg-blue-600/10 flex items-center justify-center text-blue-600 shrink-0">
               <Sparkles className="w-3.5 h-3.5" />
@@ -140,15 +148,23 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
                 {language === 'km' ? 'ត្រូវគ្នានឹងជំនាញខ្ពស់' : 'High Profile Match'}
               </span>
               <span className="text-[10px] text-slate-500">
-                {language === 'km' ? '៩០%+ ត្រូវនឹងជំនាញរបស់អ្នក' : '90%+ match with your skills'}
+                {canMatch
+                  ? language === 'km'
+                    ? `${HIGH_MATCH_THRESHOLD}%+ ត្រូវនឹងប្រវត្តិរូបរបស់អ្នក`
+                    : `${HIGH_MATCH_THRESHOLD}%+ match with your profile`
+                  : language === 'km'
+                  ? 'ចូលគណនីជាសិស្ស ហើយបំពេញប្រវត្តិរូប'
+                  : 'Sign in as a student with a profile'}
               </span>
             </div>
           </div>
           <input
             type="checkbox"
-            checked={filters.highMatchOnly}
+            checked={canMatch && filters.highMatchOnly}
+            disabled={!canMatch}
+            aria-label="High profile match only"
             onChange={(e) => setFilters(prev => ({ ...prev, highMatchOnly: e.target.checked }))}
-            className="rounded text-blue-600 focus:ring-blue-500 h-4 w-4 border-slate-300 cursor-pointer"
+            className="rounded text-blue-600 focus:ring-blue-500 h-4 w-4 border-slate-300 cursor-pointer disabled:cursor-not-allowed"
           />
         </label>
       </div>

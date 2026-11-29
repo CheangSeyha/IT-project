@@ -49,7 +49,18 @@ export interface Opportunity {
   is_bookmarked?: boolean;
   created_at: string;
   updated_at?: string;
-  matchScore?: number; // Calculated match percentage for students (e.g. 92%)
+  // Server-computed fit with the signed-in student's profile; null for visitors, staff and empty profiles.
+  match_score?: number | null;
+  match_details?: MatchDetails | null;
+}
+
+export interface MatchDetails {
+  matched_skills: string[];
+  related_skills: string[]; // e.g. "PostgreSQL (SQL)": listing skill (your related skill)
+  missing_skills: string[];
+  field_match: 'strong' | 'related' | 'none' | null;
+  education_match: 'meets' | 'close' | 'no' | null;
+  tips: string[];
 }
 
 export interface ApplicationTrackerItem {

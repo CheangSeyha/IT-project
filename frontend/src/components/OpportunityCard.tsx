@@ -4,12 +4,12 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { toast } from 'sonner';
 import { Opportunity, Language } from '@/types';
+import { MatchBadge } from '@/components/MatchBadge';
 import {
   Calendar,
   DollarSign,
   Bookmark,
   ShieldCheck,
-  Sparkles,
   Share2,
   Check,
   MapPin,
@@ -169,12 +169,7 @@ export const OpportunityCard: React.FC<OpportunityCardProps> = ({
 
           {/* Right Action Icons: Match Score + Share + Bookmark */}
           <div className="flex items-center space-x-1">
-            {opportunity.matchScore && (
-              <span className="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center space-x-1">
-                <Sparkles className="w-3 h-3 text-emerald-600" />
-                <span>{opportunity.matchScore}%</span>
-              </span>
-            )}
+            <MatchBadge score={opportunity.match_score} />
 
             <button
               onClick={handleShare}

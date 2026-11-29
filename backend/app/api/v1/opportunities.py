@@ -9,7 +9,9 @@ from app.api.v1.auth import get_current_user, require_role
 from app.models.user import User, UserRole
 from app.models.opportunity import Opportunity, OpportunityCategory, LocationType, WorkFormat
 from app.models.tracking import Bookmark
+from app.services.matching import HIGH_MATCH_THRESHOLD, can_score, education_levels, score_opportunity, user_level
 from app.schemas.opportunity import (
+    MatchDetails,
     OpportunityCreate,
     OpportunityUpdate,
     OpportunityResponse,
@@ -18,6 +20,16 @@ from app.schemas.opportunity import (
 
 router = APIRouter()
 POSTER_ROLES = [UserRole.TEACHER, UserRole.STAFF, UserRole.ADMIN]
+
+
+def to_response(opp: Opportunity, scorer: Optional[User] = None, bookmarked: bool = False) -> OpportunityResponse:
+    resp = OpportunityResponse.from_orm(opp)
+    resp.is_bookmarked = bookmarked
+    if scorer:
+        match = score_opportunity(scorer, opp)
+        resp.match_score = match.score
+        resp.match_details = MatchDetails(**match.details())
+    return resp
 
 
 async def get_manageable_opportunity(db: AsyncSession, opportunity_id: int, user: User) -> Opportunity:
@@ -42,6 +54,14 @@ async def list_opportunities(
     is_verified: Optional[bool] = Query(None, description="Verified institutional listing"),
     closing_soon: Optional[bool] = Query(None, description="Deadline within next 14 days"),
     field_of_study: Optional[str] = Query(None, description="Field of study (e.g. Information Technology)"),
+    education_level: Optional[str] = Query(
+        None, description="Listings open to this level: High School, Undergraduate, Bachelor's Degree or Postgraduate"
+    ),
+    min_match: Optional[int] = Query(
+        None, ge=0, le=100,
+        description=f"Only listings matching the signed-in student's profile by at least this much "
+                    f"(the 'High profile match' filter uses {HIGH_MATCH_THRESHOLD}). Without a scorable profile nothing matches.",
+    ),
     page: int = Query(1, ge=1),
     page_size: int = Query(10, ge=1, le=100),
     db: AsyncSession = Depends(get_db),
@@ -84,15 +104,30 @@ async def list_opportunities(
     if conditions:
         query = query.where(and_(*conditions))
 
-    # Count total
-    count_query = select(func.count()).select_from(query.subquery())
-    total_res = await db.execute(count_query)
-    total = total_res.scalar_one()
+    wanted_level = None
+    if education_level:
+        wanted_level = user_level(education_level)
+        if wanted_level is None:
+            raise HTTPException(status_code=422, detail=f"Unknown education level: {education_level}")
 
-    # Pagination & Ordering (latest first)
-    query = query.order_by(Opportunity.created_at.desc()).offset((page - 1) * page_size).limit(page_size)
-    res = await db.execute(query)
-    opportunities = res.scalars().all()
+    scorer = current_user if can_score(current_user) else None
+    query = query.order_by(Opportunity.created_at.desc(), Opportunity.id.desc())
+
+    if wanted_level is not None or min_match is not None:
+        # Education text and match scores are worked out in Python, so filter before paginating
+        # to keep `total` and the pages correct.
+        rows = (await db.execute(query)).scalars().all()
+        if wanted_level is not None:
+            rows = [o for o in rows if (lvls := education_levels(o.education_level)) is None or wanted_level in lvls]
+        scored = [(o, score_opportunity(scorer, o)) if scorer else (o, None) for o in rows]
+        if min_match is not None:
+            scored = [(o, m) for o, m in scored if m is not None and m.score >= min_match]
+        total = len(scored)
+        opportunities = [o for o, _ in scored[(page - 1) * page_size: page * page_size]]
+    else:
+        total = (await db.execute(select(func.count()).select_from(query.subquery()))).scalar_one()
+        res = await db.execute(query.offset((page - 1) * page_size).limit(page_size))
+        opportunities = res.scalars().all()
 
     # Determine user bookmarks if logged in
     bookmarked_ids = set()
@@ -100,11 +135,7 @@ async def list_opportunities(
         bm_res = await db.execute(select(Bookmark.opportunity_id).where(Bookmark.user_id == current_user.id))
         bookmarked_ids = set(bm_res.scalars().all())
 
-    items = []
-    for opp in opportunities:
-        opp_dict = OpportunityResponse.from_orm(opp)
-        opp_dict.is_bookmarked = opp.id in bookmarked_ids
-        items.append(opp_dict)
+    items = [to_response(opp, scorer, opp.id in bookmarked_ids) for opp in opportunities]
 
     return OpportunityListResponse(
         total=total,
@@ -149,14 +180,14 @@ async def get_opportunity(
     if not opp:
         raise HTTPException(status_code=404, detail="Opportunity not found")
 
-    opp_dict = OpportunityResponse.from_orm(opp)
+    bookmarked = False
     if current_user:
         bm_res = await db.execute(
             select(Bookmark).where(Bookmark.user_id == current_user.id, Bookmark.opportunity_id == opportunity_id)
         )
-        opp_dict.is_bookmarked = bm_res.scalars().first() is not None
+        bookmarked = bm_res.scalars().first() is not None
 
-    return opp_dict
+    return to_response(opp, current_user if can_score(current_user) else None, bookmarked)
 
 
 @router.post("", response_model=OpportunityResponse)

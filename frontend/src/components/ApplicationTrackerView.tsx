@@ -5,9 +5,9 @@ import { motion } from 'framer-motion';
 import confetti from 'canvas-confetti';
 import { toast } from 'sonner';
 import { Opportunity, ApplicationStatus, Language } from '@/types';
+import { MatchBadge } from '@/components/MatchBadge';
 import {
   LayoutDashboard,
-  Sparkles,
   CheckCircle2,
   Send,
   Clock,
@@ -248,12 +248,7 @@ export const ApplicationTrackerView: React.FC<ApplicationTrackerViewProps> = ({
                                 : 'កិច្ចការសាលា'
                               : opp.category}
                           </span>
-                          {opp.matchScore && (
-                            <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.2 rounded-full border border-emerald-100 flex items-center space-x-0.5">
-                              <Sparkles className="w-2.5 h-2.5 text-emerald-600" />
-                              <span>{opp.matchScore}%</span>
-                            </span>
-                          )}
+                          <MatchBadge score={opp.match_score} size="xs" />
                         </div>
 
                         <h4

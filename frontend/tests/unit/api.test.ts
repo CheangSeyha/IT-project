@@ -308,3 +308,20 @@ describe('registerUser validation errors', () => {
       .rejects.toThrow('String should have at least 8 characters');
   });
 });
+
+// ---------- Sprint 3: match filters ----------
+describe('fetchOpportunities match filters', () => {
+  it('sends min_match for "High profile match" and education_level', async () => {
+    await api.fetchOpportunities(emptyFilters({ highMatchOnly: true, educationLevel: 'Postgraduate' }));
+    const { url } = lastCall();
+    expect(url.searchParams.get('min_match')).toBe(String(api.HIGH_MATCH_THRESHOLD));
+    expect(url.searchParams.get('education_level')).toBe('Postgraduate');
+  });
+
+  it('sends neither by default', async () => {
+    await api.fetchOpportunities(emptyFilters());
+    const { url } = lastCall();
+    expect(url.searchParams.has('min_match')).toBe(false);
+    expect(url.searchParams.has('education_level')).toBe(false);
+  });
+});

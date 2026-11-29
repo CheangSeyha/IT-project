@@ -27,6 +27,13 @@ const card = (page: Page, title: string) =>
   page.locator('#work-catalog').locator('div.group', { hasText: title }).first();
 
 test.describe('visitor (not logged in)', () => {
+  test('sees no match scores and the match filter is disabled', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.getByText('Chevening Master\'s Scholarship 2027').first()).toBeVisible();
+    await expect(page.getByTitle(/% match with your profile/)).toHaveCount(0);
+    await expect(page.getByLabel('High profile match only')).toBeDisabled();
+  });
+
   test('sees listings from the backend', async ({ page }) => {
     await page.goto('/');
     await expect(page.getByText('Chevening Master\'s Scholarship 2027').first()).toBeVisible();
@@ -71,6 +78,24 @@ test.describe('student journey', () => {
   test.beforeEach(async ({ page }) => {
     await login(page, 'student@opphub.kh');
     await expect(page.getByText('Sokha Chan').first()).toBeVisible();
+  });
+
+  test('sees real match scores and can filter to high matches', async ({ page, request }) => {
+    const token = await page.evaluate(() => localStorage.getItem('opphub_token'));
+    const highMatches = (await (await request.get(`${API}/opportunities?min_match=60`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })).json()).total;
+    expect(highMatches).toBeGreaterThan(0);
+
+    await expect(card(page, 'Software Engineering Intern (Summer 2027)').getByTitle(/% match with your profile/)).toBeVisible();
+    await page.getByLabel('High profile match only').check();
+    await expect(page.getByText(/Showing/).first()).toContainText(`Showing ${highMatches} listings`);
+    await expect(page.getByText('Digital Marketing & Content Intern')).toHaveCount(0);
+
+    // The modal explains the score instead of a made-up 85%.
+    await card(page, 'Software Engineering Intern (Summer 2027)').getByRole('button', { name: /details/i }).click();
+    await page.getByRole('button', { name: /Profile Match \(\d+%\)/ }).click();
+    await expect(page.getByText('Skills you have:')).toBeVisible();
   });
 
   test('bookmark is saved on the server and survives a reload', async ({ page }) => {

@@ -4,7 +4,10 @@ import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { toast } from 'sonner';
 import confetti from 'canvas-confetti';
+import Link from 'next/link';
 import { Opportunity, ApplicationStatus, Language } from '@/types';
+import { getStoredUser } from '@/services/api';
+import { matchTier } from '@/components/MatchBadge';
 import {
   X,
   ExternalLink,
@@ -16,7 +19,27 @@ import {
   Globe,
   Share2,
   Check,
+  Minus,
+  Lightbulb,
 } from 'lucide-react';
+
+const FIELD_TEXT = {
+  strong: 'Your field of study matches this listing.',
+  related: 'Your field of study is related to this listing.',
+  none: 'Your field of study is different from what this listing targets.',
+} as const;
+
+const EDUCATION_TEXT = {
+  meets: 'Your education level fits.',
+  close: 'Your education level is one step away from what this listing asks for.',
+  no: "Your education level doesn't fit what this listing asks for.",
+} as const;
+
+const BAR_CLASSES = {
+  high: 'from-emerald-500 to-emerald-600',
+  partial: 'from-amber-400 to-amber-500',
+  low: 'from-slate-400 to-slate-500',
+} as const;
 
 interface OpportunityModalProps {
   opportunity: Opportunity | null;
@@ -91,8 +114,15 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
     { id: 'overview' as const, label: language === 'km' ? 'ព័ត៌មានទូទៅ' : 'Overview & Details' },
     { id: 'requirements' as const, label: language === 'km' ? 'លក្ខខណ្ឌ & ជំនាញ' : 'Requirements & Skills' },
     { id: 'funding' as const, label: language === 'km' ? 'ប្រាក់បៀវត្ស & អត្ថប្រយោជន៍' : 'Compensation & Benefits' },
-    { id: 'match' as const, label: language === 'km' ? `ភាពត្រូវគ្នានឹងជំនាញ (${opportunity.matchScore || 85}%)` : `Profile Match (${opportunity.matchScore || 85}%)`, icon: Sparkles },
+    {
+      id: 'match' as const,
+      label: (language === 'km' ? 'ភាពត្រូវគ្នានឹងជំនាញ' : 'Profile Match')
+        + (opportunity.match_score != null ? ` (${opportunity.match_score}%)` : ''),
+      icon: Sparkles,
+    },
   ];
+  const match = opportunity.match_details;
+  const score = opportunity.match_score;
 
   return (
     <AnimatePresence>
@@ -314,36 +344,67 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
               </div>
             )}
 
-            {activeTab === 'match' && (
+            {activeTab === 'match' && (score == null || !match ? (
+              <MatchUnavailable />
+            ) : (
               <div className="space-y-4">
                 <div className="p-4 rounded-2xl bg-gradient-to-r from-blue-50 via-indigo-50 to-blue-50 border border-blue-100 space-y-2">
                   <div className="flex items-center justify-between text-xs font-bold">
-                    <span className="text-slate-800">Your Student Profile Match Score</span>
-                    <span className="text-blue-700 text-base font-extrabold">{opportunity.matchScore || 85}%</span>
+                    <span className="text-slate-800">Your Profile Match Score</span>
+                    <span className="text-blue-700 text-base font-extrabold">{score}%</span>
                   </div>
-                  <div className="w-full bg-slate-200 h-2.5 rounded-full overflow-hidden">
+                  <div
+                    className="w-full bg-slate-200 h-2.5 rounded-full overflow-hidden"
+                    role="progressbar"
+                    aria-valuenow={score}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-label="Profile match"
+                  >
                     <div
-                      className="bg-gradient-to-r from-blue-600 to-indigo-600 h-full rounded-full transition-all duration-500"
-                      style={{ width: `${opportunity.matchScore || 85}%` }}
+                      className={`bg-gradient-to-r ${BAR_CLASSES[matchTier(score)]} h-full rounded-full transition-all duration-500`}
+                      style={{ width: `${score}%` }}
                     />
                   </div>
                   <p className="text-[11px] text-slate-500">
-                    Calculated against your student profile (Year 4 CS, skills: Python, React, TypeScript, SQL).
+                    Skills count for 60%, field of study 25% and education level 15%. Based on your{' '}
+                    <Link href="/profile" className="font-bold text-blue-700 hover:underline">profile</Link>.
                   </p>
                 </div>
 
                 <div className="space-y-2 text-xs">
-                  <div className="p-3 rounded-2xl bg-emerald-50/80 border border-emerald-100 text-emerald-800 flex items-center space-x-2">
-                    <Check className="w-4 h-4 text-emerald-600 shrink-0" />
-                    <span><strong>Matched Core Skills:</strong> Python, Database/SQL, Modern Web Technologies</span>
-                  </div>
-                  <div className="p-3 rounded-2xl bg-blue-50/80 border border-blue-100 text-blue-800 flex items-center space-x-2">
-                    <Check className="w-4 h-4 text-blue-600 shrink-0" />
-                    <span><strong>Education Level:</strong> Meets minimum degree/enrollment criteria</span>
-                  </div>
+                  {match.matched_skills.length > 0 && (
+                    <MatchRow tone="good" label="Skills you have" text={match.matched_skills.join(', ')} />
+                  )}
+                  {match.related_skills.length > 0 && (
+                    <MatchRow tone="close" label="Related skills (half credit)" text={match.related_skills.join(', ')} />
+                  )}
+                  {match.missing_skills.length > 0 && (
+                    <MatchRow tone="missing" label="Skills to build" text={match.missing_skills.join(', ')} />
+                  )}
+                  {match.field_match && (
+                    <MatchRow
+                      tone={match.field_match === 'strong' ? 'good' : match.field_match === 'related' ? 'close' : 'missing'}
+                      label="Field of study"
+                      text={FIELD_TEXT[match.field_match]}
+                    />
+                  )}
+                  {match.education_match && (
+                    <MatchRow
+                      tone={match.education_match === 'meets' ? 'good' : match.education_match === 'close' ? 'close' : 'missing'}
+                      label="Education level"
+                      text={EDUCATION_TEXT[match.education_match]}
+                    />
+                  )}
+                  {match.tips.map(tip => (
+                    <div key={tip} className="p-3 rounded-2xl bg-blue-50/80 border border-blue-100 text-blue-800 flex items-start space-x-2">
+                      <Lightbulb className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
+                      <span>{tip}</span>
+                    </div>
+                  ))}
                 </div>
               </div>
-            )}
+            ))}
 
             {/* Student Status Tracker Action */}
             <div className="bg-slate-50 border border-slate-200 p-4 rounded-2xl flex items-center justify-between">
@@ -439,3 +500,44 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
     </AnimatePresence>
   );
 };
+
+const ROW_STYLES = {
+  good: { box: 'bg-emerald-50/80 border-emerald-100 text-emerald-800', icon: 'text-emerald-600', Icon: Check },
+  close: { box: 'bg-amber-50/80 border-amber-100 text-amber-900', icon: 'text-amber-600', Icon: Check },
+  missing: { box: 'bg-slate-50 border-slate-200 text-slate-700', icon: 'text-slate-400', Icon: Minus },
+} as const;
+
+function MatchRow({ tone, label, text }: { tone: keyof typeof ROW_STYLES; label: string; text: string }) {
+  const { box, icon, Icon } = ROW_STYLES[tone];
+  return (
+    <div className={`p-3 rounded-2xl border flex items-start space-x-2 ${box}`}>
+      <Icon className={`w-4 h-4 shrink-0 mt-0.5 ${icon}`} />
+      <span><strong>{label}:</strong> {text}</span>
+    </div>
+  );
+}
+
+/** Shown instead of a score: explains how to get one. */
+function MatchUnavailable() {
+  const user = getStoredUser();
+  const isApplicant = !!user && (user.role === 'student' || user.role === 'public');
+  const message = !user
+    ? 'Sign in as a student to see how well this listing fits your skills, field of study and education.'
+    : isApplicant
+    ? 'Add your skills, field of study or education level to your profile to see your match score.'
+    : 'Match scores are for student accounts.';
+  return (
+    <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 text-center space-y-3">
+      <Sparkles className="w-5 h-5 text-blue-600 mx-auto" />
+      <p className="text-xs text-slate-700 font-semibold">{message}</p>
+      {(!user || isApplicant) && (
+        <Link
+          href={user ? '/profile' : '/login'}
+          className="inline-block px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold"
+        >
+          {user ? 'Complete my profile' : 'Sign in'}
+        </Link>
+      )}
+    </div>
+  );
+}

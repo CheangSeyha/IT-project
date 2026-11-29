@@ -15,6 +15,16 @@ import {
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
 
+/** Same threshold as HIGH_MATCH_THRESHOLD in backend/app/services/matching.py. */
+export const HIGH_MATCH_THRESHOLD = 60;
+
+/** Match scores exist only for signed-in students/applicants with something on their profile. */
+export function canGetMatchScores(user: User | null | undefined): boolean {
+  return !!user
+    && (user.role === 'student' || user.role === 'public')
+    && !!(user.skills?.trim() || user.field_of_study?.trim() || user.education_level?.trim());
+}
+
 // Token and Session Management
 export function getStoredToken(): string | null {
   if (typeof window !== 'undefined') {
@@ -126,6 +136,8 @@ export async function fetchOpportunities(filters?: FilterState): Promise<{ items
     if (filters.verifiedOnly) params.append('is_verified', 'true');
     if (filters.closingSoonOnly) params.append('closing_soon', 'true');
     if (filters.fieldOfStudy) params.append('field_of_study', filters.fieldOfStudy);
+    if (filters.educationLevel) params.append('education_level', filters.educationLevel);
+    if (filters.highMatchOnly) params.append('min_match', String(HIGH_MATCH_THRESHOLD));
   }
 
   const response = await fetch(`${API_BASE_URL}/opportunities?${params.toString()}`, {

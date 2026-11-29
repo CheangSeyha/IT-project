@@ -7,16 +7,17 @@ import type { FilterState } from '@/types';
 import { emptyFilters } from '../fixtures';
 
 // Real state holder so we can read the filters after each click.
-function Harness({ onChange, onReset }: { onChange: (f: FilterState) => void; onReset: () => void }) {
+function Harness({ onChange, onReset, canMatch }: { onChange: (f: FilterState) => void; onReset: () => void; canMatch: boolean }) {
   const [filters, setFilters] = useState(emptyFilters());
   onChange(filters);
-  return <FilterSidebar filters={filters} setFilters={setFilters} onReset={onReset} />;
+  return <FilterSidebar filters={filters} setFilters={setFilters} onReset={onReset} canMatch={canMatch} />;
 }
 
-const setup = () => {
+// canMatch: a signed-in student with a profile (match scores exist).
+const setup = ({ canMatch = true } = {}) => {
   let latest = emptyFilters();
   const onReset = vi.fn();
-  render(<Harness onChange={(f) => (latest = f)} onReset={onReset} />);
+  render(<Harness onChange={(f) => (latest = f)} onReset={onReset} canMatch={canMatch} />);
   return { get filters() { return latest; }, onReset, user: userEvent.setup() };
 };
 
@@ -52,6 +53,26 @@ describe('<FilterSidebar>', () => {
     expect(s.filters).toMatchObject({
       highMatchOnly: true, visaSponsorshipOnly: true, closingSoonOnly: true, verifiedOnly: true,
     });
+  });
+
+  it('shows the real match threshold', () => {
+    setup();
+    expect(screen.getByText('60%+ match with your profile')).toBeInTheDocument();
+  });
+
+  it('disables the match filter when there are no scores', async () => {
+    const s = setup({ canMatch: false });
+    const toggle = screen.getByLabelText('High profile match only');
+    expect(toggle).toBeDisabled();
+    expect(screen.getByText('Sign in as a student with a profile')).toBeInTheDocument();
+    await s.user.click(toggle);
+    expect(s.filters.highMatchOnly).toBe(false);
+  });
+
+  it('picks an education level', async () => {
+    const s = setup();
+    await s.user.selectOptions(screen.getByDisplayValue('Any Education Level'), 'Postgraduate');
+    expect(s.filters.educationLevel).toBe('Postgraduate');
   });
 
   it('calls onReset', async () => {

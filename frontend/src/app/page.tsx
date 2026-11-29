@@ -14,6 +14,8 @@ import {
   fetchApplications,
   updateApplicationTracker,
   toggleBookmarkApi,
+  canGetMatchScores,
+  HIGH_MATCH_THRESHOLD,
 } from '@/services/api';
 import { Navbar } from '@/components/Navbar';
 import { HeroSection } from '@/components/HeroSection';
@@ -79,6 +81,12 @@ export default function HomePage() {
 
   // Opportunities state
   const [opportunities, setOpportunities] = useState<Opportunity[]>([]);
+  const canMatch = canGetMatchScores(currentUser);
+
+  // The match filter means nothing without a score (e.g. after signing out).
+  useEffect(() => {
+    if (!canMatch) setFilters(prev => (prev.highMatchOnly ? { ...prev, highMatchOnly: false } : prev));
+  }, [canMatch]);
 
   // Application tracker map (opportunityId -> ApplicationStatus)
   const [trackers, setTrackers] = useState<Record<number, ApplicationStatus>>({});
@@ -238,8 +246,12 @@ export default function HomePage() {
       filters.visaSponsorshipOnly ||
       filters.verifiedOnly ||
       filters.closingSoonOnly ||
+      filters.highMatchOnly ||
+      filters.workFormat !== 'all' ||
       !!filters.provinceCity ||
-      !!filters.country;
+      !!filters.country ||
+      !!filters.fieldOfStudy ||
+      !!filters.educationLevel;
 
     if (!isFiltered && dbCategoryCounts.all) {
       return {
@@ -494,6 +506,7 @@ export default function HomePage() {
                   setFilters={setFilters}
                   onReset={handleResetFilters}
                   language={language}
+                  canMatch={canMatch}
                 />
 
                 {/* Opportunities Grid & Results */}
@@ -564,8 +577,15 @@ export default function HomePage() {
                       )}
 
                       {filters.highMatchOnly && (
-                        <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-bold">
-                          {language === 'km' ? 'ត្រូវគ្នា ៩០%+' : '90%+ Match'}
+                        <span className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-bold">
+                          <span>{language === 'km' ? `ត្រូវគ្នា ${HIGH_MATCH_THRESHOLD}%+` : `${HIGH_MATCH_THRESHOLD}%+ Match`}</span>
+                          <button
+                            onClick={() => setFilters(prev => ({ ...prev, highMatchOnly: false }))}
+                            className="hover:text-emerald-950"
+                            aria-label="Remove match filter"
+                          >
+                            <X className="w-3 h-3 ml-0.5" />
+                          </button>
                         </span>
                       )}
                     </div>
