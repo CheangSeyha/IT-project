@@ -62,7 +62,7 @@ uvicorn app.main:app --reload --port 8000
 | http://localhost:8000/redoc | ReDoc API docs |
 
 On the first start the database tables are created and **demo data is added automatically**
-(users, opportunities, scraper sources and logs).
+(users, opportunities and three real crawler sources; no crawler runs are faked).
 
 ### Demo accounts
 
@@ -112,7 +112,32 @@ All routes start with `/api/v1`.
 | Curation | `GET /tracking/curated` (everyone), `POST` / `DELETE` | teacher, staff, admin |
 | Analytics | `GET /tracking/analytics` | staff, admin |
 | Notifications | `GET /tracking/notifications` | everyone |
-| Scrapers | `/scrapers/sources`, `/scrapers/sources/{id}/run`, `/scrapers/logs`, `/scrapers/health-metrics` | admin |
+| Scrapers | `/scrapers/sources` (`GET`, `POST`, `PUT /{id}`, `DELETE /{id}`), `/scrapers/sources/{id}/run`, `/scrapers/logs`, `/scrapers/health-metrics` | admin |
+
+### Crawler
+
+The crawler (`app/services/crawler/`) reads the two open formats sites publish for reuse:
+
+- **RSS / Atom feeds** (`parser: "rss"`), e.g. most WordPress sites at `/feed/`;
+- **schema.org JobPosting data** (`parser: "jsonld"`), the data Google Jobs reads. With a
+  `detail_link_pattern` it follows links on a listing page to each job page.
+
+It checks `robots.txt` first (a site that forbids crawling is never fetched), waits at least
+`CRAWLER_DELAY_SECONDS` between requests to the same site, retries timeouts/429/5xx with backoff,
+and identifies itself as `CRAWLER_USER_AGENT`. Listings are de-duplicated by URL and by
+title + organization (so the same job from two sources appears once), and a re-crawl refreshes the
+deadline and description of listings the source created. Listings posted by staff are never changed.
+
+| Setting | Default | Meaning |
+| :--- | :--- | :--- |
+| `CRAWLER_SCHEDULE_ENABLED` | `false` | Run sources on their schedule in the background. Turn on where the server runs continuously, on **one** instance only. |
+| `CRAWLER_SCHEDULE_CHECK_MINUTES` | `10` | How often the scheduler looks for due sources. |
+| `CRAWLER_DELAY_SECONDS` | `2.0` | Minimum gap between requests to one site (longer if robots.txt asks). |
+| `CRAWLER_OFFLINE` | `false` | Never touch the network (the tests set this). |
+
+Seeded sources: JobNet Cambodia (local jobs, JobPosting pages), Scholars4Dev and Opportunity Desk
+(international scholarships, RSS). Sites that render listings only with JavaScript (e.g. CamHR,
+BongThom) can't be read this way; ReliefWeb and UN Jobs forbid crawlers in their robots.txt.
 
 ---
 

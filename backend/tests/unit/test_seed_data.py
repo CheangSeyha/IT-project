@@ -25,11 +25,20 @@ async def test_seed_creates_one_user_per_role(empty_session):
     assert {r.value for r in roles} == {"student", "teacher", "staff", "admin"}
 
 
-async def test_seed_creates_opportunities_sources_logs(empty_session):
+async def test_seed_creates_opportunities_and_real_sources(empty_session):
+    import re
     await seed_initial_data(empty_session)
     assert await count(empty_session, Opportunity) >= 10
-    assert await count(empty_session, ScraperSource) >= 1
-    assert await count(empty_session, ScraperLog) >= 1
+    sources = (await empty_session.execute(select(ScraperSource))).scalars().all()
+    assert {s.name for s in sources} >= {"JobNet Cambodia", "Scholars4Dev"}
+    for s in sources:
+        assert s.target_url.startswith("https://") and s.parser in {"rss", "jsonld"} and s.items_scraped_total == 0
+        if s.detail_link_pattern:
+            re.compile(s.detail_link_pattern)
+    assert re.search(next(s for s in sources if s.name == "JobNet Cambodia").detail_link_pattern,
+                     "/job/specialist-content-marketing-passapp/7096")
+    # Logs only ever show real runs: nothing is seeded.
+    assert await count(empty_session, ScraperLog) == 0
 
 
 async def test_seed_is_idempotent(empty_session):

@@ -34,6 +34,18 @@ class Settings(BaseSettings):
         "http://127.0.0.1:8000",
     ]
 
+    # Crawler. Identify the bot honestly; sites can contact the project through this URL.
+    CRAWLER_USER_AGENT: str = "OpportunityHubBot/1.0 (+https://github.com/CheangSeyha/IT-project)"
+    CRAWLER_DELAY_SECONDS: float = 2.0  # at least this long between requests to the same site
+    CRAWLER_TIMEOUT_SECONDS: float = 20.0
+    CRAWLER_MAX_RETRIES: int = 3  # retries on timeouts, 429 and 5xx, with exponential backoff
+    CRAWLER_MAX_BYTES: int = 5_000_000  # refuse responses larger than this
+    CRAWLER_OFFLINE: bool = False  # tests set this so nothing ever touches the network
+    # Run sources on their schedule_interval in the background. Off by default: turn on where the
+    # server runs continuously (one instance only, or sources would be crawled twice).
+    CRAWLER_SCHEDULE_ENABLED: bool = False
+    CRAWLER_SCHEDULE_CHECK_MINUTES: int = 10
+
     @model_validator(mode="after")
     def _require_real_secret_in_production(self):
         if self.ENVIRONMENT.lower() == "production":

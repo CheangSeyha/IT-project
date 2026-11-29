@@ -4,6 +4,7 @@ import tempfile
 _TMP_DIR = tempfile.mkdtemp(prefix="opphub-tests-")
 os.environ["DATABASE_URL"] = f"sqlite+aiosqlite:///{os.path.join(_TMP_DIR, 'test.db')}"
 os.environ.setdefault("SECRET_KEY", "test-secret-key")
+os.environ["CRAWLER_OFFLINE"] = "1"  # tests never touch the network; use the fake_web fixture
 
 import pytest  # noqa: E402
 from httpx import AsyncClient, ASGITransport  # noqa: E402
@@ -32,6 +33,17 @@ async def fresh_db():
 async def db_session(fresh_db):
     async with async_session_maker() as session:
         yield session
+
+
+@pytest.fixture
+def fake_web():
+    """Serve hand-written pages to the crawler instead of the internet."""
+    from app.services.crawler import get_fetcher
+    from tests.crawler_fakes import FakeWeb
+    web = FakeWeb()
+    app.dependency_overrides[get_fetcher] = lambda: web
+    yield web
+    app.dependency_overrides.pop(get_fetcher, None)
 
 
 @pytest.fixture

@@ -8,7 +8,11 @@ from app.core.database import get_db
 from app.api.v1.auth import require_role
 from app.models.user import User, UserRole
 from app.models.scraper import ScraperSource, ScraperLog, ScraperStatus
+from app.services.crawler import get_fetcher
+from app.services.crawler.fetcher import Fetcher
+from app.services.crawler.runner import run_source, validate_source_settings
 from app.schemas.scraper import (
+    ScraperSourceUpdate,
     ScraperSourceCreate,
     ScraperSourceResponse,
     ScraperLogResponse,
@@ -48,16 +52,48 @@ async def create_scraper_source(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(require_role([UserRole.ADMIN])),
 ):
+    try:
+        validate_source_settings(source_in.target_url, source_in.parser, source_in.detail_link_pattern, source_in.max_items)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
     source = ScraperSource(
         name=source_in.name,
         target_url=source_in.target_url,
         category=source_in.category,
         location_type=source_in.location_type,
         schedule_interval=source_in.schedule_interval,
+        parser=source_in.parser,
+        detail_link_pattern=source_in.detail_link_pattern or None,
+        max_items=source_in.max_items,
         status=ScraperStatus.ACTIVE,
         items_scraped_total=0,
     )
     db.add(source)
+    await db.commit()
+    await db.refresh(source)
+    return source
+
+
+@router.put("/sources/{source_id}", response_model=ScraperSourceResponse)
+async def update_scraper_source(
+    source_id: int,
+    source_in: ScraperSourceUpdate,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_role([UserRole.ADMIN])),
+):
+    source = await db.get(ScraperSource, source_id)
+    if not source:
+        raise HTTPException(status_code=404, detail="Scraper source not found")
+    changes = source_in.model_dump(exclude_unset=True)
+    merged = {k: changes.get(k, getattr(source, k)) for k in ("target_url", "parser", "detail_link_pattern", "max_items")}
+    try:
+        validate_source_settings(merged["target_url"], merged["parser"], merged["detail_link_pattern"], merged["max_items"])
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    if "detail_link_pattern" in changes:
+        changes["detail_link_pattern"] = changes["detail_link_pattern"] or None  # "" clears it
+    for key, value in changes.items():
+        setattr(source, key, value)
     await db.commit()
     await db.refresh(source)
     return source
@@ -82,30 +118,15 @@ async def delete_scraper_source(
 async def trigger_scraper(
     source_id: int,
     db: AsyncSession = Depends(get_db),
+    fetcher: Fetcher = Depends(get_fetcher),
     current_user: User = Depends(require_role([UserRole.ADMIN])),
 ):
+    """Crawl this source now. The log says what really happened, including errors."""
     res = await db.execute(select(ScraperSource).where(ScraperSource.id == source_id))
     source = res.scalars().first()
     if not source:
         raise HTTPException(status_code=404, detail="Scraper source not found")
-
-    now = datetime.utcnow()
-    # Simulate a successful scrape execution run
-    log = ScraperLog(
-        source_name=source.name,
-        started_at=now,
-        finished_at=now,
-        status="SUCCESS",
-        items_found=12,
-        new_items=2,
-        duplicates=10,
-    )
-    db.add(log)
-    source.last_run_at = now
-    source.items_scraped_total += 2
-    await db.commit()
-    await db.refresh(log)
-    return log
+    return await run_source(db, source, fetcher)
 
 
 @router.get("/logs", response_model=List[ScraperLogResponse])

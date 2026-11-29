@@ -85,8 +85,25 @@ export interface ScraperSource {
   last_run_at?: string;
   status: 'active' | 'paused' | 'error';
   items_scraped_total: number;
+  parser: ScraperParser;
+  detail_link_pattern: string | null;
+  max_items: number;
   runs: number; // logged runs
   success_rate: number | null; // % of logged runs that succeeded; null before the first run
+}
+
+export type ScraperParser = 'auto' | 'rss' | 'jsonld';
+
+/** What an admin enters to add (or change) a crawler source. */
+export interface ScraperSourceInput {
+  name: string;
+  target_url: string;
+  category: string;
+  location_type: string;
+  schedule_interval: string;
+  parser: ScraperParser;
+  detail_link_pattern: string | null;
+  max_items: number;
 }
 
 export interface ScraperLog {
@@ -94,7 +111,7 @@ export interface ScraperLog {
   source_name: string;
   started_at: string;
   finished_at?: string;
-  status: string;
+  status: 'SUCCESS' | 'PARTIAL' | 'ERROR' | string;
   items_found: number;
   new_items: number;
   duplicates: number;
