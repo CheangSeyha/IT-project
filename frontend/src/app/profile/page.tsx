@@ -21,8 +21,9 @@ import {
 } from '@/services/api';
 import { Navbar } from '@/components/Navbar';
 import { AlertSettingsModal } from '@/components/AlertSettingsModal';
+import { RoleGuard } from '@/components/RoleGuard';
 
-export default function ProfilePage() {
+function ProfileContent() {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [fullName, setFullName] = useState('');
   const [fieldOfStudy, setFieldOfStudy] = useState('');
@@ -299,5 +300,14 @@ export default function ProfilePage() {
         onClose={() => setShowAlertModal(false)}
       />
     </div>
+  );
+}
+
+// Any signed-in user. The API enforces the same rule; this keeps others off a page that can't load for them.
+export default function ProfilePage() {
+  return (
+    <RoleGuard>
+      <ProfileContent />
+    </RoleGuard>
   );
 }

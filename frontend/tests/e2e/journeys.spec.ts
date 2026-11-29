@@ -113,10 +113,39 @@ test.describe('known bugs (expected to fail until fixed)', () => {
     await page.goto('/');
     await expect(page.getByText(/Showing/).first()).toContainText(String(total), { timeout: 10_000 });
   });
+});
 
-  test('FE-07: the sign-up form does not offer Teacher/Staff roles', async ({ page }) => {
-    test.fail(true, 'FE-07: anyone can self-register as Teacher or Staff');
-    await page.goto('/login?mode=register');
-    await expect(page.locator('option[value="staff"]')).toHaveCount(0, { timeout: 5_000 });
+// FE-07 (fixed in Sprint 2): Teacher/Staff sign-ups now wait for admin approval.
+test.describe('access control', () => {
+  test('choosing Staff at sign-up explains it needs admin approval', async ({ page }) => {
+    await page.goto('/login?mode=register&role=staff');
+    await expect(page.getByRole('note')).toContainText('need admin approval');
+  });
+
+  test('a Staff sign-up gets student access until an admin approves', async ({ request }) => {
+    const email = `pw-staff-${Date.now()}@x.kh`;
+    const res = await request.post(`${API}/auth/register`, {
+      data: { email, password: 'Staff12345', full_name: 'PW Staff', role: 'staff' },
+    });
+    const body = await res.json();
+    expect(body.role).toBe('student');
+    expect(body.requested_role).toBe('staff');
+  });
+
+  test('a logged-out visitor on /staff is sent to login and back', async ({ page }) => {
+    await page.goto('/staff');
+    await expect(page).toHaveURL(/\/login\?next=%2Fstaff/);
+    await page.getByPlaceholder('e.g. student@opphub.kh').fill('staff@opphub.kh');
+    await page.getByPlaceholder('Enter your password').fill('password123');
+    await page.locator('form').filter({ has: page.getByPlaceholder('e.g. student@opphub.kh') })
+      .locator('button[type="submit"]').click();
+    await expect(page).toHaveURL(/\/staff$/);
+  });
+
+  test('a student opening /admin is sent home', async ({ page }) => {
+    await login(page, 'student@opphub.kh');
+    await expect(page.getByText('Sokha Chan').first()).toBeVisible();
+    await page.goto('/admin');
+    await expect(page).toHaveURL(/\/$/);
   });
 });

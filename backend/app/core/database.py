@@ -42,6 +42,7 @@ def _add_missing_columns(sync_conn) -> list[str]:
 
     new_columns = {
         "opportunities": {"created_by": "INTEGER REFERENCES users(id) ON DELETE SET NULL"},
+        "users": {"requested_role": "VARCHAR"},
     }
     added = []
     inspector = inspect(sync_conn)

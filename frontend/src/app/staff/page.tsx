@@ -17,8 +17,9 @@ import { StaffAnalyticsView } from '@/components/StaffAnalyticsView';
 import { StaffPostModal } from '@/components/StaffPostModal';
 import { MyPostingsList, LoadState } from '@/components/MyPostingsList';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { RoleGuard } from '@/components/RoleGuard';
 
-export default function StaffPage() {
+function StaffPortal() {
   const [activeTab, setActiveTab] = useState<'analytics' | 'postings'>('analytics');
   const [showPostModal, setShowPostModal] = useState(false);
   const [editing, setEditing] = useState<Opportunity | null>(null);
@@ -185,5 +186,14 @@ export default function StaffPage() {
         onCancel={() => setToDelete(null)}
       />
     </div>
+  );
+}
+
+// Career staff, plus admins. The API enforces the same rule; this keeps others off a page that can't load for them.
+export default function StaffPage() {
+  return (
+    <RoleGuard allow={['staff', 'admin']}>
+      <StaffPortal />
+    </RoleGuard>
   );
 }

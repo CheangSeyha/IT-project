@@ -12,11 +12,12 @@ def test_startup_adds_created_by_to_an_old_database(tmp_path):
         conn.execute(text("INSERT INTO opportunities (title) VALUES ('Old listing')"))
 
     with engine.begin() as conn:
-        assert _add_missing_columns(conn) == ["opportunities.created_by"]
+        assert _add_missing_columns(conn) == ["opportunities.created_by", "users.requested_role"]
         assert _add_missing_columns(conn) == []  # the next start is a no-op
 
     with engine.connect() as conn:
         assert "created_by" in {c["name"] for c in inspect(conn).get_columns("opportunities")}
+        assert "requested_role" in {c["name"] for c in inspect(conn).get_columns("users")}
         row = conn.execute(text("SELECT title, created_by FROM opportunities")).one()
     assert row == ("Old listing", None)  # existing rows are kept, with no owner (treated as crawled)
     engine.dispose()

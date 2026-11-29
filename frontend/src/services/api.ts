@@ -51,6 +51,25 @@ export function logoutUser() {
   }
 }
 
+/** Only same-site paths like "/staff" are allowed as a post-login redirect (never "//evil.com"). */
+export function safeNextPath(next: string | null | undefined, fallback = '/'): string {
+  if (!next || !next.startsWith('/') || next.startsWith('//') || next.startsWith('/\\')) return fallback;
+  return next;
+}
+
+/**
+ * Ask the server who the stored token belongs to.
+ * Resolves to the fresh user, or null when the token is missing, expired or invalid (401).
+ * Throws when the server can't be reached, so a backend outage never logs anyone out.
+ */
+export async function fetchCurrentUser(): Promise<User | null> {
+  if (!getStoredToken()) return null;
+  const res = await fetch(`${API_BASE_URL}/auth/me`, { headers: getAuthHeaders() });
+  if (res.status === 401) return null;
+  if (!res.ok) throw new Error(`Session check failed: ${res.status}`);
+  return await res.json();
+}
+
 export function getStoredLanguage(): 'en' | 'km' {
   if (typeof window !== 'undefined') {
     const lang = localStorage.getItem('opphub_language');
@@ -63,6 +82,18 @@ export function saveStoredLanguage(lang: 'en' | 'km') {
   if (typeof window !== 'undefined') {
     localStorage.setItem('opphub_language', lang);
   }
+}
+
+/** FastAPI sends `detail` as a string, or as a list of field errors for 422 responses. */
+function errorDetail(detail: unknown): string {
+  if (typeof detail === 'string') return detail;
+  if (Array.isArray(detail)) {
+    return detail
+      .map(d => (d && typeof d === 'object' && 'msg' in d ? String((d as { msg: unknown }).msg) : ''))
+      .filter(Boolean)
+      .join('; ');
+  }
+  return '';
 }
 
 function getAuthHeaders(extraHeaders: Record<string, string> = {}): Record<string, string> {
@@ -233,7 +264,7 @@ export async function registerUser(userData: {
 
   if (!response.ok) {
     const err = await response.json().catch(() => ({}));
-    throw new Error(err.detail || 'Registration failed');
+    throw new Error(errorDetail(err.detail) || 'Registration failed');
   }
 
   const user: User = await response.json();
@@ -308,7 +339,8 @@ export async function updateUserRole(userId: number, newRole: UserRole): Promise
   });
 
   if (!res.ok) {
-    throw new Error('Failed to update user role');
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || 'Failed to update user role');
   }
 
   return await res.json();

@@ -21,8 +21,9 @@ import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Navbar } from '@/components/Navbar';
 import { TeacherCurationView } from '@/components/TeacherCurationView';
 import { TeacherPostCardModal } from '@/components/TeacherPostCardModal';
+import { RoleGuard } from '@/components/RoleGuard';
 
-export default function TeacherPage() {
+function TeacherPortal() {
   const [activeTab, setActiveTab] = useState<'cards' | 'collections' | 'events'>('cards');
   const [opportunities, setOpportunities] = useState<Opportunity[]>([]);
   const [showEventModal, setShowEventModal] = useState(false);
@@ -484,5 +485,14 @@ export default function TeacherPage() {
         </div>
       )}
     </div>
+  );
+}
+
+// Teachers, plus admins. The API enforces the same rule; this keeps others off a page that can't load for them.
+export default function TeacherPage() {
+  return (
+    <RoleGuard allow={['teacher', 'admin']}>
+      <TeacherPortal />
+    </RoleGuard>
   );
 }

@@ -13,8 +13,11 @@ class UserBase(BaseModel):
     skills: Optional[str] = None
 
 
+PASSWORD_MIN_LENGTH = 8
+
+
 class UserCreate(UserBase):
-    password: str = Field(min_length=1)
+    password: str = Field(min_length=PASSWORD_MIN_LENGTH, max_length=128)
 
 
 class UserLogin(BaseModel):
@@ -24,6 +27,7 @@ class UserLogin(BaseModel):
 
 class UserResponse(UserBase):
     id: int
+    requested_role: Optional[UserRole] = None
     created_at: datetime
 
     class Config:
