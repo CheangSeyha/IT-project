@@ -12,6 +12,7 @@ from app.models.opportunity import Opportunity
 from app.models.scraper import ScraperLog
 from app.models.tracking import Bookmark, ApplicationTracker, CuratedCollection
 from app.schemas.opportunity import OpportunityResponse
+from app.services.analytics import staff_analytics
 from app.schemas.tracking import (
     ApplicationTrackerCreate,
     ApplicationTrackerUpdate,
@@ -231,54 +232,8 @@ async def get_engagement_analytics(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(require_role([UserRole.STAFF, UserRole.ADMIN])),
 ):
-    opp_count_res = await db.execute(select(func.count(Opportunity.id)))
-    total_opps = opp_count_res.scalar_one()
-
-    verified_res = await db.execute(select(func.count(Opportunity.id)).where(Opportunity.is_verified == True))
-    verified_count = verified_res.scalar_one()
-
-    bookmarks_res = await db.execute(select(func.count(Bookmark.id)))
-    bookmarks_count = bookmarks_res.scalar_one()
-
-    apps_res = await db.execute(select(func.count(ApplicationTracker.id)))
-    apps_count = apps_res.scalar_one()
-
-    # Real category distribution from database
-    cat_res = await db.execute(
-        select(Opportunity.category, func.count(Opportunity.id)).group_by(Opportunity.category)
-    )
-    cat_counts = {row[0].value: row[1] for row in cat_res.all()}
-    total_cats = sum(cat_counts.values()) or 1
-    category_distribution = {
-        cat: round((count / total_cats) * 100) for cat, count in cat_counts.items()
-    }
-
-    # Real top keywords extracted from Opportunity.skills
-    skills_res = await db.execute(select(Opportunity.skills).where(Opportunity.skills.isnot(None)))
-    skill_counts = {}
-    for s_row in skills_res.scalars().all():
-        if s_row:
-            for skill in s_row.split(","):
-                sk = skill.strip()
-                if sk:
-                    skill_counts[sk] = skill_counts.get(sk, 0) + 1
-    top_kw = sorted(skill_counts.items(), key=lambda x: x[1], reverse=True)[:5]
-    if not top_kw:
-        top_keywords = [{"keyword": "General Skills", "count": total_opps, "growth": "+10%"}]
-    else:
-        top_keywords = [{"keyword": k, "count": v * 12 + 5, "growth": f"+{min(v * 8, 45)}%"} for k, v in top_kw]
-
-    # Live derived views based on real opportunities and actions
-    views = total_opps * 25 + bookmarks_count * 10 + apps_count * 15
-
-    return {
-        "opportunity_views": views,
-        "student_bookmarks": bookmarks_count,
-        "applications_started": apps_count,
-        "verified_postings": verified_count,
-        "top_keywords": top_keywords,
-        "category_distribution": category_distribution,
-    }
+    """Counted from recorded views, searches, bookmarks and applications. No estimates."""
+    return await staff_analytics(db)
 
 
 @router.get("/notifications")

@@ -52,9 +52,9 @@ describe('Authorization header', () => {
 
 // ---------- opportunities ----------
 describe('fetchOpportunities', () => {
-  it('sends only page_size for the default filters', async () => {
+  it('sends only the page for the default filters', async () => {
     await api.fetchOpportunities(emptyFilters());
-    expect(lastCall().url.search).toBe('?page_size=100');
+    expect(lastCall().url.search).toBe('?page=1&page_size=100');
   });
 
   it('maps every supported filter to the right query param', async () => {
@@ -63,7 +63,7 @@ describe('fetchOpportunities', () => {
       country: 'Japan', workFormat: 'remote', visaSponsorshipOnly: true, verifiedOnly: true, closingSoonOnly: true,
     }));
     expect(Object.fromEntries(lastCall().url.searchParams)).toEqual({
-      page_size: '100', q: 'python', category: 'job', location_type: 'local', province_city: 'Phnom Penh', country: 'Japan',
+      page: '1', page_size: '100', q: 'python', category: 'job', location_type: 'local', province_city: 'Phnom Penh', country: 'Japan',
       work_format: 'remote', visa_sponsorship: 'true', is_verified: 'true', closing_soon: 'true',
     });
   });
@@ -323,5 +323,80 @@ describe('fetchOpportunities match filters', () => {
     const { url } = lastCall();
     expect(url.searchParams.has('min_match')).toBe(false);
     expect(url.searchParams.has('education_level')).toBe(false);
+  });
+});
+
+// ---------- Sprint 4: pagination, counts, analytics events ----------
+describe('pagination', () => {
+  it('asks for a given page and size, and logs the search only when asked', async () => {
+    await api.fetchOpportunities(emptyFilters({ searchQuery: ' python ' }), { page: 3, pageSize: 24, logSearch: true });
+    const { url } = lastCall();
+    expect(Object.fromEntries(url.searchParams)).toEqual({ q: 'python', page: '3', page_size: '24', log_search: 'true' });
+  });
+
+  it('never asks for more than the API allows', async () => {
+    await api.fetchOpportunities(emptyFilters(), { pageSize: 500 });
+    expect(lastCall().url.searchParams.get('page_size')).toBe('100');
+  });
+
+  it('fetchAllOpportunities follows every page', async () => {
+    const page = (n: number, from: number) => Array.from({ length: n }, (_, i) => makeOpportunity({ id: from + i }));
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse({ items: page(100, 1), total: 230 }))
+      .mockResolvedValueOnce(jsonResponse({ items: page(100, 101), total: 230 }))
+      .mockResolvedValueOnce(jsonResponse({ items: page(30, 201), total: 230 }));
+    const all = await api.fetchAllOpportunities();
+    expect(all.total).toBe(230);
+    expect(new Set(all.items.map(o => o.id)).size).toBe(230);
+    expect(fetchMock.mock.calls.map(([u]) => new URL(u as string).searchParams.get('page'))).toEqual(['1', '2', '3']);
+  });
+
+  it('fetchAllOpportunities makes one request when everything fits', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse({ items: [makeOpportunity()], total: 1 }));
+    await api.fetchAllOpportunities();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('fetchCategoryCounts', () => {
+  it('sends the same filters as the list, except the category', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse({ all: 3, job: 3 }));
+    await api.fetchCategoryCounts(emptyFilters({ category: 'job', locationType: 'local', highMatchOnly: true }));
+    const { url } = lastCall();
+    expect(url.pathname).toBe('/api/v1/opportunities/counts');
+    expect(url.searchParams.has('category')).toBe(false);
+    expect(url.searchParams.get('location_type')).toBe('local');
+    expect(url.searchParams.get('min_match')).toBe(String(api.HIGH_MATCH_THRESHOLD));
+  });
+});
+
+describe('recordOpportunityView', () => {
+  it('POSTs to the view endpoint', () => {
+    api.recordOpportunityView(7);
+    const { url, init } = lastCall();
+    expect(url.pathname).toBe('/api/v1/opportunities/7/view');
+    expect(init.method).toBe('POST');
+  });
+
+  it('never throws, even when the network fails', async () => {
+    fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    expect(() => api.recordOpportunityView(7)).not.toThrow();
+    await new Promise(r => setTimeout(r, 0)); // no unhandled rejection
+  });
+});
+
+describe('tracker and bookmark helpers', () => {
+  it('fetchTrackedApplications returns statuses and the embedded listings', async () => {
+    const opp = makeOpportunity({ id: 42 });
+    fetchMock.mockResolvedValueOnce(jsonResponse([
+      { id: 1, user_id: 1, opportunity_id: 42, status: 'interviewing', updated_at: '2026-11-01T00:00:00', opportunity: opp },
+    ]));
+    expect(await api.fetchTrackedApplications()).toEqual({ statuses: { 42: 'interviewing' }, opportunities: [opp] });
+  });
+
+  it('fetchBookmarkIds returns every bookmarked id', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse([makeOpportunity({ id: 3 }), makeOpportunity({ id: 9 })]));
+    expect(await api.fetchBookmarkIds()).toEqual([3, 9]);
+    expect(lastCall().url.pathname).toBe('/api/v1/tracking/bookmarks');
   });
 });

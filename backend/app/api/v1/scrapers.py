@@ -24,7 +24,22 @@ async def list_scraper_sources(
     current_user: User = Depends(require_role([UserRole.ADMIN])),
 ):
     res = await db.execute(select(ScraperSource).order_by(ScraperSource.id.asc()))
-    return res.scalars().all()
+    sources = res.scalars().all()
+    runs = dict((await db.execute(
+        select(ScraperLog.source_name, func.count(ScraperLog.id)).group_by(ScraperLog.source_name)
+    )).all())
+    ok = dict((await db.execute(
+        select(ScraperLog.source_name, func.count(ScraperLog.id))
+        .where(ScraperLog.status == "SUCCESS")
+        .group_by(ScraperLog.source_name)
+    )).all())
+    out = []
+    for src in sources:
+        resp = ScraperSourceResponse.model_validate(src)
+        resp.runs = runs.get(src.name, 0)
+        resp.success_rate = round(100 * ok.get(src.name, 0) / resp.runs, 1) if resp.runs else None
+        out.append(resp)
+    return out
 
 
 @router.post("/sources", response_model=ScraperSourceResponse)

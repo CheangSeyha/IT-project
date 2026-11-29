@@ -43,7 +43,6 @@ export const CreateCollectionModal: React.FC<CreateCollectionModalProps> = ({
       description,
       opportunityIds: selectedIds,
       createdAt: 'Just now',
-      viewsCount: 0,
     };
 
     onAddCollection(newCol);

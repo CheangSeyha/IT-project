@@ -133,7 +133,7 @@ async def test_analytics_access(client, who, code):
     res = await client.get(f"{API}/analytics", headers=await auth_headers(client, who))
     assert res.status_code == code
     if code == 200:
-        assert {"opportunity_views", "verified_postings", "top_keywords", "category_distribution"} <= set(res.json())
+        assert {"opportunity_views", "verified_postings", "top_searches", "top_listing_skills", "category_engagement"} <= set(res.json())
 
 
 async def test_analytics_verified_count_is_real(client, staff_headers):

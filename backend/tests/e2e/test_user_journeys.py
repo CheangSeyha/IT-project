@@ -131,7 +131,7 @@ def test_teacher_posts_and_curates_student_sees_it(http):
 def test_staff_views_analytics(http):
     h = login(http, "staff@opphub.kh")
     data = http.get("/tracking/analytics", headers=h).json()
-    assert data["verified_postings"] >= 1 and data["top_keywords"]
+    assert data["verified_postings"] >= 1 and data["top_listing_skills"]
     assert http.get("/scrapers/sources", headers=h).status_code == 403  # admin only
 
 

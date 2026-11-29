@@ -29,7 +29,7 @@ import { ScraperSource, ScraperLog, Opportunity, NotificationItem, User, UserRol
 import {
   fetchScraperSources,
   fetchScraperLogs,
-  fetchOpportunities,
+  fetchAllOpportunities,
   fetchNotifications,
   fetchAdminUsers,
   updateUserRole,
@@ -70,7 +70,7 @@ function AdminPortal() {
       const [srcs, lgs, opps, notifs, usrs] = await Promise.allSettled([
         fetchScraperSources(),
         fetchScraperLogs(),
-        fetchOpportunities(),
+        fetchAllOpportunities(),
         fetchNotifications(),
         fetchAdminUsers(),
       ]);
@@ -153,11 +153,8 @@ function AdminPortal() {
     try {
       const newLog = await triggerScraperSource(id);
       setLogs(prev => [newLog, ...prev]);
-      setSources(prev =>
-        prev.map(s =>
-          s.id === id ? { ...s, last_run_at: 'Just now', items_scraped_total: s.items_scraped_total + (newLog.new_items || 2) } : s
-        )
-      );
+      // Reload sources so the totals and the success rate come from the server, not a local guess.
+      fetchScraperSources().then(setSources).catch(() => {});
       toast.success('Crawler Spider Finished Successfully', {
         description: `Found ${newLog.items_found} items, ${newLog.new_items} new normalized.`,
       });
@@ -237,7 +234,6 @@ function AdminPortal() {
 
   const totalScraped = sources.reduce((acc, s) => acc + s.items_scraped_total, 0);
   const activeSourcesCount = sources.filter(s => s.status === 'active').length;
-  const crawlSuccessRate = sources.length > 0 ? ((activeSourcesCount / sources.length) * 100).toFixed(0) : '100';
   const totalItemsFound = logs.reduce((acc, l) => acc + (l.items_found || 0), 0);
   const totalNewItems = logs.reduce((acc, l) => acc + (l.new_items || 0), 0);
   const dedupEfficiency = totalItemsFound > 0 ? (((totalItemsFound - totalNewItems) / totalItemsFound) * 100).toFixed(1) + '%' : '0.0%';
@@ -456,8 +452,10 @@ function AdminPortal() {
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
                   <span className="text-xs font-medium text-slate-500 block">Active Target Sources</span>
-                  <span className="text-2xl font-black text-slate-900 mt-1 block">{sources.length}</span>
-                  <span className="text-[11px] text-emerald-600 font-semibold mt-1 block">{crawlSuccessRate}% System Health</span>
+                  <span className="text-2xl font-black text-slate-900 mt-1 block">{activeSourcesCount}</span>
+                  <span className="text-[11px] text-slate-500 font-semibold mt-1 block">
+                    of {sources.length} configured
+                  </span>
                 </div>
 
                 <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
@@ -469,7 +467,9 @@ function AdminPortal() {
                 <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
                   <span className="text-xs font-medium text-slate-500 block">Deduplication Efficiency</span>
                   <span className="text-2xl font-black text-indigo-600 mt-1 block">{dedupEfficiency}</span>
-                  <span className="text-[11px] text-slate-400 font-medium mt-1 block">SimHash & canonical dedup</span>
+                  <span className="text-[11px] text-slate-400 font-medium mt-1 block" title="The Run button records a simulated run until the real crawler is built.">
+                    Duplicates in crawler run logs (runs are simulated)
+                  </span>
                 </div>
 
                 <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
@@ -583,7 +583,14 @@ function AdminPortal() {
                         <td className="py-3.5 px-4 text-slate-600">{source.schedule_interval}</td>
                         <td className="py-3.5 px-4 text-slate-500">{source.last_run_at || 'Pending'}</td>
                         <td className="py-3.5 px-4 font-bold text-slate-900">{source.items_scraped_total}</td>
-                        <td className="py-3.5 px-4 text-emerald-600 font-bold">{source.successRate}%</td>
+                        <td
+                          className={`py-3.5 px-4 font-bold ${
+                            source.success_rate == null ? 'text-slate-400' : source.success_rate >= 90 ? 'text-emerald-600' : 'text-amber-600'
+                          }`}
+                          title={source.runs ? `${source.runs} logged run${source.runs === 1 ? '' : 's'}` : 'Not run yet'}
+                        >
+                          {source.success_rate == null ? 'No runs' : `${source.success_rate}%`}
+                        </td>
                         <td className="py-3.5 px-5 text-right">
                           <button
                             onClick={() => handleTriggerScraper(source.id)}
