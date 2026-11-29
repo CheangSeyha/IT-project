@@ -31,12 +31,37 @@ async def get_db() -> AsyncGenerator[AsyncSession, None]:
             await session.close()
 
 
+def _add_missing_columns(sync_conn) -> list[str]:
+    """Tiny stand-in for migrations: add new nullable columns to tables that already exist.
+
+    `create_all` only creates missing tables, so a database made before a column was
+    added would otherwise crash on the first query that touches it.
+    Returns the "table.column" names it added.
+    """
+    from sqlalchemy import inspect, text
+
+    new_columns = {
+        "opportunities": {"created_by": "INTEGER REFERENCES users(id) ON DELETE SET NULL"},
+    }
+    added = []
+    inspector = inspect(sync_conn)
+    for table, columns in new_columns.items():
+        existing = {c["name"] for c in inspector.get_columns(table)}
+        for name, ddl in columns.items():
+            if name not in existing:
+                sync_conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {name} {ddl}"))
+                added.append(f"{table}.{name}")
+    return added
+
+
 async def init_db():
     from app.models import Base
     from app.services.seed_data import seed_initial_data
-    
+
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
-        
+        added = await conn.run_sync(_add_missing_columns)
+
     async with async_session_maker() as session:
-        await seed_initial_data(session)
+        # Old databases get owners for their seeded teacher/staff listings once, when the column appears.
+        await seed_initial_data(session, backfill_owners="opportunities.created_by" in added)

@@ -42,6 +42,7 @@ import { AddSourceModal } from '@/components/AddSourceModal';
 import { NotificationDropdown } from '@/components/NotificationDropdown';
 import { AlertSettingsModal } from '@/components/AlertSettingsModal';
 import { StaffAnalyticsView } from '@/components/StaffAnalyticsView';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 
 type AdminTab = 'overview' | 'crawlers' | 'moderation' | 'users' | 'analytics' | 'logs';
 
@@ -60,6 +61,8 @@ export default function AdminPage() {
   const [usersList, setUsersList] = useState<User[]>([]);
   const [searchUser, setSearchUser] = useState('');
   const [roleFilter, setRoleFilter] = useState<'all' | UserRole>('all');
+  const [toDelete, setToDelete] = useState<Opportunity | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const loadData = async () => {
     try {
@@ -182,13 +185,20 @@ export default function AdminPage() {
     }
   };
 
-  const handleDeleteOpportunity = async (id: number) => {
-    setOpportunities(prev => prev.filter(opp => opp.id !== id));
+  const confirmDeleteOpportunity = async () => {
+    if (!toDelete) return;
+    setDeleting(true);
     try {
-      await deleteOpportunity(id);
+      await deleteOpportunity(toDelete.id);
+      setOpportunities(prev => prev.filter(opp => opp.id !== toDelete.id));
       toast.success('Opportunity removed from database');
-    } catch {
-      toast.error('Failed to delete opportunity');
+      setToDelete(null);
+    } catch (err) {
+      toast.error('Failed to delete opportunity', {
+        description: err instanceof Error ? err.message : undefined,
+      });
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -625,7 +635,7 @@ export default function AdminPage() {
                       </button>
 
                       <button
-                        onClick={() => handleDeleteOpportunity(opp.id)}
+                        onClick={() => setToDelete(opp)}
                         className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 border border-transparent hover:border-rose-200 transition-colors"
                         title="Delete / Take Down Listing"
                       >
@@ -796,6 +806,14 @@ export default function AdminPage() {
       <AlertSettingsModal
         isOpen={showAlertSettings}
         onClose={() => setShowAlertSettings(false)}
+      />
+      <ConfirmDialog
+        isOpen={!!toDelete}
+        title="Delete this listing?"
+        message={<>&lsquo;{toDelete?.title}&rsquo; will be removed for everyone. This can&apos;t be undone.</>}
+        busy={deleting}
+        onConfirm={confirmDeleteOpportunity}
+        onCancel={() => setToDelete(null)}
       />
     </div>
   );

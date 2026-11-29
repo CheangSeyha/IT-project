@@ -123,6 +123,18 @@ export async function fetchCategoryCounts(): Promise<Record<string, number>> {
   return { all: 0, job: 0, internship: 0, scholarship: 0, upskilling: 0, school_work: 0 };
 }
 
+// Listings the signed-in teacher/staff/admin posted themselves, newest first.
+export async function fetchMyOpportunities(): Promise<Opportunity[]> {
+  const res = await fetch(`${API_BASE_URL}/opportunities/mine`, {
+    headers: getAuthHeaders(),
+  });
+  if (!res.ok) {
+    const errorData = await res.json().catch(() => ({}));
+    throw new Error(errorData.detail || "Couldn't load your postings");
+  }
+  return await res.json();
+}
+
 export async function fetchOpportunityById(id: number): Promise<Opportunity | null> {
   const res = await fetch(`${API_BASE_URL}/opportunities/${id}`, {
     headers: getAuthHeaders(),
@@ -170,7 +182,8 @@ export async function deleteOpportunity(oppId: number): Promise<void> {
   });
 
   if (!res.ok) {
-    throw new Error('Failed to delete opportunity');
+    const errorData = await res.json().catch(() => ({}));
+    throw new Error(errorData.detail || 'Failed to delete opportunity');
   }
 }
 

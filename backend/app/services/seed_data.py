@@ -1,5 +1,5 @@
 from datetime import datetime, timedelta
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.security import get_password_hash
 from app.models.user import User, UserRole
@@ -35,10 +35,35 @@ async def _seed_curated_collections(db: AsyncSession):
             await db.commit()
 
 
-async def seed_initial_data(db: AsyncSession):
+# Seeded listings that were "posted" by a demo account rather than crawled.
+SEED_OWNERS = {
+    "Faculty Academic Bulletin": UserRole.TEACHER,
+    "University Career Board": UserRole.STAFF,
+}
+
+
+async def _assign_seed_owners(db: AsyncSession):
+    """Give seeded teacher/staff listings an owner so "My Postings" has data.
+
+    Runs on a fresh seed, and once on an older database when created_by is first added.
+    """
+    for source_name, role in SEED_OWNERS.items():
+        owner = (await db.execute(select(User).where(User.role == role).order_by(User.id))).scalars().first()
+        if owner:
+            await db.execute(
+                update(Opportunity)
+                .where(Opportunity.source_name == source_name, Opportunity.created_by.is_(None))
+                .values(created_by=owner.id)
+            )
+    await db.commit()
+
+
+async def seed_initial_data(db: AsyncSession, backfill_owners: bool = False):
     # Check if data already exists
     res = await db.execute(select(User).limit(1))
     if res.scalars().first():
+        if backfill_owners:
+            await _assign_seed_owners(db)
         await _seed_curated_collections(db)
         return  # Database already seeded
 
@@ -456,4 +481,5 @@ async def seed_initial_data(db: AsyncSession):
 
     await db.commit()
 
+    await _assign_seed_owners(db)
     await _seed_curated_collections(db)
