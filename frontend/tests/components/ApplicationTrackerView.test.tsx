@@ -52,10 +52,10 @@ describe('<ApplicationTrackerView>', () => {
     expect(onSelect).toHaveBeenCalledWith(opps[1]);
   });
 
-  it('has all five pipeline columns', () => {
+  it('has all six pipeline columns', () => {
     setup({});
-    for (const t of ['Saved for Later', 'Preparing Documents', 'Applied / Submitted', 'Interview Scheduled', 'Offers Received'])
-      expect(screen.getByText(t)).toBeInTheDocument();
+    for (const t of ['Saved', 'Preparing', 'Applied', 'Interviewing', 'Offers', 'Archived'])
+      expect(screen.getAllByText(t).length).toBeGreaterThan(0);
   });
 
   it('FE-05 fixed: a rejected ("Archived") application stays visible', () => {

@@ -40,7 +40,7 @@ export const Footer: React.FC<FooterProps> = ({
                 <Globe className="w-4 h-4" />
               </div>
               <span className="font-extrabold text-base text-white tracking-tight">OpportunityHub</span>
-              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-blue-900/60 text-blue-300 border border-blue-700/60">
+              <span className="text-[0.7rem] font-bold px-1.5 py-0.5 rounded-full bg-blue-900/60 text-blue-300 border border-blue-700/60">
                 KH
               </span>
             </div>
@@ -52,7 +52,7 @@ export const Footer: React.FC<FooterProps> = ({
             </p>
 
             {/* System Status Pill */}
-            <div className="inline-flex items-center space-x-2 px-3 py-1.5 rounded-xl bg-slate-800/80 border border-slate-700 text-[11px] text-slate-300 font-semibold">
+            <div className="inline-flex items-center space-x-2 px-3 py-1.5 rounded-xl bg-slate-800/80 border border-slate-700 text-[0.75rem] text-slate-300 font-semibold">
               <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
               <span>{language === 'km' ? 'ប្រព័ន្ធ Spiders៖ ដំណើរការល្អ ៩៩.៩%' : 'Spider Pipeline: 99.9% Operational'}</span>
             </div>
@@ -135,15 +135,15 @@ export const Footer: React.FC<FooterProps> = ({
                 ? 'ប្រព័ន្ធស្រង់ទិន្នន័យគោរពតាមបទដ្ឋាន robots.txt យ៉ាងម៉ឺងម៉ាត់ មិនមានការប្រមូលទិន្នន័យឯកជន និងប្រើបច្ចេកវិទ្យា SimHash AI ដើម្បីលុបបំបាត់ការផ្សាយស្ទួន។'
                 : 'Scrapers strictly follow robots.txt rate-limiting, exponential backoff, and 64-bit SimHash Hamming deduplication.'}
             </p>
-            <div className="pt-1 text-[11px] text-slate-500 font-semibold">
-              <p>Year 5 IT Project Management Capstone</p>
-              <p className="text-slate-400">CADT • RUPP Academic Collaboration</p>
+            <div className="pt-1 text-[0.75rem] text-slate-500 font-semibold">
+              <p>{language === 'km' ? 'គម្រោងបញ្ចប់ការសិក្សា ការគ្រប់គ្រងគម្រោង IT ឆ្នាំទី៥' : 'Year 5 IT Project Management Capstone'}</p>
+              <p className="text-slate-400">{language === 'km' ? 'កិច្ចសហការសិក្សា CADT • RUPP' : 'CADT • RUPP Academic Collaboration'}</p>
             </div>
           </div>
         </div>
 
         {/* Sub-footer Bar */}
-        <div className="pt-8 border-t border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-4 text-[11px] text-slate-400 font-medium">
+        <div className="pt-8 border-t border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-4 text-[0.75rem] text-slate-400 font-medium">
           <p>
             {language === 'km'
               ? '© ២០២៦ OpportunityHub (OppHub) • រក្សាសិទ្ធិគ្រប់យ៉ាង'
@@ -164,7 +164,8 @@ export const Footer: React.FC<FooterProps> = ({
             <button
               onClick={scrollToTop}
               className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700 transition-colors"
-              title="Back to Top"
+              title={language === 'km' ? 'ត្រឡប់ទៅខាងលើ' : 'Back to Top'}
+              aria-label={language === 'km' ? 'ត្រឡប់ទៅខាងលើ' : 'Back to Top'}
             >
               <ArrowUp className="w-3.5 h-3.5" />
             </button>

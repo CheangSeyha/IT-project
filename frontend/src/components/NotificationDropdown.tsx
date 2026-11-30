@@ -4,6 +4,15 @@ import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { NotificationItem } from '@/types';
 import { Bell, Check, Sparkles, Clock, GraduationCap, Server } from 'lucide-react';
+import { useLanguage } from '@/lib/i18n';
+
+// The server writes notification titles in English; in Khmer show a title for the notification type instead.
+const KM_TITLES: Record<NotificationItem['type'], string> = {
+  deadline: 'ជិតផុតកំណត់ដាក់ពាក្យ',
+  opportunity: 'ឱកាសថ្មីបានបង្ហោះ',
+  curation: 'គ្រូបានចែករំលែកកម្រងឱកាស',
+  system: 'ស្ថានភាពម៉ាស៊ីនប្រមូលទិន្នន័យ',
+};
 
 interface NotificationDropdownProps {
   notifications: NotificationItem[];
@@ -20,6 +29,7 @@ export const NotificationDropdown: React.FC<NotificationDropdownProps> = ({
   onMarkAllAsRead,
   onSelectNotification,
 }) => {
+  const { t, isKm } = useLanguage();
   if (!isOpen) return null;
 
   const unreadCount = notifications.filter(n => !n.read).length;
@@ -50,27 +60,27 @@ export const NotificationDropdown: React.FC<NotificationDropdownProps> = ({
         <div className="p-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/80">
           <div className="flex items-center space-x-2">
             <Bell className="w-4 h-4 text-blue-600" />
-            <span className="text-xs font-bold text-slate-900">Notifications & Alerts</span>
+            <span className="text-xs font-bold text-slate-900">{t('Notifications & Alerts', 'ការជូនដំណឹង')}</span>
             {unreadCount > 0 && (
-              <span className="px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 text-[10px] font-bold">
-                {unreadCount} new
+              <span className="px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 text-[0.7rem] font-bold">
+                {t(`${unreadCount} new`, `ថ្មី ${unreadCount}`)}
               </span>
             )}
           </div>
           {unreadCount > 0 && (
             <button
               onClick={onMarkAllAsRead}
-              className="text-[11px] font-bold text-blue-600 hover:text-blue-800 flex items-center space-x-1"
+              className="text-[0.75rem] font-bold text-blue-600 hover:text-blue-800 flex items-center space-x-1"
             >
               <Check className="w-3 h-3" />
-              <span>Mark all read</span>
+              <span>{t('Mark all read', 'សម្គាល់ថាបានអានទាំងអស់')}</span>
             </button>
           )}
         </div>
 
         <div className="max-h-80 overflow-y-auto divide-y divide-slate-100">
           {notifications.length === 0 ? (
-            <div className="p-6 text-center text-xs text-slate-400">No notifications at this time</div>
+            <div className="p-6 text-center text-xs text-slate-400">{t('No notifications at this time', 'មិនមានការជូនដំណឹងនៅពេលនេះទេ')}</div>
           ) : (
             notifications.map(item => (
               <div
@@ -88,10 +98,10 @@ export const NotificationDropdown: React.FC<NotificationDropdownProps> = ({
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between">
-                    <h5 className="text-xs font-bold text-slate-900 truncate">{item.title}</h5>
-                    <span className="text-[10px] text-slate-400 font-medium">{item.timestamp}</span>
+                    <h5 className="text-xs font-bold text-slate-900 truncate">{isKm ? KM_TITLES[item.type] ?? item.title : item.title}</h5>
+                    <span className="text-[0.7rem] text-slate-400 font-medium">{item.timestamp}</span>
                   </div>
-                  <p className="text-[11px] text-slate-600 mt-0.5 line-clamp-2 leading-relaxed">
+                  <p className="text-[0.75rem] text-slate-600 mt-0.5 line-clamp-2 leading-relaxed">
                     {item.message}
                   </p>
                 </div>
@@ -101,8 +111,8 @@ export const NotificationDropdown: React.FC<NotificationDropdownProps> = ({
         </div>
 
         <div className="p-2.5 bg-slate-50 border-t border-slate-100 text-center">
-          <span className="text-[10px] font-semibold text-slate-400">
-            Automated Crawler Match & Real-time Alert Engine
+          <span className="text-[0.7rem] font-semibold text-slate-400">
+            {t('Automated Crawler Match & Real-time Alert Engine', 'ប្រព័ន្ធជូនដំណឹងស្វ័យប្រវត្តតាមការប្រមូលទិន្នន័យ')}
           </span>
         </div>
       </motion.div>

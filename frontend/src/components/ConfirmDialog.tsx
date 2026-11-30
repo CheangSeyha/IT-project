@@ -2,6 +2,7 @@
 
 import React, { useEffect } from 'react';
 import { Trash2 } from 'lucide-react';
+import { useLanguage } from '@/lib/i18n';
 
 interface ConfirmDialogProps {
   isOpen: boolean;
@@ -18,11 +19,12 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   isOpen,
   title,
   message,
-  confirmLabel = 'Delete',
+  confirmLabel,
   busy = false,
   onConfirm,
   onCancel,
 }) => {
+  const { t } = useLanguage();
   useEffect(() => {
     if (!isOpen) return;
     const onKey = (e: KeyboardEvent) => {
@@ -69,7 +71,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
             autoFocus
             className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-sm font-bold transition-colors disabled:opacity-50"
           >
-            Cancel
+            {t('Cancel', 'បោះបង់')}
           </button>
           <button
             type="button"
@@ -77,7 +79,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
             disabled={busy}
             className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-bold shadow-sm transition-colors disabled:opacity-60"
           >
-            {busy ? 'Deleting…' : confirmLabel}
+            {busy ? t('Deleting…', 'កំពុងលុប…') : confirmLabel ?? t('Delete', 'លុប')}
           </button>
         </div>
       </div>
