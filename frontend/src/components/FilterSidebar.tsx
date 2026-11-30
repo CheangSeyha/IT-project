@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useState } from 'react';
-import { toast } from 'sonner';
 import { FilterState, WorkFormat, Language } from '@/types';
 import { HIGH_MATCH_THRESHOLD } from '@/services/api';
 import {
@@ -41,11 +40,6 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
     }));
   };
 
-  const handleResetWithToast = () => {
-    onReset();
-    toast.info(language === 'km' ? 'តម្រងទាំងអស់ត្រូវបានកំណត់ឡើងវិញ' : 'All filters have been reset to default');
-  };
-
   // Count active non-default filters
   const activeFilterCount = [
     filters.locationType !== 'all',
@@ -61,21 +55,21 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
   ].filter(Boolean).length;
 
   return (
-    <aside className="w-full lg:w-72 bg-white/95 backdrop-blur-md rounded-3xl border border-slate-200/90 p-5 shadow-xs space-y-6 shrink-0">
+    <aside className="w-full lg:w-80 bg-white/95 backdrop-blur-md rounded-3xl border border-slate-200/90 p-6 shadow-xs space-y-7 shrink-0">
       {/* Sidebar Header */}
-      <div className="flex items-center justify-between pb-3.5 border-b border-slate-100">
+      <div className="flex items-center justify-between pb-4 border-b border-slate-100">
         <div className="flex items-center space-x-2 text-slate-900 font-extrabold text-sm">
           <Filter className="w-4 h-4 text-blue-600" />
           <span>{language === 'km' ? 'តម្រងស្វែងរក' : 'Faceted Search'}</span>
           {activeFilterCount > 0 && (
-            <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-blue-100 text-blue-800 border border-blue-200">
+            <span className="text-[0.7rem] font-bold px-1.5 py-0.2 rounded-full bg-blue-100 text-blue-800 border border-blue-200">
               {activeFilterCount}
             </span>
           )}
         </div>
         <button
-          onClick={handleResetWithToast}
-          className="text-xs text-slate-500 hover:text-blue-600 flex items-center space-x-1 font-semibold transition-colors"
+          onClick={onReset}
+          className="text-xs text-slate-500 hover:text-blue-600 hover:bg-blue-50 px-2.5 py-1.5 -mr-2 rounded-lg flex items-center gap-1.5 font-semibold transition-colors"
         >
           <RotateCcw className="w-3 h-3" />
           <span>{language === 'km' ? 'កំណត់ឡើងវិញ' : 'Reset'}</span>
@@ -86,7 +80,7 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
       <div>
         <div
           onClick={() => toggleSection('scope')}
-          className="flex items-center justify-between text-xs font-bold text-slate-700 uppercase tracking-wider mb-2.5 cursor-pointer select-none"
+          className="flex items-center justify-between text-xs font-bold text-slate-700 uppercase tracking-wider mb-3 cursor-pointer select-none"
         >
           <span>{language === 'km' ? 'វិសាលភាពទីតាំង' : 'Location Scope'}</span>
           <ChevronDown
@@ -95,10 +89,10 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
         </div>
 
         {!collapsedSections['scope'] && (
-          <div className="grid grid-cols-3 gap-1 bg-slate-100/90 p-1 rounded-2xl text-xs font-semibold border border-slate-200/60">
+          <div className="grid grid-cols-3 gap-1.5 bg-slate-100/90 p-1.5 rounded-2xl text-xs font-semibold border border-slate-200/60">
             <button
               onClick={() => setFilters(prev => ({ ...prev, locationType: 'all' }))}
-              className={`py-1.5 rounded-xl text-center transition-all ${
+              className={`py-2 px-1 rounded-xl text-center whitespace-nowrap transition-all ${
                 filters.locationType === 'all'
                   ? 'bg-white text-slate-900 shadow-xs border border-slate-200/80'
                   : 'text-slate-500 hover:text-slate-900'
@@ -108,7 +102,7 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
             </button>
             <button
               onClick={() => setFilters(prev => ({ ...prev, locationType: 'local' }))}
-              className={`py-1.5 rounded-xl text-center transition-all inline-flex items-center justify-center space-x-1 ${
+              className={`py-2 px-1 rounded-xl text-center whitespace-nowrap transition-all inline-flex items-center justify-center gap-1 ${
                 filters.locationType === 'local'
                   ? 'bg-white text-blue-700 shadow-xs border border-blue-200/60 font-bold'
                   : 'text-slate-500 hover:text-slate-900'
@@ -119,7 +113,7 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
             </button>
             <button
               onClick={() => setFilters(prev => ({ ...prev, locationType: 'international' }))}
-              className={`py-1.5 rounded-xl text-center transition-all inline-flex items-center justify-center space-x-1 ${
+              className={`py-2 px-1 rounded-xl text-center whitespace-nowrap transition-all inline-flex items-center justify-center gap-1 ${
                 filters.locationType === 'international'
                   ? 'bg-white text-indigo-700 shadow-xs border border-indigo-200/60 font-bold'
                   : 'text-slate-500 hover:text-slate-900'
@@ -134,20 +128,20 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
 
       {/* High Profile Match Quick Toggle Card */}
       <div
-        className={`bg-gradient-to-r from-blue-50/90 via-indigo-50/50 to-blue-50/90 p-3.5 rounded-2xl border border-blue-200/70 shadow-xs transition-all ${
+        className={`bg-gradient-to-r from-blue-50/90 via-indigo-50/50 to-blue-50/90 p-4 rounded-2xl border border-blue-200/70 shadow-xs transition-all ${
           canMatch ? 'hover:border-blue-300' : 'opacity-60'
         }`}
       >
-        <label className={`flex items-center justify-between select-none ${canMatch ? 'cursor-pointer' : 'cursor-not-allowed'}`}>
-          <div className="flex items-center space-x-2.5">
-            <div className="w-7 h-7 rounded-xl bg-blue-600/10 flex items-center justify-center text-blue-600 shrink-0">
+        <label className={`flex items-center justify-between gap-3 select-none ${canMatch ? 'cursor-pointer' : 'cursor-not-allowed'}`}>
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-8 h-8 rounded-xl bg-blue-600/10 flex items-center justify-center text-blue-600 shrink-0">
               <Sparkles className="w-3.5 h-3.5" />
             </div>
             <div>
               <span className="text-xs font-bold text-slate-900 block">
                 {language === 'km' ? 'ត្រូវគ្នានឹងជំនាញខ្ពស់' : 'High Profile Match'}
               </span>
-              <span className="text-[10px] text-slate-500">
+              <span className="text-[0.7rem] text-slate-500 block leading-snug mt-0.5">
                 {canMatch
                   ? language === 'km'
                     ? `${HIGH_MATCH_THRESHOLD}%+ ត្រូវនឹងប្រវត្តិរូបរបស់អ្នក`
@@ -162,7 +156,7 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
             type="checkbox"
             checked={canMatch && filters.highMatchOnly}
             disabled={!canMatch}
-            aria-label="High profile match only"
+            aria-label={language === 'km' ? 'តែឱកាសដែលត្រូវគ្នាខ្ពស់' : 'High profile match only'}
             onChange={(e) => setFilters(prev => ({ ...prev, highMatchOnly: e.target.checked }))}
             className="rounded text-blue-600 focus:ring-blue-500 h-4 w-4 border-slate-300 cursor-pointer disabled:cursor-not-allowed"
           />
@@ -171,13 +165,13 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
 
       {/* Field of Study Filter */}
       <div>
-        <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
+        <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2.5">
           {language === 'km' ? 'ជំនាញសិក្សា / វិស័យ' : 'Field of Study / Domain'}
         </label>
         <select
           value={filters.fieldOfStudy}
           onChange={(e) => setFilters(prev => ({ ...prev, fieldOfStudy: e.target.value }))}
-          className="w-full bg-slate-50/80 hover:bg-white border border-slate-200 rounded-2xl text-xs py-2 px-3 text-slate-800 font-medium focus:outline-none focus:border-blue-500 focus:bg-white transition-all cursor-pointer"
+          className="w-full bg-slate-50/80 hover:bg-white border border-slate-200 rounded-xl text-xs py-2.5 px-3.5 text-slate-800 font-medium focus:outline-none focus:border-blue-500 focus:bg-white transition-all cursor-pointer"
         >
           <option value="">{language === 'km' ? 'គ្រប់ជំនាញទាំងអស់' : 'All Fields & Disciplines'}</option>
           <option value="Information Technology">{language === 'km' ? 'បច្ចេកវិទ្យាព័ត៌មាន & CS' : 'Information Technology & CS'}</option>
@@ -191,13 +185,13 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
 
       {/* Education Level */}
       <div>
-        <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
+        <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2.5">
           {language === 'km' ? 'កម្រិតសិក្សាគោលដៅ' : 'Target Education Level'}
         </label>
         <select
           value={filters.educationLevel}
           onChange={(e) => setFilters(prev => ({ ...prev, educationLevel: e.target.value }))}
-          className="w-full bg-slate-50/80 hover:bg-white border border-slate-200 rounded-2xl text-xs py-2 px-3 text-slate-800 font-medium focus:outline-none focus:border-blue-500 focus:bg-white transition-all cursor-pointer"
+          className="w-full bg-slate-50/80 hover:bg-white border border-slate-200 rounded-xl text-xs py-2.5 px-3.5 text-slate-800 font-medium focus:outline-none focus:border-blue-500 focus:bg-white transition-all cursor-pointer"
         >
           <option value="">{language === 'km' ? 'គ្រប់កម្រិតសិក្សា' : 'Any Education Level'}</option>
           <option value="Undergraduate">{language === 'km' ? 'និស្សិតថ្នាក់បរិញ្ញាបត្រ' : 'Undergraduate Student'}</option>
@@ -209,8 +203,8 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
 
       {/* Local Cambodia Filters (If local or all) */}
       {(filters.locationType === 'local' || filters.locationType === 'all') && (
-        <div className="bg-blue-50/60 p-3.5 rounded-2xl border border-blue-100 space-y-2.5">
-          <div className="flex items-center space-x-1.5 text-xs font-bold text-blue-900">
+        <div className="bg-blue-50/60 p-4 rounded-2xl border border-blue-100 space-y-3">
+          <div className="flex items-center gap-2 text-xs font-bold text-blue-900">
             <MapPin className="w-3.5 h-3.5 text-blue-600" />
             <span>{language === 'km' ? 'ខេត្ត / រាជធានីនៅកម្ពុជា' : 'Cambodia Province / City'}</span>
           </div>
@@ -218,7 +212,7 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
           <select
             value={filters.provinceCity}
             onChange={(e) => setFilters(prev => ({ ...prev, provinceCity: e.target.value }))}
-            className="w-full bg-white border border-blue-200/80 rounded-xl text-xs py-1.5 px-2.5 text-slate-800 font-medium focus:outline-none focus:border-blue-500 cursor-pointer"
+            className="w-full bg-white border border-blue-200/80 rounded-xl text-xs py-2.5 px-3.5 text-slate-800 font-medium focus:outline-none focus:border-blue-500 cursor-pointer"
           >
             <option value="">{language === 'km' ? 'គ្រប់ខេត្ត-រាជធានី / ទូទាំងប្រទេស' : 'All Provinces / Nationwide'}</option>
             <option value="Phnom Penh">{language === 'km' ? 'រាជធានីភ្នំពេញ' : 'Phnom Penh'}</option>
@@ -232,8 +226,8 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
 
       {/* International Filters (If international or all) */}
       {(filters.locationType === 'international' || filters.locationType === 'all') && (
-        <div className="bg-indigo-50/60 p-3.5 rounded-2xl border border-indigo-100 space-y-2.5">
-          <div className="flex items-center space-x-1.5 text-xs font-bold text-indigo-900">
+        <div className="bg-indigo-50/60 p-4 rounded-2xl border border-indigo-100 space-y-3">
+          <div className="flex items-center gap-2 text-xs font-bold text-indigo-900">
             <Plane className="w-3.5 h-3.5 text-indigo-600" />
             <span>{language === 'km' ? 'ប្រទេសម្ចាស់ផ្ទះ & ទិដ្ឋាការ' : 'Overseas Host & Visa'}</span>
           </div>
@@ -241,7 +235,7 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
           <select
             value={filters.country}
             onChange={(e) => setFilters(prev => ({ ...prev, country: e.target.value }))}
-            className="w-full bg-white border border-indigo-200/80 rounded-xl text-xs py-1.5 px-2.5 text-slate-800 font-medium focus:outline-none focus:border-indigo-500 cursor-pointer"
+            className="w-full bg-white border border-indigo-200/80 rounded-xl text-xs py-2.5 px-3.5 text-slate-800 font-medium focus:outline-none focus:border-indigo-500 cursor-pointer"
           >
             <option value="">{language === 'km' ? 'គ្រប់ប្រទេសទាំងអស់' : 'Any Country'}</option>
             <option value="United Kingdom">{language === 'km' ? 'ចក្រភពអង់គ្លេស (Chevening)' : 'United Kingdom (Chevening)'}</option>
@@ -251,7 +245,7 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
             <option value="Remote">{language === 'km' ? 'ពីចម្ងាយ / តំបន់អន្តរជាតិ' : 'Remote / Global Regional'}</option>
           </select>
 
-          <label className="flex items-center space-x-2 cursor-pointer pt-1 select-none">
+          <label className="flex items-center gap-2.5 cursor-pointer pt-0.5 select-none">
             <input
               type="checkbox"
               checked={filters.visaSponsorshipOnly}
@@ -267,10 +261,10 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
 
       {/* Work / Program Format */}
       <div>
-        <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
+        <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2.5">
           {language === 'km' ? 'ទម្រង់បំពេញការងារ' : 'Delivery Format'}
         </label>
-        <div className="space-y-1.5">
+        <div className="space-y-1">
           {[
             { id: 'all', label: language === 'km' ? 'គ្រប់ទម្រង់' : 'All Formats' },
             { id: 'on_site', label: language === 'km' ? 'នៅកន្លែងផ្ទាល់ (On-Site)' : 'On-Site / In-Person' },
@@ -279,7 +273,7 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
           ].map((item) => (
             <label
               key={item.id}
-              className={`flex items-center space-x-2.5 text-xs p-1.5 rounded-xl cursor-pointer transition-colors ${
+              className={`flex items-center gap-3 text-xs px-3 py-2.5 rounded-xl cursor-pointer transition-colors ${
                 filters.workFormat === item.id ? 'bg-blue-50/70 text-blue-900 font-semibold' : 'text-slate-600 hover:bg-slate-50'
               }`}
             >
@@ -297,15 +291,15 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
       </div>
 
       {/* Special Quick Toggles */}
-      <div className="pt-3 border-t border-slate-100 space-y-2.5">
-        <label className="flex items-center space-x-2.5 cursor-pointer select-none">
+      <div className="pt-5 border-t border-slate-100 space-y-3.5">
+        <label className="flex items-center gap-3 cursor-pointer select-none">
           <input
             type="checkbox"
             checked={filters.closingSoonOnly}
             onChange={(e) => setFilters(prev => ({ ...prev, closingSoonOnly: e.target.checked }))}
             className="rounded border-slate-300 text-amber-600 focus:ring-amber-500 h-4 w-4"
           />
-          <div className="flex items-center space-x-1.5 text-xs text-slate-700">
+          <div className="flex items-center gap-2 text-xs text-slate-700">
             <Clock className="w-3.5 h-3.5 text-amber-500" />
             <span className="font-semibold">
               {language === 'km' ? 'ជិតផុតកំណត់ (< ១៤ ថ្ងៃ)' : 'Closing Soon (< 14 days)'}
@@ -313,14 +307,14 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
           </div>
         </label>
 
-        <label className="flex items-center space-x-2.5 cursor-pointer select-none">
+        <label className="flex items-center gap-3 cursor-pointer select-none">
           <input
             type="checkbox"
             checked={filters.verifiedOnly}
             onChange={(e) => setFilters(prev => ({ ...prev, verifiedOnly: e.target.checked }))}
             className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 h-4 w-4"
           />
-          <div className="flex items-center space-x-1.5 text-xs text-slate-700">
+          <div className="flex items-center gap-2 text-xs text-slate-700">
             <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
             <span className="font-semibold">
               {language === 'km' ? 'ឱកាសបានផ្ទៀងផ្ទាត់ផ្លូវការ' : 'Verified Listings Only'}

@@ -100,7 +100,7 @@ export const CtaSection: React.FC<CtaSectionProps> = ({
             </div>
 
             {/* Trust Bullet Line */}
-            <div className="pt-4 flex flex-wrap items-center justify-center gap-4 sm:gap-6 text-[11px] text-slate-400 font-semibold">
+            <div className="pt-4 flex flex-wrap items-center justify-center gap-4 sm:gap-6 text-[0.75rem] text-slate-400 font-semibold">
               <span className="flex items-center space-x-1.5">
                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
                 <span>{language === 'km' ? 'ឥតគិតថ្លៃ ១០០% សម្រាប់សិស្ស' : '100% Free for Students'}</span>

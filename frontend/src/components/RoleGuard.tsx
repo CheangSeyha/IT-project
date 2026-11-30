@@ -5,21 +5,14 @@ import { usePathname, useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { ShieldCheck } from 'lucide-react';
 import { UserRole } from '@/types';
-import { getStoredToken, getStoredUser } from '@/services/api';
+import { getStoredToken, getStoredUser, getStoredLanguage } from '@/services/api';
+import { useLanguage, roleLabel } from '@/lib/i18n';
 
 interface RoleGuardProps {
   /** Roles allowed on this page. Omit to allow any signed-in user. */
   allow?: UserRole[];
   children: React.ReactNode;
 }
-
-const ROLE_LABEL: Record<UserRole, string> = {
-  public: 'Public',
-  student: 'Student',
-  teacher: 'Teacher',
-  staff: 'Staff',
-  admin: 'Admin',
-};
 
 /**
  * Client-side gate for role pages. The API still enforces every permission;
@@ -30,6 +23,7 @@ export const RoleGuard: React.FC<RoleGuardProps> = ({ allow, children }) => {
   const router = useRouter();
   const pathname = usePathname();
   const [allowed, setAllowed] = useState(false);
+  const { t } = useLanguage();
   const allowKey = allow?.join(',') ?? '';
 
   useEffect(() => {
@@ -40,8 +34,13 @@ export const RoleGuard: React.FC<RoleGuardProps> = ({ allow, children }) => {
     }
     const roles = allowKey ? (allowKey.split(',') as UserRole[]) : null;
     if (roles && !roles.includes(user.role)) {
-      toast.error('You don’t have access to that page', {
-        description: `It is for ${roles.map(r => ROLE_LABEL[r]).join(' or ')} accounts.`,
+      // Read the stored choice directly: this runs on mount, possibly before the provider has loaded it.
+      const lang = getStoredLanguage();
+      toast.error(lang === 'km' ? 'អ្នកមិនមានសិទ្ធិចូលទំព័រនោះទេ' : 'You don’t have access to that page', {
+        description:
+          lang === 'km'
+            ? `ទំព័រនេះសម្រាប់គណនី${roles.map(r => roleLabel(r, 'km')).join(' ឬ ')}។`
+            : `It is for ${roles.map(r => roleLabel(r, 'en')).join(' or ')} accounts.`,
       });
       router.replace('/');
       return;
@@ -54,7 +53,7 @@ export const RoleGuard: React.FC<RoleGuardProps> = ({ allow, children }) => {
       <div className="min-h-screen bg-slate-50 flex items-center justify-center" aria-busy="true">
         <div className="flex items-center space-x-2 text-xs font-bold text-slate-500">
           <ShieldCheck className="w-4 h-4 text-blue-600 animate-pulse" />
-          <span>Checking access…</span>
+          <span>{t('Checking access…', 'កំពុងពិនិត្យសិទ្ធិ…')}</span>
         </div>
       </div>
     );

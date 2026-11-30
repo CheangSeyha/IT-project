@@ -125,7 +125,7 @@ export const PlatformFeaturesSection: React.FC<PlatformFeaturesSectionProps> = (
                     >
                       <Icon className="w-6 h-6" />
                     </div>
-                    <span className="text-[10px] font-extrabold uppercase px-2.5 py-0.5 rounded-full bg-white border border-slate-200 text-slate-600 shadow-2xs">
+                    <span className="text-[0.7rem] font-extrabold uppercase px-2.5 py-0.5 rounded-full bg-white border border-slate-200 text-slate-600 shadow-2xs">
                       {language === 'km' ? feat.metricKm : feat.metricEn}
                     </span>
                   </div>
@@ -139,7 +139,7 @@ export const PlatformFeaturesSection: React.FC<PlatformFeaturesSectionProps> = (
                   </p>
                 </div>
 
-                <div className="pt-4 border-t border-slate-200/60 flex items-center justify-between text-[11px] font-bold text-slate-700">
+                <div className="pt-4 border-t border-slate-200/60 flex items-center justify-between text-[0.75rem] font-bold text-slate-700">
                   <span className="flex items-center space-x-1 text-blue-600 group-hover:translate-x-0.5 transition-transform">
                     <span>{language === 'km' ? 'ស្វែងយល់លម្អិត' : 'Built-in Feature'}</span>
                     <ArrowUpRight className="w-3.5 h-3.5" />

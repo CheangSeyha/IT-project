@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { Opportunity } from '@/types';
 import { timeAgo } from '@/lib/utils';
+import { useLanguage, categoryLabel, dateLocale } from '@/lib/i18n';
 
 export type LoadState = 'loading' | 'error' | 'ready';
 
@@ -41,25 +42,32 @@ export const MyPostingsList: React.FC<MyPostingsListProps> = ({
   onCreate,
   onEdit,
   onDelete,
-  title = 'My Postings',
-  subtitle = 'Listings you posted. Only you and admins can edit or delete them.',
+  title,
+  subtitle,
 }) => {
+  const { t, language } = useLanguage();
   return (
     <div className="bg-white rounded-3xl border border-slate-200/90 shadow-2xs overflow-hidden">
       <div className="p-5 border-b border-slate-100 flex items-center justify-between gap-3">
         <div>
-          <h3 className="text-sm font-bold text-slate-900">{title}</h3>
-          <p className="text-[11px] text-slate-500">{subtitle}</p>
+          <h3 className="text-sm font-bold text-slate-900">{title ?? t('My Postings', 'ការបង្ហោះរបស់ខ្ញុំ')}</h3>
+          <p className="text-[0.75rem] text-slate-500">
+            {subtitle ??
+              t(
+                'Listings you posted. Only you and admins can edit or delete them.',
+                'ឱកាសដែលអ្នកបានបង្ហោះ។ មានតែអ្នក និងអ្នកគ្រប់គ្រងប៉ុណ្ណោះដែលអាចកែសម្រួល ឬលុបបាន។'
+              )}
+          </p>
         </div>
         {state === 'ready' && (
           <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200 shrink-0">
-            {postings.length} Posted
+            {t(`${postings.length} Posted`, `បានបង្ហោះ ${postings.length}`)}
           </span>
         )}
       </div>
 
       {state === 'loading' ? (
-        <div className="p-5 space-y-3" aria-busy="true" aria-label="Loading your postings">
+        <div className="p-5 space-y-3" aria-busy="true" aria-label={t('Loading your postings', 'កំពុងផ្ទុកការបង្ហោះរបស់អ្នក')}>
           {[0, 1, 2].map(i => (
             <div key={i} className="p-4 rounded-2xl border border-slate-100 bg-slate-50/60 space-y-2.5 animate-pulse">
               <div className="flex space-x-2">
@@ -77,14 +85,14 @@ export const MyPostingsList: React.FC<MyPostingsListProps> = ({
             <AlertTriangle className="w-5 h-5" />
           </div>
           <p className="text-sm font-bold text-slate-900">
-            {errorMessage || "Couldn't load. Check your connection."}
+            {errorMessage || t('Couldn\'t load. Check your connection.', 'មិនអាចផ្ទុកបានទេ។ សូមពិនិត្យការតភ្ជាប់។')}
           </p>
           <button
             onClick={onRetry}
             className="inline-flex items-center space-x-1.5 px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-800 text-xs font-bold transition-colors"
           >
             <RotateCw className="w-3.5 h-3.5" />
-            <span>Try again</span>
+            <span>{t('Try again', 'ព្យាយាមម្តងទៀត')}</span>
           </button>
         </div>
       ) : postings.length === 0 ? (
@@ -92,13 +100,13 @@ export const MyPostingsList: React.FC<MyPostingsListProps> = ({
           <div className="w-12 h-12 rounded-full bg-blue-50 border border-blue-100 text-blue-600 flex items-center justify-center mx-auto">
             <Inbox className="w-5 h-5" />
           </div>
-          <p className="text-sm font-bold text-slate-900">You haven&apos;t posted anything yet</p>
+          <p className="text-sm font-bold text-slate-900">{t("You haven't posted anything yet", 'អ្នកមិនទាន់បានបង្ហោះអ្វីនៅឡើយទេ')}</p>
           <button
             onClick={onCreate}
             className="inline-flex items-center space-x-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition-colors"
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>Post your first opportunity</span>
+            <span>{t('Post your first opportunity', 'បង្ហោះឱកាសដំបូងរបស់អ្នក')}</span>
           </button>
         </div>
       ) : (
@@ -112,21 +120,21 @@ export const MyPostingsList: React.FC<MyPostingsListProps> = ({
               >
                 <div className="space-y-1 min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-md bg-blue-50 text-blue-700">
-                      {opp.category.replace('_', ' ')}
+                    <span className="text-[0.7rem] font-extrabold uppercase px-2 py-0.5 rounded-md bg-blue-50 text-blue-700">
+                      {categoryLabel(opp.category, language)}
                     </span>
                     {opp.is_verified && (
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 flex items-center space-x-1">
+                      <span className="text-[0.7rem] font-bold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 flex items-center space-x-1">
                         <ShieldCheck className="w-3 h-3" />
-                        <span>Verified Partner</span>
+                        <span>{t('Verified Partner', 'ដៃគូដែលបានផ្ទៀងផ្ទាត់')}</span>
                       </span>
                     )}
-                    <span className="text-[11px] text-slate-400">
-                      {opp.location_type === 'local' ? 'Cambodia' : 'International'}
+                    <span className="text-[0.75rem] text-slate-400">
+                      {opp.location_type === 'local' ? t('Cambodia', 'កម្ពុជា') : t('International', 'អន្តរជាតិ')}
                     </span>
                   </div>
                   <h4 className="font-extrabold text-slate-900 text-sm break-words">{opp.title}</h4>
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.75rem] text-slate-500">
                     <span className="flex items-center space-x-1">
                       <Building className="w-3 h-3 text-slate-400" />
                       <span>{opp.organization}</span>
@@ -139,12 +147,14 @@ export const MyPostingsList: React.FC<MyPostingsListProps> = ({
                       <span className={`flex items-center space-x-1 font-semibold ${closed ? 'text-rose-600' : 'text-amber-700'}`}>
                         <Calendar className="w-3 h-3" />
                         <span>
-                          {closed ? 'Closed' : 'Deadline'}: {new Date(opp.deadline).toLocaleDateString()}
+                          {closed ? t('Closed', 'បានបិទ') : t('Deadline', 'ថ្ងៃផុតកំណត់')}: {new Date(opp.deadline).toLocaleDateString(dateLocale(language))}
                         </span>
                       </span>
                     )}
                   </div>
-                  <p className="text-[11px] text-slate-400">Posted by you · {timeAgo(opp.created_at)}</p>
+                  <p className="text-[0.75rem] text-slate-400">
+                    {t('Posted by you', 'បង្ហោះដោយអ្នក')} · {timeAgo(opp.created_at, undefined, language)}
+                  </p>
                 </div>
 
                 <div className="flex items-center space-x-2 self-end md:self-auto shrink-0">
@@ -153,21 +163,21 @@ export const MyPostingsList: React.FC<MyPostingsListProps> = ({
                     className="px-3 py-1.5 rounded-xl border border-slate-200 hover:bg-white text-slate-700 font-semibold flex items-center space-x-1 transition-colors"
                   >
                     <ExternalLink className="w-3 h-3" />
-                    <span>View</span>
+                    <span>{t('View', 'មើល')}</span>
                   </Link>
                   <button
                     onClick={() => onEdit(opp)}
                     className="px-3 py-1.5 rounded-xl border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-700 font-semibold flex items-center space-x-1 transition-colors"
                   >
                     <Pencil className="w-3 h-3" />
-                    <span>Edit</span>
+                    <span>{t('Edit', 'កែសម្រួល')}</span>
                   </button>
                   <button
                     onClick={() => onDelete(opp)}
                     className="px-3 py-1.5 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold flex items-center space-x-1 transition-colors"
                   >
                     <Trash2 className="w-3 h-3" />
-                    <span>Delete</span>
+                    <span>{t('Delete', 'លុប')}</span>
                   </button>
                 </div>
               </li>

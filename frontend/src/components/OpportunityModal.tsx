@@ -8,6 +8,7 @@ import Link from 'next/link';
 import { Opportunity, ApplicationStatus, Language } from '@/types';
 import { getStoredUser, recordOpportunityView } from '@/services/api';
 import { matchTier } from '@/components/MatchBadge';
+import { categoryLabel, workFormatLabel, statusLabel, dateLocale } from '@/lib/i18n';
 import {
   X,
   ExternalLink,
@@ -24,15 +25,15 @@ import {
 } from 'lucide-react';
 
 const FIELD_TEXT = {
-  strong: 'Your field of study matches this listing.',
-  related: 'Your field of study is related to this listing.',
-  none: 'Your field of study is different from what this listing targets.',
+  strong: { en: 'Your field of study matches this listing.', km: 'ជំនាញសិក្សារបស់អ្នកត្រូវនឹងឱកាសនេះ។' },
+  related: { en: 'Your field of study is related to this listing.', km: 'ជំនាញសិក្សារបស់អ្នកពាក់ព័ន្ធនឹងឱកាសនេះ។' },
+  none: { en: 'Your field of study is different from what this listing targets.', km: 'ជំនាញសិក្សារបស់អ្នកខុសពីអ្វីដែលឱកាសនេះតម្រូវ។' },
 } as const;
 
 const EDUCATION_TEXT = {
-  meets: 'Your education level fits.',
-  close: 'Your education level is one step away from what this listing asks for.',
-  no: "Your education level doesn't fit what this listing asks for.",
+  meets: { en: 'Your education level fits.', km: 'កម្រិតសិក្សារបស់អ្នកសមស្រប។' },
+  close: { en: 'Your education level is one step away from what this listing asks for.', km: 'កម្រិតសិក្សារបស់អ្នកនៅខ្វះមួយកម្រិតទៀតពីអ្វីដែលឱកាសនេះតម្រូវ។' },
+  no: { en: "Your education level doesn't fit what this listing asks for.", km: 'កម្រិតសិក្សារបស់អ្នកមិនត្រូវនឹងអ្វីដែលឱកាសនេះតម្រូវទេ។' },
 } as const;
 
 const BAR_CLASSES = {
@@ -64,6 +65,7 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<'overview' | 'requirements' | 'funding' | 'match'>('overview');
   const [copied, setCopied] = useState(false);
+  const t = (en: string, km: string) => (language === 'km' ? km : en);
 
   // Count one view each time a listing is opened (for staff analytics).
   const openedId = opportunity?.id;
@@ -76,7 +78,7 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
   const handleShare = () => {
     navigator.clipboard?.writeText(opportunity.source_url);
     setCopied(true);
-    toast.success('Official link copied to clipboard', {
+    toast.success(t('Official link copied to clipboard', 'បានចម្លងតំណផ្លូវការ'), {
       description: opportunity.title,
     });
     setTimeout(() => setCopied(false), 2000);
@@ -85,9 +87,9 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
   const handleBookmarkToggle = () => {
     onToggleBookmark(opportunity.id);
     if (!opportunity.is_bookmarked) {
-      toast.success('Opportunity saved to bookmarks');
+      toast.success(t('Opportunity saved to bookmarks', 'បានរក្សាទុកឱកាសក្នុងចំណាំ'));
     } else {
-      toast.info('Removed from bookmarks');
+      toast.info(t('Removed from bookmarks', 'បានដកចេញពីចំណាំ'));
     }
   };
 
@@ -103,16 +105,16 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
       } catch {
         // Fallback
       }
-      toast.success('Congratulations on receiving the offer!');
+      toast.success(t('Congratulations on receiving the offer!', 'សូមអបអរសាទរដែលបានទទួលការផ្តល់ជូន!'));
     } else if (status === 'applied') {
       try {
         confetti({ particleCount: 40, spread: 40 });
       } catch {
         // Fallback
       }
-      toast.success('Application marked as submitted!');
+      toast.success(t('Application marked as submitted!', 'បានសម្គាល់ថាបានដាក់ពាក្យរួចហើយ!'));
     } else {
-      toast.info(`Status updated to ${status}`);
+      toast.info(t(`Status updated to ${statusLabel(status, 'en')}`, `បានប្តូរស្ថានភាពទៅ ${statusLabel(status, 'km')}`));
     }
   };
 
@@ -155,17 +157,7 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
             <div>
               <div className="flex flex-wrap items-center gap-1.5 mb-2">
                 <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 uppercase tracking-wide">
-                  {language === 'km'
-                    ? opportunity.category === 'job'
-                      ? 'ការងារ'
-                      : opportunity.category === 'internship'
-                      ? 'កម្មសិក្សា'
-                      : opportunity.category === 'scholarship'
-                      ? 'អាហារូបករណ៍'
-                      : opportunity.category === 'upskilling'
-                      ? 'វគ្គបណ្តុះបណ្តាល'
-                      : 'កិច្ចការសាលា'
-                    : opportunity.category.replace('_', ' ')}
+                  {categoryLabel(opportunity.category, language)}
                 </span>
                 <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 inline-flex items-center space-x-1">
                   {opportunity.location_type === 'local' ? (
@@ -207,6 +199,7 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
 
             <button
               onClick={onClose}
+              aria-label={t('Close', 'បិទ')}
               className="p-2 rounded-2xl hover:bg-slate-100 text-slate-400 hover:text-slate-700 transition-colors"
             >
               <X className="w-5 h-5" />
@@ -246,26 +239,26 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
                 {/* Metric Summary Grid */}
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 bg-slate-50 p-4 rounded-2xl border border-slate-100 text-xs">
                   <div>
-                    <span className="text-slate-400 block font-medium">Location</span>
+                    <span className="text-slate-400 block font-medium">{t('Location', 'ទីតាំង')}</span>
                     <span className="font-bold text-slate-800">
                       {opportunity.province_city || opportunity.country}
                     </span>
                   </div>
                   <div>
-                    <span className="text-slate-400 block font-medium">Delivery Format</span>
+                    <span className="text-slate-400 block font-medium">{t('Delivery Format', 'ទម្រង់ការងារ')}</span>
                     <span className="font-bold text-slate-800 capitalize">
-                      {opportunity.work_format.replace('_', '-')}
+                      {workFormatLabel(opportunity.work_format, language)}
                     </span>
                   </div>
                   <div>
-                    <span className="text-slate-400 block font-medium">Deadline</span>
+                    <span className="text-slate-400 block font-medium">{t('Deadline', 'ថ្ងៃផុតកំណត់')}</span>
                     <span className="font-bold text-slate-800">
-                      {opportunity.deadline ? new Date(opportunity.deadline).toLocaleDateString() : 'Rolling'}
+                      {opportunity.deadline ? new Date(opportunity.deadline).toLocaleDateString(dateLocale(language)) : t('Rolling', 'គ្មានថ្ងៃកំណត់')}
                     </span>
                   </div>
                   {opportunity.salary_or_funding && (
                     <div className="col-span-2">
-                      <span className="text-slate-400 block font-medium">Funding / Salary</span>
+                      <span className="text-slate-400 block font-medium">{t('Funding / Salary', 'មូលនិធិ / ប្រាក់បៀវត្ស')}</span>
                       <span className="font-bold text-emerald-700">
                         {opportunity.salary_or_funding}
                       </span>
@@ -273,14 +266,14 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
                   )}
                   {opportunity.visa_sponsorship && (
                     <div>
-                      <span className="text-slate-400 block font-medium">Visa</span>
-                      <span className="font-bold text-indigo-700">Sponsorship Included</span>
+                      <span className="text-slate-400 block font-medium">{t('Visa', 'ទិដ្ឋាការ')}</span>
+                      <span className="font-bold text-indigo-700">{t('Sponsorship Included', 'រាប់បញ្ចូលការធានា')}</span>
                     </div>
                   )}
                 </div>
 
                 <div>
-                  <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider mb-2">Description</h4>
+                  <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider mb-2">{t('Description', 'ការពិពណ៌នា')}</h4>
                   <p className="text-slate-600 leading-relaxed whitespace-pre-line text-xs sm:text-sm">
                     {opportunity.description}
                   </p>
@@ -288,7 +281,11 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
 
                 {/* Source Attribution Alert */}
                 <div className="bg-amber-50/70 border border-amber-200/60 p-3.5 rounded-2xl text-xs text-amber-900">
-                  <span className="font-bold">Original Source:</span> Ingested from {opportunity.source_name}. Application is processed through their official verified portal.
+                  <span className="font-bold">{t('Original Source:', 'ប្រភពដើម៖')}</span>{' '}
+                  {t(
+                    `Ingested from ${opportunity.source_name}. Application is processed through their official verified portal.`,
+                    `ទាញយកពី ${opportunity.source_name}។ ការដាក់ពាក្យត្រូវបានដំណើរការតាមរយៈគេហទំព័រផ្លូវការរបស់ពួកគេ។`
+                  )}
                 </div>
               </div>
             )}
@@ -297,25 +294,25 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
               <div className="space-y-4">
                 {opportunity.requirements ? (
                   <div>
-                    <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider mb-2">Eligibility Criteria</h4>
+                    <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider mb-2">{t('Eligibility Criteria', 'លក្ខខណ្ឌសិទ្ធិដាក់ពាក្យ')}</h4>
                     <p className="text-slate-600 leading-relaxed whitespace-pre-line text-xs sm:text-sm">
                       {opportunity.requirements}
                     </p>
                   </div>
                 ) : (
-                  <p className="text-xs text-slate-500">Standard eligibility requirements apply based on educational qualifications.</p>
+                  <p className="text-xs text-slate-500">{t('Standard eligibility requirements apply based on educational qualifications.', 'អនុវត្តលក្ខខណ្ឌស្តង់ដារផ្អែកលើកម្រិតវប្បធម៌។')}</p>
                 )}
 
                 {opportunity.language_requirements && (
                   <div>
-                    <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider mb-2">Language Proficiency</h4>
+                    <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider mb-2">{t('Language Proficiency', 'សមត្ថភាពភាសា')}</h4>
                     <p className="text-slate-800 font-semibold text-xs sm:text-sm">{opportunity.language_requirements}</p>
                   </div>
                 )}
 
                 {opportunity.skills && (
                   <div>
-                    <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider mb-2">Extracted Key Skills</h4>
+                    <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider mb-2">{t('Extracted Key Skills', 'ជំនាញសំខាន់ៗ')}</h4>
                     <div className="flex flex-wrap gap-1.5">
                       {opportunity.skills.split(',').map((skill, idx) => (
                         <span key={idx} className="px-2.5 py-1 rounded-xl bg-blue-50 text-blue-700 text-xs font-semibold border border-blue-100">
@@ -331,32 +328,36 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
             {activeTab === 'funding' && (
               <div className="space-y-4">
                 <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-100 space-y-1">
-                  <h4 className="text-xs font-bold text-emerald-900 uppercase tracking-wider">Salary or Award Package</h4>
-                  <p className="text-base font-extrabold text-emerald-800">{opportunity.salary_or_funding || 'Competitive Compensation'}</p>
+                  <h4 className="text-xs font-bold text-emerald-900 uppercase tracking-wider">{t('Salary or Award Package', 'ប្រាក់បៀវត្ស ឬកញ្ចប់អាហារូបករណ៍')}</h4>
+                  <p className="text-base font-extrabold text-emerald-800">{opportunity.salary_or_funding || t('Competitive Compensation', 'ប្រាក់បៀវត្សសមរម្យ')}</p>
                 </div>
 
                 {opportunity.local_benefits && (
                   <div>
-                    <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider mb-2">Local Cambodian Benefits</h4>
+                    <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider mb-2">{t('Local Cambodian Benefits', 'អត្ថប្រយោជន៍ក្នុងស្រុក')}</h4>
                     <p className="text-slate-700 leading-relaxed text-xs sm:text-sm">{opportunity.local_benefits}</p>
                   </div>
                 )}
 
                 {opportunity.visa_sponsorship && (
                   <div className="p-3.5 rounded-2xl bg-indigo-50 border border-indigo-100 text-xs text-indigo-900">
-                    <span className="font-bold">International Visa Sponsorship:</span> The offering institution covers or sponsors valid student/work visas for Cambodian nationals.
+                    <span className="font-bold">{t('International Visa Sponsorship:', 'ការធានាទិដ្ឋាការអន្តរជាតិ៖')}</span>{' '}
+                    {t(
+                      'The offering institution covers or sponsors valid student/work visas for Cambodian nationals.',
+                      'ស្ថាប័នផ្តល់ឱកាសនឹងចេញថ្លៃ ឬធានាទិដ្ឋាការសិក្សា/ការងារសម្រាប់ពលរដ្ឋកម្ពុជា។'
+                    )}
                   </div>
                 )}
               </div>
             )}
 
             {activeTab === 'match' && (score == null || !match ? (
-              <MatchUnavailable />
+              <MatchUnavailable language={language} />
             ) : (
               <div className="space-y-4">
                 <div className="p-4 rounded-2xl bg-gradient-to-r from-blue-50 via-indigo-50 to-blue-50 border border-blue-100 space-y-2">
                   <div className="flex items-center justify-between text-xs font-bold">
-                    <span className="text-slate-800">Your Profile Match Score</span>
+                    <span className="text-slate-800">{t('Your Profile Match Score', 'ពិន្ទុត្រូវគ្នានឹងប្រវត្តិរូបរបស់អ្នក')}</span>
                     <span className="text-blue-700 text-base font-extrabold">{score}%</span>
                   </div>
                   <div
@@ -365,41 +366,45 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
                     aria-valuenow={score}
                     aria-valuemin={0}
                     aria-valuemax={100}
-                    aria-label="Profile match"
+                    aria-label={t('Profile match', 'ភាពត្រូវគ្នានឹងប្រវត្តិរូប')}
                   >
                     <div
                       className={`bg-gradient-to-r ${BAR_CLASSES[matchTier(score)]} h-full rounded-full transition-all duration-500`}
                       style={{ width: `${score}%` }}
                     />
                   </div>
-                  <p className="text-[11px] text-slate-500">
-                    Skills count for 60%, field of study 25% and education level 15%. Based on your{' '}
-                    <Link href="/profile" className="font-bold text-blue-700 hover:underline">profile</Link>.
+                  <p className="text-[0.75rem] text-slate-500">
+                    {t(
+                      'Skills count for 60%, field of study 25% and education level 15%. Based on your ',
+                      'ជំនាញមានទម្ងន់ 60% ជំនាញសិក្សា 25% និងកម្រិតសិក្សា 15%។ ផ្អែកលើ'
+                    )}
+                    <Link href="/profile" className="font-bold text-blue-700 hover:underline">{t('profile', 'ប្រវត្តិរូប')}</Link>
+                    {t('.', 'របស់អ្នក។')}
                   </p>
                 </div>
 
                 <div className="space-y-2 text-xs">
                   {match.matched_skills.length > 0 && (
-                    <MatchRow tone="good" label="Skills you have" text={match.matched_skills.join(', ')} />
+                    <MatchRow tone="good" label={t('Skills you have', 'ជំនាញដែលអ្នកមាន')} text={match.matched_skills.join(', ')} />
                   )}
                   {match.related_skills.length > 0 && (
-                    <MatchRow tone="close" label="Related skills (half credit)" text={match.related_skills.join(', ')} />
+                    <MatchRow tone="close" label={t('Related skills (half credit)', 'ជំនាញពាក់ព័ន្ធ (ពិន្ទុពាក់កណ្តាល)')} text={match.related_skills.join(', ')} />
                   )}
                   {match.missing_skills.length > 0 && (
-                    <MatchRow tone="missing" label="Skills to build" text={match.missing_skills.join(', ')} />
+                    <MatchRow tone="missing" label={t('Skills to build', 'ជំនាញដែលត្រូវពង្រឹង')} text={match.missing_skills.join(', ')} />
                   )}
                   {match.field_match && (
                     <MatchRow
                       tone={match.field_match === 'strong' ? 'good' : match.field_match === 'related' ? 'close' : 'missing'}
-                      label="Field of study"
-                      text={FIELD_TEXT[match.field_match]}
+                      label={t('Field of study', 'ជំនាញសិក្សា')}
+                      text={FIELD_TEXT[match.field_match][language]}
                     />
                   )}
                   {match.education_match && (
                     <MatchRow
                       tone={match.education_match === 'meets' ? 'good' : match.education_match === 'close' ? 'close' : 'missing'}
-                      label="Education level"
-                      text={EDUCATION_TEXT[match.education_match]}
+                      label={t('Education level', 'កម្រិតសិក្សា')}
+                      text={EDUCATION_TEXT[match.education_match][language]}
                     />
                   )}
                   {match.tips.map(tip => (
@@ -415,20 +420,20 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
             {/* Student Status Tracker Action */}
             <div className="bg-slate-50 border border-slate-200 p-4 rounded-2xl flex items-center justify-between">
               <div>
-                <span className="block text-xs font-bold text-slate-800">Application Pipeline Stage</span>
-                <span className="text-[11px] text-slate-500">Advance status as you prepare or interview</span>
+                <span className="block text-xs font-bold text-slate-800">{t('Application Pipeline Stage', 'ដំណាក់កាលពាក្យស្នើសុំ')}</span>
+                <span className="text-[0.75rem] text-slate-500">{t('Advance status as you prepare or interview', 'ធ្វើបច្ចុប្បន្នភាពស្ថានភាពពេលអ្នករៀបចំ ឬសម្ភាសន៍')}</span>
               </div>
               <select
                 value={currentStatus}
                 onChange={(e) => handleStatusSelect(e.target.value as ApplicationStatus)}
                 className="bg-white border border-slate-300 rounded-xl text-xs font-bold py-1.5 px-3 focus:outline-none focus:border-blue-500 cursor-pointer shadow-xs"
               >
-                <option value="saved">Saved</option>
-                <option value="preparing">Preparing Application</option>
-                <option value="applied">Applied</option>
-                <option value="interviewing">Interviewing</option>
-                <option value="offered">Offered</option>
-                <option value="rejected">Archived</option>
+                <option value="saved">{t('Saved', 'បានរក្សាទុក')}</option>
+                <option value="preparing">{t('Preparing Application', 'កំពុងរៀបចំពាក្យស្នើសុំ')}</option>
+                <option value="applied">{t('Applied', 'បានដាក់ពាក្យ')}</option>
+                <option value="interviewing">{t('Interviewing', 'សម្ភាសន៍')}</option>
+                <option value="offered">{t('Offered', 'ទទួលបានការផ្តល់ជូន')}</option>
+                <option value="rejected">{t('Archived', 'បានទុកក្នុងបណ្ណសារ')}</option>
               </select>
             </div>
           </div>
@@ -524,14 +529,21 @@ function MatchRow({ tone, label, text }: { tone: keyof typeof ROW_STYLES; label:
 }
 
 /** Shown instead of a score: explains how to get one. */
-function MatchUnavailable() {
+function MatchUnavailable({ language }: { language: Language }) {
+  const t = (en: string, km: string) => (language === 'km' ? km : en);
   const user = getStoredUser();
   const isApplicant = !!user && (user.role === 'student' || user.role === 'public');
   const message = !user
-    ? 'Sign in as a student to see how well this listing fits your skills, field of study and education.'
+    ? t(
+        'Sign in as a student to see how well this listing fits your skills, field of study and education.',
+        'ចូលគណនីជាសិស្ស ដើម្បីមើលថាឱកាសនេះត្រូវនឹងជំនាញ ជំនាញសិក្សា និងកម្រិតសិក្សារបស់អ្នកប៉ុណ្ណា។'
+      )
     : isApplicant
-    ? 'Add your skills, field of study or education level to your profile to see your match score.'
-    : 'Match scores are for student accounts.';
+    ? t(
+        'Add your skills, field of study or education level to your profile to see your match score.',
+        'បន្ថែមជំនាញ ជំនាញសិក្សា ឬកម្រិតសិក្សាទៅក្នុងប្រវត្តិរូប ដើម្បីមើលពិន្ទុត្រូវគ្នារបស់អ្នក។'
+      )
+    : t('Match scores are for student accounts.', 'ពិន្ទុត្រូវគ្នាសម្រាប់តែគណនីសិស្សប៉ុណ្ណោះ។');
   return (
     <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 text-center space-y-3">
       <Sparkles className="w-5 h-5 text-blue-600 mx-auto" />
@@ -541,7 +553,7 @@ function MatchUnavailable() {
           href={user ? '/profile' : '/login'}
           className="inline-block px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold"
         >
-          {user ? 'Complete my profile' : 'Sign in'}
+          {user ? t('Complete my profile', 'បំពេញប្រវត្តិរូបរបស់ខ្ញុំ') : t('Sign in', 'ចូលគណនី')}
         </Link>
       )}
     </div>

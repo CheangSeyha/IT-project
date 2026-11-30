@@ -4,15 +4,14 @@ import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import Link from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
 import { toast } from 'sonner';
-import { Opportunity, ApplicationStatus, UserRole, FilterState, Language, User } from '@/types';
+import { Opportunity, ApplicationStatus, UserRole, FilterState, User } from '@/types';
+import { useLanguage, roleLabel, categoryLabel } from '@/lib/i18n';
 import {
   fetchOpportunities,
   fetchCategoryCounts,
   getStoredUser,
-  getStoredLanguage,
-  saveStoredLanguage,
   fetchTrackedApplications,
-  fetchBookmarkIds,
+  fetchBookmarks,
   updateApplicationTracker,
   toggleBookmarkApi,
   canGetMatchScores,
@@ -54,7 +53,10 @@ const SEARCH_DEBOUNCE_MS = 400;
 export default function HomePage() {
   const [currentView, setCurrentView] = useState<'opportunities' | 'tracker' | 'curation'>('opportunities');
   const [activeRole, setActiveRole] = useState<UserRole>('student');
-  const [language, setLanguage] = useState<Language>('en');
+  const { language, setLanguage, toggleLanguage, t } = useLanguage();
+  // Read inside loadOpportunities so its toasts follow the language without refetching on a toggle.
+  const tRef = useRef(t);
+  tRef.current = t;
   const [categoryCounts, setCategoryCounts] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -101,6 +103,7 @@ export default function HomePage() {
 
   // Kept separately so neither depends on which page of listings is loaded.
   const [bookmarkIds, setBookmarkIds] = useState<Set<number>>(new Set());
+  const [bookmarkedOpportunities, setBookmarkedOpportunities] = useState<Opportunity[]>([]);
   const [trackedOpportunities, setTrackedOpportunities] = useState<Opportunity[]>([]);
   const canMatch = canGetMatchScores(currentUser);
 
@@ -112,27 +115,14 @@ export default function HomePage() {
   // Application tracker map (opportunityId -> ApplicationStatus)
   const [trackers, setTrackers] = useState<Record<number, ApplicationStatus>>({});
 
-  // Check current session & language
+  // Check current session
   useEffect(() => {
     const user = getStoredUser();
     setCurrentUser(user);
     if (user) {
       setActiveRole(user.role);
     }
-    const savedLang = getStoredLanguage();
-    setLanguage(savedLang);
-    if (typeof document !== 'undefined') {
-      document.documentElement.lang = savedLang;
-    }
   }, []);
-
-  const handleLanguageChange = (lang: Language) => {
-    setLanguage(lang);
-    saveStoredLanguage(lang);
-    if (typeof document !== 'undefined') {
-      document.documentElement.lang = lang;
-    }
-  };
 
   // Fetch the signed-in user's applications and bookmarks (all of them, not just this page's)
   useEffect(() => {
@@ -140,6 +130,7 @@ export default function HomePage() {
       setTrackers({});
       setTrackedOpportunities([]);
       setBookmarkIds(new Set());
+      setBookmarkedOpportunities([]);
       return;
     }
     fetchTrackedApplications()
@@ -148,7 +139,12 @@ export default function HomePage() {
         setTrackedOpportunities(tracked);
       })
       .catch((err: Error) => toast.error(err.message));
-    fetchBookmarkIds().then(ids => setBookmarkIds(new Set(ids))).catch(() => {});
+    fetchBookmarks()
+      .then(list => {
+        setBookmarkedOpportunities(list);
+        setBookmarkIds(new Set(list.map(o => o.id)));
+      })
+      .catch(() => {});
   }, [currentUser]);
 
   // Load the first page whenever the filters change (and record the search for staff analytics)
@@ -166,14 +162,17 @@ export default function HomePage() {
       setPage(1);
       setCategoryCounts(counts);
       if (showToast) {
-        toast.success('Opportunity listings updated', {
-          description: `${data.total} matching ${data.total === 1 ? 'opportunity' : 'opportunities'}.`,
+        toast.success(tRef.current('Opportunity listings updated', 'បានធ្វើបច្ចុប្បន្នភាពបញ្ជីឱកាស'), {
+          description: tRef.current(
+            `${data.total} matching ${data.total === 1 ? 'opportunity' : 'opportunities'}.`,
+            `មានឱកាសត្រូវគ្នាចំនួន ${data.total}។`
+          ),
         });
       }
     } catch (err) {
       console.error(err);
       if (showToast && request === latestRequest.current) {
-        toast.error('Failed to sync listings from server');
+        toast.error(tRef.current('Failed to sync listings from server', 'មិនអាចធ្វើសមកាលកម្មបញ្ជីពីម៉ាស៊ីនមេបានទេ'));
       }
     } finally {
       if (request === latestRequest.current) setLoading(false);
@@ -199,7 +198,9 @@ export default function HomePage() {
       setTotalMatching(next.total);
       setPage(page + 1);
     } catch {
-      toast.error("Couldn't load more listings", { description: 'Check your connection and try again.' });
+      toast.error(t("Couldn't load more listings", 'មិនអាចផ្ទុកបញ្ជីបន្ថែមបានទេ'), {
+        description: t('Check your connection and try again.', 'សូមពិនិត្យការតភ្ជាប់ ហើយព្យាយាមម្តងទៀត។'),
+      });
     } finally {
       setLoadingMore(false);
     }
@@ -232,8 +233,15 @@ export default function HomePage() {
       if (next.has(id)) next.delete(id); else next.add(id);
       return next;
     };
+    // Keep the listing itself too, so it shows under "Saved for Later" even if it isn't on a loaded page.
+    const flipList = (list: Opportunity[]) => {
+      if (list.some(o => o.id === id)) return list.filter(o => o.id !== id);
+      const opp = opportunities.find(o => o.id === id) ?? (selectedOpportunity?.id === id ? selectedOpportunity : null);
+      return opp ? [...list, { ...opp, is_bookmarked: true }] : list;
+    };
     setOpportunities(prev => prev.map(flip));
     setBookmarkIds(flipIds);
+    setBookmarkedOpportunities(flipList);
     if (selectedOpportunity && selectedOpportunity.id === id) {
       setSelectedOpportunity(prev => prev ? flip(prev) : null);
     }
@@ -243,10 +251,11 @@ export default function HomePage() {
       // Put it back the way it was, so the screen matches the server.
       setOpportunities(prev => prev.map(flip));
       setBookmarkIds(flipIds);
+      setBookmarkedOpportunities(flipList);
       if (selectedOpportunity && selectedOpportunity.id === id) {
         setSelectedOpportunity(prev => prev ? flip(prev) : null);
       }
-      toast.error('Failed to update bookmark on server');
+      toast.error(t('Failed to update bookmark on server', 'មិនអាចធ្វើបច្ចុប្បន្នភាពចំណាំនៅលើម៉ាស៊ីនមេបានទេ'));
     }
   };
 
@@ -272,8 +281,11 @@ export default function HomePage() {
       setTargetApplyOpportunity(opp);
       setShowApplyModal(true);
     } else {
-      toast.info(`Signed in as ${user.role.toUpperCase()}`, {
-        description: 'Applications are reserved for student accounts. You can create or manage cards in your Dashboard.',
+      toast.info(t(`Signed in as ${roleLabel(user.role, 'en').toUpperCase()}`, `បានចូលជា ${roleLabel(user.role, 'km')}`), {
+        description: t(
+          'Applications are reserved for student accounts. You can create or manage cards in your Dashboard.',
+          'ការដាក់ពាក្យសម្រាប់តែគណនីសិស្សប៉ុណ្ណោះ។ អ្នកអាចបង្កើត ឬគ្រប់គ្រងកាតនៅក្នុងផ្ទាំងគ្រប់គ្រងរបស់អ្នក។'
+        ),
       });
     }
   };
@@ -308,16 +320,34 @@ export default function HomePage() {
       verifiedOnly: false,
       highMatchOnly: false,
     });
-    toast.info('All search filters reset');
+    toast.info(t('All search filters reset', 'តម្រងស្វែងរកទាំងអស់ត្រូវបានកំណត់ឡើងវិញ'));
   };
 
-  const bookmarkCount = bookmarkIds.size;
+  // The board shows tracked applications plus bookmarks; a bookmark not yet tracked sits in "Saved for Later".
+  const pipelineStatuses = useMemo(() => {
+    const statuses: Record<number, ApplicationStatus> = { ...trackers };
+    bookmarkIds.forEach(id => {
+      if (!(id in statuses)) statuses[id] = 'saved';
+    });
+    return statuses;
+  }, [trackers, bookmarkIds]);
+  const pipelineCount = Object.keys(pipelineStatuses).length;
 
   // The tracker board needs every tracked listing, including ones not on the loaded pages.
   const trackerOpportunities = useMemo(() => {
     const seen = new Set(opportunities.map(o => o.id));
-    return [...opportunities, ...trackedOpportunities.filter(o => !seen.has(o.id))];
-  }, [opportunities, trackedOpportunities]);
+    const extra = [...trackedOpportunities, ...bookmarkedOpportunities].filter(o => {
+      if (seen.has(o.id)) return false;
+      seen.add(o.id);
+      return true;
+    });
+    return [...opportunities, ...extra];
+  }, [opportunities, trackedOpportunities, bookmarkedOpportunities]);
+
+  // A new view starts at the top, not wherever the catalogue was scrolled to.
+  useEffect(() => {
+    window.scrollTo({ top: 0 });
+  }, [currentView]);
 
   const scrollToCatalog = () => {
     const el = document.getElementById('work-catalog');
@@ -339,11 +369,11 @@ export default function HomePage() {
         setCurrentView={setCurrentView}
         activeRole={activeRole}
         setActiveRole={setActiveRole}
-        bookmarkCount={bookmarkCount}
+        bookmarkCount={pipelineCount}
         locationScope={filters.locationType}
         setLocationScope={(scope) => setFilters(prev => ({ ...prev, locationType: scope }))}
         language={language}
-        setLanguage={handleLanguageChange}
+        setLanguage={setLanguage}
       />
 
       {/* Main View Switcher with Animated Transitions */}
@@ -359,7 +389,7 @@ export default function HomePage() {
           >
             <ApplicationTrackerView
               opportunities={trackerOpportunities}
-              trackers={trackers}
+              trackers={pipelineStatuses}
               onUpdateStatus={handleUpdateStatus}
               onSelect={setSelectedOpportunity}
               language={language}
@@ -387,13 +417,19 @@ export default function HomePage() {
               searchQuery={searchText}
               setSearchQuery={setSearchText}
               selectedCategory={filters.category}
-              setSelectedCategory={(cat) => setFilters(prev => ({ ...prev, category: cat }))}
+              setSelectedCategory={(cat) => {
+                setFilters(prev => ({ ...prev, category: cat }));
+                scrollToCatalog();
+              }}
               locationScope={filters.locationType}
               setLocationScope={(scope) => setFilters(prev => ({ ...prev, locationType: scope }))}
               totalCount={totalMatching}
               categoryCounts={categoryCounts}
               language={language}
-              onSearchSubmit={submitSearch}
+              onSearchSubmit={() => {
+                submitSearch();
+                scrollToCatalog();
+              }}
             />
 
             {/* Institutional Partner Network & Official Sponsors */}
@@ -434,7 +470,7 @@ export default function HomePage() {
                           {currentUser.role === 'staff' && (language === 'km' ? `សិទ្ធិមន្ត្រីការងារ៖ ${currentUser.full_name}` : `Career Staff Privileges: ${currentUser.full_name}`)}
                           {currentUser.role === 'admin' && (language === 'km' ? `អ្នកគ្រប់គ្រងប្រព័ន្ធ៖ ${currentUser.full_name}` : `System Administrator: ${currentUser.full_name}`)}
                         </p>
-                        <p className="text-[11px] text-slate-600">
+                        <p className="text-[0.75rem] text-slate-600">
                           {currentUser.role === 'student' &&
                             (language === 'km'
                               ? 'ស្វែងរកឱកាសខាងក្រោម ជ្រើសរើសកាតដើម្បីដាក់ពាក្យស្នើសុំ និងតាមដានដំណាក់កាលនៅក្នុងទំព័រពាក្យស្នើសុំ។'
@@ -458,7 +494,7 @@ export default function HomePage() {
                         <p className="font-extrabold text-slate-900 text-sm">
                           {language === 'km' ? 'សិស្សចង់ដាក់ពាក្យស្នើសុំ?' : 'Students: Looking to Apply for Work or Jobs?'}
                         </p>
-                        <p className="text-[11px] text-slate-600">
+                        <p className="text-[0.75rem] text-slate-600">
                           {language === 'km'
                             ? 'សូមបង្កើតគណនីជាសិស្ស (Student) ដើម្បីជ្រើសរើសកាតការងារ ឬកិច្ចការសាលា ហើយដាក់ពាក្យស្នើសុំភ្លាមៗ។'
                             : 'Students must register to create an account and select a card to apply. Teachers and staff can create listings in their dashboards.'}
@@ -543,7 +579,7 @@ export default function HomePage() {
             <HowItWorksSection language={language} onExploreClick={scrollToCatalog} />
 
             {/* 4. Opportunities Catalog & Work List Down */}
-            <div id="work-catalog" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+            <div id="work-catalog" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 scroll-mt-16">
               <div className="flex flex-col lg:flex-row gap-8 items-start">
                 {/* Faceted Filter Sidebar */}
                 <FilterSidebar
@@ -572,7 +608,7 @@ export default function HomePage() {
                       </span>
 
                       {filters.locationType !== 'all' && (
-                        <span className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full bg-blue-100/80 text-blue-800 text-[11px] font-bold">
+                        <span className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full bg-blue-100/80 text-blue-800 text-[0.75rem] font-bold">
                           <span>
                             {filters.locationType === 'local'
                               ? language === 'km'
@@ -592,19 +628,9 @@ export default function HomePage() {
                       )}
 
                       {filters.category !== 'all' && (
-                        <span className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full bg-slate-200/80 text-slate-800 text-[11px] font-bold capitalize">
+                        <span className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full bg-slate-200/80 text-slate-800 text-[0.75rem] font-bold capitalize">
                           <span>
-                            {language === 'km'
-                              ? filters.category === 'job'
-                                ? 'ការងារ'
-                                : filters.category === 'internship'
-                                ? 'កម្មសិក្សា'
-                                : filters.category === 'scholarship'
-                                ? 'អាហារូបករណ៍'
-                                : filters.category === 'upskilling'
-                                ? 'វគ្គបណ្តុះបណ្តាល'
-                                : 'កិច្ចការសាលា'
-                              : filters.category.replace('_', ' ')}
+                            {categoryLabel(filters.category, language)}
                           </span>
                           <button
                             onClick={() => setFilters(prev => ({ ...prev, category: 'all' }))}
@@ -616,7 +642,7 @@ export default function HomePage() {
                       )}
 
                       {filters.searchQuery && (
-                        <span className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full bg-indigo-100/80 text-indigo-800 text-[11px] font-bold">
+                        <span className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full bg-indigo-100/80 text-indigo-800 text-[0.75rem] font-bold">
                           <span>&quot;{filters.searchQuery}&quot;</span>
                           <button
                             onClick={clearSearch}
@@ -628,12 +654,12 @@ export default function HomePage() {
                       )}
 
                       {filters.highMatchOnly && (
-                        <span className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-bold">
+                        <span className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[0.75rem] font-bold">
                           <span>{language === 'km' ? `ត្រូវគ្នា ${HIGH_MATCH_THRESHOLD}%+` : `${HIGH_MATCH_THRESHOLD}%+ Match`}</span>
                           <button
                             onClick={() => setFilters(prev => ({ ...prev, highMatchOnly: false }))}
                             className="hover:text-emerald-950"
-                            aria-label="Remove match filter"
+                            aria-label={t('Remove match filter', 'លុបតម្រងការផ្គូផ្គង')}
                           >
                             <X className="w-3 h-3 ml-0.5" />
                           </button>
@@ -708,7 +734,7 @@ export default function HomePage() {
                           ? `បង្ហាញបន្ថែម (${Math.min(CATALOGUE_PAGE_SIZE, totalMatching - opportunities.length)})`
                           : `Load ${Math.min(CATALOGUE_PAGE_SIZE, totalMatching - opportunities.length)} more`}
                       </button>
-                      <span className="text-[11px] text-slate-400">
+                      <span className="text-[0.75rem] text-slate-400">
                         {opportunities.length} / {totalMatching}
                       </span>
                     </div>
@@ -782,7 +808,7 @@ export default function HomePage() {
       {/* Comprehensive Multi-Column Footer */}
       <Footer
         language={language}
-        onLanguageToggle={() => handleLanguageChange(language === 'en' ? 'km' : 'en')}
+        onLanguageToggle={toggleLanguage}
       />
     </div>
   );

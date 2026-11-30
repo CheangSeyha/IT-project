@@ -27,8 +27,8 @@ import {
   Building2,
   Check,
 } from 'lucide-react';
-import { loginUser, registerUser, getStoredLanguage, saveStoredLanguage, safeNextPath } from '@/services/api';
-import { Language } from '@/types';
+import { loginUser, registerUser, safeNextPath } from '@/services/api';
+import { useLanguage, roleLabel } from '@/lib/i18n';
 
 const PASSWORD_MIN_LENGTH = 8; // keep in sync with backend app/schemas/user.py
 
@@ -40,7 +40,7 @@ function LoginContent() {
   const [authMode, setAuthMode] = useState<'signin' | 'register'>('signin');
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  const [language, setLanguage] = useState<Language>('en');
+  const { language, toggleLanguage } = useLanguage();
 
   // Sign In Form State
   const [email, setEmail] = useState('');
@@ -58,12 +58,6 @@ function LoginContent() {
   });
 
   useEffect(() => {
-    const saved = getStoredLanguage();
-    setLanguage(saved);
-    if (typeof document !== 'undefined') {
-      document.documentElement.lang = saved;
-    }
-
     const mode = searchParams.get('mode');
     if (mode === 'register') {
       setAuthMode('register');
@@ -73,15 +67,6 @@ function LoginContent() {
       setRegisterData(prev => ({ ...prev, role: roleParam as 'student' | 'teacher' | 'staff' | 'public' }));
     }
   }, [searchParams]);
-
-  const toggleLanguage = () => {
-    const next = language === 'en' ? 'km' : 'en';
-    setLanguage(next);
-    saveStoredLanguage(next);
-    if (typeof document !== 'undefined') {
-      document.documentElement.lang = next;
-    }
-  };
 
   // 1-Click Fast Demo Logins
   const handleDemoLogin = async (demoEmail: string, roleName: string) => {
@@ -97,7 +82,7 @@ function LoginContent() {
         {
           description:
             language === 'km'
-              ? `សិទ្ធិ៖ ${roleName.toUpperCase()} • គណនីសកម្ម`
+              ? `សិទ្ធិ៖ ${roleLabel(roleName.toLowerCase(), 'km')} • គណនីសកម្ម`
               : `Privileges: ${roleName.toUpperCase()} • Session active`,
         }
       );
@@ -272,7 +257,7 @@ function LoginContent() {
               <span className="font-extrabold text-base tracking-tight text-slate-900 group-hover:text-blue-600 transition-colors">
                 OpportunityHub
               </span>
-              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200/80">
+              <span className="text-[0.7rem] font-bold px-1.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200/80">
                 KH
               </span>
             </div>
@@ -365,7 +350,7 @@ function LoginContent() {
                         <p className="font-bold text-white text-xs">
                           {language === 'km' ? item.titleKm : item.titleEn}
                         </p>
-                        <p className="text-[11px] text-slate-400 font-medium">
+                        <p className="text-[0.75rem] text-slate-400 font-medium">
                           {language === 'km' ? item.descKm : item.descEn}
                         </p>
                       </div>
@@ -377,7 +362,7 @@ function LoginContent() {
 
             {/* Bottom Institutional Endorsement */}
             <div className="relative z-10 pt-6 border-t border-white/10 space-y-3">
-              <div className="flex items-center space-x-2 text-[11px] text-slate-300 font-medium">
+              <div className="flex items-center space-x-2 text-[0.75rem] text-slate-300 font-medium">
                 <Building2 className="w-4 h-4 text-emerald-400 shrink-0" />
                 <span>
                   {language === 'km'
@@ -385,7 +370,7 @@ function LoginContent() {
                     : 'Academic Collaboration: CADT • RUPP • ITC • MoEYS'}
                 </span>
               </div>
-              <p className="text-[11px] text-slate-400 font-mono">
+              <p className="text-[0.75rem] text-slate-400 font-mono">
                 Year 5 IT Project Management Capstone • 2026
               </p>
             </div>
@@ -469,8 +454,8 @@ function LoginContent() {
                         {language === 'km' ? 'ចុចចូលភ្លាមៗ (គណនីសាកល្បង):' : '1-Click Quick Demo Accounts:'}
                       </span>
                     </span>
-                    <span className="text-[10px] text-blue-700 font-extrabold bg-white px-2 py-0.5 rounded-full border border-blue-200/80 shadow-2xs">
-                      Evaluator Mode
+                    <span className="text-[0.7rem] text-blue-700 font-extrabold bg-white px-2 py-0.5 rounded-full border border-blue-200/80 shadow-2xs">
+                      {language === 'km' ? 'របៀបវាយតម្លៃ' : 'Evaluator Mode'}
                     </span>
                   </div>
 
@@ -479,6 +464,7 @@ function LoginContent() {
                       {
                         email: 'student@opphub.kh',
                         role: 'Student',
+                        roleKey: 'student',
                         name: 'Sokha Chan',
                         icon: GraduationCap,
                         color: 'text-blue-600',
@@ -488,6 +474,7 @@ function LoginContent() {
                       {
                         email: 'teacher@opphub.kh',
                         role: 'Teacher',
+                        roleKey: 'teacher',
                         name: 'Prof. David Kim',
                         icon: Briefcase,
                         color: 'text-purple-600',
@@ -497,6 +484,7 @@ function LoginContent() {
                       {
                         email: 'staff@opphub.kh',
                         role: 'Staff',
+                        roleKey: 'staff',
                         name: 'Bopha Chea',
                         icon: Zap,
                         color: 'text-amber-600',
@@ -506,6 +494,7 @@ function LoginContent() {
                       {
                         email: 'admin@opphub.kh',
                         role: 'Admin',
+                        roleKey: 'admin',
                         name: 'System Admin',
                         icon: ShieldCheck,
                         color: 'text-emerald-600',
@@ -519,7 +508,7 @@ function LoginContent() {
                           key={idx}
                           type="button"
                           onClick={() => handleDemoLogin(demo.email, demo.role)}
-                          className={`p-2.5 rounded-xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-200/90 ${demo.border} text-[11px] font-bold text-left transition-all shadow-2xs flex items-center space-x-2.5 active:scale-95 cursor-pointer`}
+                          className={`p-2.5 rounded-xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-200/90 ${demo.border} text-[0.75rem] font-bold text-left transition-all shadow-2xs flex items-center space-x-2.5 active:scale-95 cursor-pointer`}
                         >
                           <div
                             className={`w-7 h-7 rounded-lg ${demo.bg} ${demo.color} flex items-center justify-center shrink-0`}
@@ -527,8 +516,12 @@ function LoginContent() {
                             <Icon className="w-4 h-4" />
                           </div>
                           <div className="truncate">
-                            <p className="leading-tight font-extrabold">{demo.role} Demo</p>
-                            <p className="text-[10px] text-slate-500 font-normal truncate">{demo.name}</p>
+                            <p className="leading-tight font-extrabold">
+                              {language === 'km' ? `សាកល្បង${roleLabel(demo.roleKey, 'km')}` : `${demo.role} Demo`}
+                            </p>
+                            <p className="text-[0.7rem] text-slate-500 font-normal truncate">
+                              {demo.roleKey === 'admin' && language === 'km' ? 'អ្នកគ្រប់គ្រងប្រព័ន្ធ' : demo.name}
+                            </p>
                           </div>
                         </button>
                       );
@@ -590,7 +583,7 @@ function LoginContent() {
                           type="button"
                           onClick={() => setShowPassword(!showPassword)}
                           className="absolute right-3 text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
-                          title={showPassword ? 'Hide password' : 'Show password'}
+                          title={showPassword ? (language === 'km' ? 'លាក់ពាក្យសម្ងាត់' : 'Hide password') : (language === 'km' ? 'បង្ហាញពាក្យសម្ងាត់' : 'Show password')}
                         >
                           {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                         </button>
@@ -683,7 +676,7 @@ function LoginContent() {
                                   </p>
                                   {isSelected && <Check className="w-3.5 h-3.5 text-blue-600 shrink-0" />}
                                 </div>
-                                <p className="text-[10px] text-slate-500 font-medium truncate mt-0.5">
+                                <p className="text-[0.7rem] text-slate-500 font-medium truncate mt-0.5">
                                   {language === 'km' ? r.descKm : r.descEn}
                                 </p>
                               </div>
@@ -694,7 +687,7 @@ function LoginContent() {
                       {(registerData.role === 'teacher' || registerData.role === 'staff') && (
                         <p
                           role="note"
-                          className="mt-2 px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-[11px] font-semibold text-amber-800 leading-relaxed"
+                          className="mt-2 px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-[0.75rem] font-semibold text-amber-800 leading-relaxed"
                         >
                           {language === 'km'
                             ? 'គណនីគ្រូ និងបុគ្គលិក ត្រូវការការអនុម័តពីអ្នកគ្រប់គ្រង។ អ្នកនឹងប្រើគណនីជាសិស្ស រហូតដល់ពេលត្រូវបានអនុម័ត។'
@@ -719,7 +712,7 @@ function LoginContent() {
                             onChange={(e) =>
                               setRegisterData((prev) => ({ ...prev, fullName: e.target.value }))
                             }
-                            placeholder="e.g. Sothea Meng"
+                            placeholder={language === 'km' ? 'ឧ. Sothea Meng' : 'e.g. Sothea Meng'}
                             className="w-full bg-slate-50 border border-slate-200/90 rounded-2xl pl-12 pr-3 py-2 text-xs font-semibold text-slate-900 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all"
                             required
                           />
@@ -774,7 +767,7 @@ function LoginContent() {
                           type="button"
                           onClick={() => setShowPassword(!showPassword)}
                           className="absolute right-3 text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
-                          title={showPassword ? 'Hide password' : 'Show password'}
+                          title={showPassword ? (language === 'km' ? 'លាក់ពាក្យសម្ងាត់' : 'Hide password') : (language === 'km' ? 'បង្ហាញពាក្យសម្ងាត់' : 'Show password')}
                         >
                           {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                         </button>
@@ -829,11 +822,11 @@ function LoginContent() {
                           }
                           className="w-full bg-slate-50 border border-slate-200/90 rounded-2xl px-3 py-2 text-xs font-bold text-slate-800 focus:outline-none focus:bg-white focus:border-blue-500"
                         >
-                          <option value="Undergraduate">Undergraduate (Year 1-4)</option>
-                          <option value="Postgraduate">Postgraduate (Master / PhD)</option>
-                          <option value="Vocational / TVET">Vocational / TVET Diploma</option>
-                          <option value="Faculty / Staff">Faculty / University Staff</option>
-                          <option value="Fresh Graduate">Fresh Graduate</option>
+                          <option value="Undergraduate">{language === 'km' ? 'បរិញ្ញាបត្រ (ឆ្នាំទី១-៤)' : 'Undergraduate (Year 1-4)'}</option>
+                          <option value="Postgraduate">{language === 'km' ? 'ក្រោយបរិញ្ញាបត្រ (អនុបណ្ឌិត / បណ្ឌិត)' : 'Postgraduate (Master / PhD)'}</option>
+                          <option value="Vocational / TVET">{language === 'km' ? 'វិជ្ជាជីវៈ / សញ្ញាបត្រ TVET' : 'Vocational / TVET Diploma'}</option>
+                          <option value="Faculty / Staff">{language === 'km' ? 'គ្រូ / បុគ្គលិកសាកលវិទ្យាល័យ' : 'Faculty / University Staff'}</option>
+                          <option value="Fresh Graduate">{language === 'km' ? 'ទើបបញ្ចប់ការសិក្សា' : 'Fresh Graduate'}</option>
                         </select>
                       </div>
                     </div>
@@ -860,7 +853,7 @@ function LoginContent() {
             </div>
 
             {/* Sub-card Trust Footnote */}
-            <div className="pt-6 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500 font-medium">
+            <div className="pt-6 border-t border-slate-100 flex items-center justify-between text-[0.75rem] text-slate-500 font-medium">
               <span className="flex items-center space-x-1.5">
                 <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
                 <span>{language === 'km' ? 'សុវត្ថិភាព TLS / AES-256' : 'TLS / AES-256 Encrypted'}</span>
@@ -893,15 +886,18 @@ function LoginContent() {
   );
 }
 
+function LoadingAuth() {
+  const { t } = useLanguage();
+  return (
+    <div className="min-h-screen bg-slate-50 flex items-center justify-center text-xs font-bold text-slate-500">
+      {t('Loading OpportunityHub Auth...', 'កំពុងផ្ទុកទំព័រចូលគណនី...')}
+    </div>
+  );
+}
+
 export default function LoginPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="min-h-screen bg-slate-50 flex items-center justify-center text-xs font-bold text-slate-500">
-          Loading OpportunityHub Auth...
-        </div>
-      }
-    >
+    <Suspense fallback={<LoadingAuth />}>
       <LoginContent />
     </Suspense>
   );

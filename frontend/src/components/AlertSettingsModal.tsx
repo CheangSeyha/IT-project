@@ -4,6 +4,9 @@ import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { toast } from 'sonner';
 import { X, Bell, Send, Check } from 'lucide-react';
+import { useLanguage } from '@/lib/i18n';
+
+const FREQ_KM = { instant: 'ភ្លាមៗ', daily: 'ប្រចាំថ្ងៃ', weekly: 'ប្រចាំសប្តាហ៍' } as const;
 
 interface AlertSettingsModalProps {
   isOpen: boolean;
@@ -20,12 +23,15 @@ export const AlertSettingsModal: React.FC<AlertSettingsModalProps> = ({
   const [deadlineAlerts, setDeadlineAlerts] = useState(true);
   const [scholarshipAlerts, setScholarshipAlerts] = useState(true);
   const [jobAlerts, setJobAlerts] = useState(true);
+  const { t, isKm } = useLanguage();
 
   if (!isOpen) return null;
 
   const handleSave = () => {
-    toast.success('Alert preferences saved successfully', {
-      description: `Delivery cadence set to ${frequency} via ${telegramEnabled ? 'Telegram' : ''} ${emailEnabled ? '& Email' : ''}.`,
+    toast.success(t('Alert preferences saved successfully', 'បានរក្សាទុកការកំណត់ការជូនដំណឹង'), {
+      description: isKm
+        ? `បានកំណត់ការជូនដំណឹង${FREQ_KM[frequency]} តាម ${[telegramEnabled && 'Telegram', emailEnabled && 'អ៊ីមែល'].filter(Boolean).join(' & ')}។`
+        : `Delivery cadence set to ${frequency} via ${telegramEnabled ? 'Telegram' : ''} ${emailEnabled ? '& Email' : ''}.`,
     });
     onClose();
   };
@@ -56,12 +62,13 @@ export const AlertSettingsModal: React.FC<AlertSettingsModalProps> = ({
                 <Bell className="w-4 h-4" />
               </div>
               <div>
-                <h3 className="text-sm font-black text-slate-900">Personalized Match & Alert Rules</h3>
-                <p className="text-[11px] text-slate-500">Receive notifications when crawled opportunities match you</p>
+                <h3 className="text-sm font-black text-slate-900">{t('Personalized Match & Alert Rules', 'ច្បាប់ការផ្គូផ្គង & ការជូនដំណឹងផ្ទាល់ខ្លួន')}</h3>
+                <p className="text-[0.75rem] text-slate-500">{t('Receive notifications when crawled opportunities match you', 'ទទួលការជូនដំណឹងពេលមានឱកាសថ្មីត្រូវនឹងអ្នក')}</p>
               </div>
             </div>
             <button
               onClick={onClose}
+              aria-label={t('Close', 'បិទ')}
               className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
             >
               <X className="w-5 h-5" />
@@ -72,12 +79,12 @@ export const AlertSettingsModal: React.FC<AlertSettingsModalProps> = ({
           <div className="p-5 space-y-4 text-xs">
             {/* Notification Channels */}
             <div>
-              <label className="font-bold text-slate-800 uppercase tracking-wider text-[11px] block mb-2">
-                Delivery Channels
+              <label className="font-bold text-slate-800 uppercase tracking-wider text-[0.75rem] block mb-2">
+                {t('Delivery Channels', 'មធ្យោបាយទទួល')}
               </label>
               <div className="space-y-2">
                 <label className="flex items-center justify-between p-3 rounded-2xl border border-slate-200 bg-slate-50/50 hover:bg-white cursor-pointer transition-colors">
-                  <span className="font-semibold text-slate-800">Email Digest Notifications</span>
+                  <span className="font-semibold text-slate-800">{t('Email Digest Notifications', 'ការជូនដំណឹងសង្ខេបតាមអ៊ីមែល')}</span>
                   <input
                     type="checkbox"
                     checked={emailEnabled}
@@ -89,7 +96,7 @@ export const AlertSettingsModal: React.FC<AlertSettingsModalProps> = ({
                 <label className="flex items-center justify-between p-3 rounded-2xl border border-blue-200/80 bg-blue-50/40 hover:bg-blue-50/60 cursor-pointer transition-colors">
                   <div className="flex items-center space-x-2">
                     <Send className="w-3.5 h-3.5 text-blue-600" />
-                    <span className="font-semibold text-slate-800">Telegram Bot Notifications (Cambodia)</span>
+                    <span className="font-semibold text-slate-800">{t('Telegram Bot Notifications (Cambodia)', 'ការជូនដំណឹងតាម Telegram Bot (កម្ពុជា)')}</span>
                   </div>
                   <input
                     type="checkbox"
@@ -103,8 +110,8 @@ export const AlertSettingsModal: React.FC<AlertSettingsModalProps> = ({
 
             {/* Alert Frequency */}
             <div>
-              <label className="font-bold text-slate-800 uppercase tracking-wider text-[11px] block mb-2">
-                Notification Cadence
+              <label className="font-bold text-slate-800 uppercase tracking-wider text-[0.75rem] block mb-2">
+                {t('Notification Cadence', 'ភាពញឹកញាប់នៃការជូនដំណឹង')}
               </label>
               <div className="grid grid-cols-3 gap-2">
                 {(['instant', 'daily', 'weekly'] as const).map(freq => (
@@ -118,7 +125,7 @@ export const AlertSettingsModal: React.FC<AlertSettingsModalProps> = ({
                         : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
                     }`}
                   >
-                    {freq}
+                    {isKm ? FREQ_KM[freq] : freq}
                   </button>
                 ))}
               </div>
@@ -126,8 +133,8 @@ export const AlertSettingsModal: React.FC<AlertSettingsModalProps> = ({
 
             {/* Trigger Types */}
             <div>
-              <label className="font-bold text-slate-800 uppercase tracking-wider text-[11px] block mb-2">
-                Alert Triggers
+              <label className="font-bold text-slate-800 uppercase tracking-wider text-[0.75rem] block mb-2">
+                {t('Alert Triggers', 'ប្រភេទការជូនដំណឹង')}
               </label>
               <div className="space-y-2">
                 <label className="flex items-center space-x-2 text-slate-700 cursor-pointer">
@@ -137,7 +144,7 @@ export const AlertSettingsModal: React.FC<AlertSettingsModalProps> = ({
                     onChange={(e) => setJobAlerts(e.target.checked)}
                     className="rounded text-blue-600 focus:ring-blue-500 h-3.5 w-3.5"
                   />
-                  <span>New Job & Internship listings matching your skills</span>
+                  <span>{t('New Job & Internship listings matching your skills', 'ការងារ & កម្មសិក្សាថ្មីដែលត្រូវនឹងជំនាញរបស់អ្នក')}</span>
                 </label>
                 <label className="flex items-center space-x-2 text-slate-700 cursor-pointer">
                   <input
@@ -146,7 +153,7 @@ export const AlertSettingsModal: React.FC<AlertSettingsModalProps> = ({
                     onChange={(e) => setScholarshipAlerts(e.target.checked)}
                     className="rounded text-blue-600 focus:ring-blue-500 h-3.5 w-3.5"
                   />
-                  <span>New International Scholarship announcements (Fully Funded)</span>
+                  <span>{t('New International Scholarship announcements (Fully Funded)', 'ការប្រកាសអាហារូបករណ៍អន្តរជាតិថ្មី (ឧបត្ថម្ភពេញលេញ)')}</span>
                 </label>
                 <label className="flex items-center space-x-2 text-slate-700 cursor-pointer">
                   <input
@@ -155,7 +162,7 @@ export const AlertSettingsModal: React.FC<AlertSettingsModalProps> = ({
                     onChange={(e) => setDeadlineAlerts(e.target.checked)}
                     className="rounded text-blue-600 focus:ring-blue-500 h-3.5 w-3.5"
                   />
-                  <span>Approaching deadline alerts (7, 3, and 1 day remaining)</span>
+                  <span>{t('Approaching deadline alerts (7, 3, and 1 day remaining)', 'ការរំលឹកថ្ងៃផុតកំណត់ (នៅសល់ ៧, ៣ និង ១ ថ្ងៃ)')}</span>
                 </label>
               </div>
             </div>
@@ -167,14 +174,14 @@ export const AlertSettingsModal: React.FC<AlertSettingsModalProps> = ({
               onClick={onClose}
               className="px-4 py-2 text-xs font-semibold rounded-xl text-slate-600 hover:bg-slate-100 transition-colors"
             >
-              Cancel
+              {t('Cancel', 'បោះបង់')}
             </button>
             <button
               onClick={handleSave}
               className="px-5 py-2 text-xs font-bold rounded-xl bg-blue-600 text-white hover:bg-blue-700 flex items-center space-x-1.5 shadow-md shadow-blue-500/20 transition-all"
             >
               <Check className="w-3.5 h-3.5" />
-              <span>Save Alert Rules</span>
+              <span>{t('Save Alert Rules', 'រក្សាទុកការកំណត់')}</span>
             </button>
           </div>
         </motion.div>

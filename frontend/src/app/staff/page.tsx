@@ -18,6 +18,7 @@ import { StaffPostModal } from '@/components/StaffPostModal';
 import { MyPostingsList, LoadState } from '@/components/MyPostingsList';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { RoleGuard } from '@/components/RoleGuard';
+import { useLanguage } from '@/lib/i18n';
 
 function StaffPortal() {
   const [activeTab, setActiveTab] = useState<'analytics' | 'postings'>('analytics');
@@ -28,6 +29,7 @@ function StaffPortal() {
   const [loadError, setLoadError] = useState('');
   const [toDelete, setToDelete] = useState<Opportunity | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const { t } = useLanguage();
 
   const loadMyPostings = useCallback(async () => {
     setLoadState('loading');
@@ -57,8 +59,11 @@ function StaffPortal() {
   const handleAddOpportunity = (newOpp: Opportunity) => {
     setMyPostings(prev => [newOpp, ...prev]);
     setActiveTab('postings');
-    toast.success('Verified Institutional Opportunity Published!', {
-      description: `${newOpp.title} is now broadcasted to students and public search.`,
+    toast.success(t('Verified Institutional Opportunity Published!', 'បានផ្សព្វផ្សាយឱកាសដែលបានផ្ទៀងផ្ទាត់ដោយស្ថាប័ន!'), {
+      description: t(
+        `${newOpp.title} is now broadcasted to students and public search.`,
+        `${newOpp.title} ត្រូវបានផ្សព្វផ្សាយទៅកាន់សិស្ស និងការស្វែងរកសាធារណៈ។`
+      ),
     });
   };
 
@@ -72,11 +77,11 @@ function StaffPortal() {
     try {
       await deleteOpportunity(toDelete.id);
       setMyPostings(prev => prev.filter(o => o.id !== toDelete.id));
-      toast.success('Listing deleted', { description: `"${toDelete.title}" was removed for everyone.` });
+      toast.success(t('Listing deleted', 'បានលុបឱកាស'), { description: t(`"${toDelete.title}" was removed for everyone.`, `"${toDelete.title}" ត្រូវបានលុបសម្រាប់អ្នកទាំងអស់គ្នា។`) });
       setToDelete(null);
     } catch (err) {
-      toast.error("Couldn't delete this listing", {
-        description: err instanceof Error ? err.message : 'Check your connection and try again.',
+      toast.error(t('Couldn\'t delete this listing', 'មិនអាចលុបឱកាសនេះបានទេ'), {
+        description: err instanceof Error ? err.message : t('Check your connection and try again.', 'សូមពិនិត្យការតភ្ជាប់ ហើយព្យាយាមម្តងទៀត។'),
       });
     } finally {
       setDeleting(false);
@@ -102,13 +107,13 @@ function StaffPortal() {
                 <div className="p-1.5 rounded-lg bg-emerald-100 text-emerald-700">
                   <ShieldCheck className="w-4 h-4" />
                 </div>
-                <h1 className="text-xl font-black text-slate-900 tracking-tight">Career Officer Portal</h1>
-                <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold uppercase">
-                  Staff Role
+                <h1 className="text-xl font-black text-slate-900 tracking-tight">{t('Career Officer Portal', 'ផ្ទាំងមន្ត្រីការងារ')}</h1>
+                <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[0.7rem] font-bold uppercase">
+                  {t('Staff Role', 'តួនាទីបុគ្គលិក')}
                 </span>
               </div>
               <p className="text-xs text-slate-500 mt-0.5">
-                Post verified institutional opportunities and monitor live student engagement metrics and search analytics.
+                {t('Post verified institutional opportunities and monitor live student engagement metrics and search analytics.', 'បង្ហោះឱកាសដែលបានផ្ទៀងផ្ទាត់ដោយស្ថាប័ន និងតាមដានស្ថិតិការចូលរួម និងការស្វែងរករបស់សិស្ស។')}
               </p>
             </div>
           </div>
@@ -119,7 +124,7 @@ function StaffPortal() {
             className="px-4 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white rounded-xl text-xs font-bold shadow-md shadow-emerald-600/20 flex items-center space-x-2 transition-all self-start sm:self-auto"
           >
             <Plus className="w-4 h-4" />
-            <span>Post Verified Opportunity</span>
+            <span>{t('Post Verified Opportunity', 'បង្ហោះឱកាសដែលបានផ្ទៀងផ្ទាត់')}</span>
           </button>
         </div>
 
@@ -134,7 +139,7 @@ function StaffPortal() {
             }`}
           >
             <BarChart3 className="w-3.5 h-3.5 text-blue-600" />
-            <span>Engagement Analytics</span>
+            <span>{t('Engagement Analytics', 'ការវិភាគការចូលរួម')}</span>
           </button>
 
           <button
@@ -146,7 +151,7 @@ function StaffPortal() {
             }`}
           >
             <FileCheck2 className="w-3.5 h-3.5 text-emerald-600" />
-            <span>My Postings{loadState === 'ready' ? ` (${myPostings.length})` : ''}</span>
+            <span>{t('My Postings', 'ការបង្ហោះរបស់ខ្ញុំ')}{loadState === 'ready' ? ` (${myPostings.length})` : ''}</span>
           </button>
         </div>
 
@@ -164,7 +169,7 @@ function StaffPortal() {
             onCreate={openCreate}
             onEdit={openEdit}
             onDelete={setToDelete}
-            subtitle="Official career, internship, and scholarship listings you posted"
+            subtitle={t('Official career, internship, and scholarship listings you posted', 'ការងារ កម្មសិក្សា និងអាហារូបករណ៍ផ្លូវការដែលអ្នកបានបង្ហោះ')}
           />
         )}
       </main>
@@ -179,8 +184,13 @@ function StaffPortal() {
 
       <ConfirmDialog
         isOpen={!!toDelete}
-        title="Delete this listing?"
-        message={<>&lsquo;{toDelete?.title}&rsquo; will be removed for everyone. This can&apos;t be undone.</>}
+        title={t('Delete this listing?', 'លុបឱកាសនេះ?')}
+        message={
+          <>
+            &lsquo;{toDelete?.title}&rsquo;{' '}
+            {t("will be removed for everyone. This can't be undone.", 'នឹងត្រូវបានលុបសម្រាប់អ្នកទាំងអស់គ្នា។ មិនអាចត្រឡប់វិញបានទេ។')}
+          </>
+        }
         busy={deleting}
         onConfirm={confirmDelete}
         onCancel={() => setToDelete(null)}

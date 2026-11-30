@@ -131,7 +131,7 @@ export const HowItWorksSection: React.FC<HowItWorksSectionProps> = ({
                 </div>
 
                 {/* Step Footer Badge */}
-                <div className="pt-3 border-t border-slate-100 flex items-center space-x-2 text-[11px] font-bold text-slate-700">
+                <div className="pt-3 border-t border-slate-100 flex items-center space-x-2 text-[0.75rem] font-bold text-slate-700">
                   <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
                   <span className="truncate">{language === 'km' ? step.highlightKm : step.highlightEn}</span>
                 </div>
