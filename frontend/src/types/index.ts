@@ -13,6 +13,7 @@ export interface User {
   field_of_study?: string;
   education_level?: string;
   skills?: string;
+  requested_role?: UserRole | null; // teacher/staff asked for at sign-up, waiting for admin approval
   created_at?: string;
 }
 
@@ -44,10 +45,22 @@ export interface Opportunity {
   source_url: string;
   source_name: string;
   is_verified: boolean;
+  created_by?: number | null; // user id of the poster; null for crawled listings
   is_bookmarked?: boolean;
   created_at: string;
   updated_at?: string;
-  matchScore?: number; // Calculated match percentage for students (e.g. 92%)
+  // Server-computed fit with the signed-in student's profile; null for visitors, staff and empty profiles.
+  match_score?: number | null;
+  match_details?: MatchDetails | null;
+}
+
+export interface MatchDetails {
+  matched_skills: string[];
+  related_skills: string[]; // e.g. "PostgreSQL (SQL)": listing skill (your related skill)
+  missing_skills: string[];
+  field_match: 'strong' | 'related' | 'none' | null;
+  education_match: 'meets' | 'close' | 'no' | null;
+  tips: string[];
 }
 
 export interface ApplicationTrackerItem {
@@ -72,7 +85,25 @@ export interface ScraperSource {
   last_run_at?: string;
   status: 'active' | 'paused' | 'error';
   items_scraped_total: number;
-  successRate: number; // e.g. 98%
+  parser: ScraperParser;
+  detail_link_pattern: string | null;
+  max_items: number;
+  runs: number; // logged runs
+  success_rate: number | null; // % of logged runs that succeeded; null before the first run
+}
+
+export type ScraperParser = 'auto' | 'rss' | 'jsonld';
+
+/** What an admin enters to add (or change) a crawler source. */
+export interface ScraperSourceInput {
+  name: string;
+  target_url: string;
+  category: string;
+  location_type: string;
+  schedule_interval: string;
+  parser: ScraperParser;
+  detail_link_pattern: string | null;
+  max_items: number;
 }
 
 export interface ScraperLog {
@@ -80,7 +111,7 @@ export interface ScraperLog {
   source_name: string;
   started_at: string;
   finished_at?: string;
-  status: string;
+  status: 'SUCCESS' | 'PARTIAL' | 'ERROR' | string;
   items_found: number;
   new_items: number;
   duplicates: number;
@@ -105,7 +136,6 @@ export interface CuratedCollection {
   description: string;
   opportunityIds: number[];
   createdAt: string;
-  viewsCount: number;
 }
 
 export interface FilterState {
@@ -123,13 +153,27 @@ export interface FilterState {
   highMatchOnly: boolean;
 }
 
+// Every number is counted from recorded events (backend/app/services/analytics.py).
 export interface StaffAnalyticsData {
   opportunity_views: number;
+  views_last_7_days: number;
+  views_change_pct: number | null; // vs the 7 days before; null when there is nothing to compare
+  unique_viewers: number; // signed-in people
+  searches_last_30_days: number;
   student_bookmarks: number;
   applications_started: number;
   verified_postings: number;
-  top_keywords: { keyword: string; count: number; growth: string }[];
-  category_distribution: Record<string, number>;
+  top_searches: { query: string; count: number; previous_count: number; change_pct: number | null }[];
+  searches_without_results: { query: string; count: number }[];
+  top_viewed: { id: number; title: string; organization: string; views: number }[];
+  top_listing_skills: { skill: string; listings: number }[];
+  category_engagement: Record<OpportunityCategory, number>; // % of views + bookmarks + applications
+  engagement_events: number;
+}
+
+export interface OpportunityPage {
+  items: Opportunity[];
+  total: number;
 }
 
 export interface AlertSettings {

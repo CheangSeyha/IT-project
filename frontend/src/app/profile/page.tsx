@@ -17,17 +17,18 @@ import { User, Opportunity } from '@/types';
 import {
   getStoredUser,
   updateUserProfile,
-  fetchOpportunities,
+  fetchAllOpportunities,
 } from '@/services/api';
 import { Navbar } from '@/components/Navbar';
 import { AlertSettingsModal } from '@/components/AlertSettingsModal';
+import { RoleGuard } from '@/components/RoleGuard';
 
-export default function ProfilePage() {
+function ProfileContent() {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [fullName, setFullName] = useState('');
-  const [fieldOfStudy, setFieldOfStudy] = useState('Computer Science & Engineering');
-  const [educationLevel, setEducationLevel] = useState('Bachelor Year 4');
-  const [skillsList, setSkillsList] = useState<string[]>(['Python', 'FastAPI', 'Next.js', 'SQL']);
+  const [fieldOfStudy, setFieldOfStudy] = useState('');
+  const [educationLevel, setEducationLevel] = useState('');
+  const [skillsList, setSkillsList] = useState<string[]>([]);
   const [newSkillInput, setNewSkillInput] = useState('');
   const [showAlertModal, setShowAlertModal] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -45,7 +46,7 @@ export default function ProfilePage() {
       }
     }
 
-    fetchOpportunities().then(res => {
+    fetchAllOpportunities().then(res => {
       if (res && res.items) {
         setAllOpportunities(res.items);
       }
@@ -299,5 +300,14 @@ export default function ProfilePage() {
         onClose={() => setShowAlertModal(false)}
       />
     </div>
+  );
+}
+
+// Any signed-in user. The API enforces the same rule; this keeps others off a page that can't load for them.
+export default function ProfilePage() {
+  return (
+    <RoleGuard>
+      <ProfileContent />
+    </RoleGuard>
   );
 }

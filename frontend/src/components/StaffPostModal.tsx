@@ -1,21 +1,27 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Opportunity, OpportunityCategory, LocationType, WorkFormat } from '@/types';
-import { createOpportunity } from '@/services/api';
-import { X, ShieldCheck, Plus, Check } from 'lucide-react';
+import { createOpportunity, updateOpportunity } from '@/services/api';
+import { toDateInputValue } from '@/lib/utils';
+import { X, ShieldCheck, Plus, Check, Save } from 'lucide-react';
 import { toast } from 'sonner';
 
 interface StaffPostModalProps {
   isOpen: boolean;
   onClose: () => void;
   onAddOpportunity: (opp: Opportunity) => void;
+  /** When set, the form opens pre-filled and saves changes to this listing. */
+  editing?: Opportunity | null;
+  onUpdateOpportunity?: (opp: Opportunity) => void;
 }
 
 export const StaffPostModal: React.FC<StaffPostModalProps> = ({
   isOpen,
   onClose,
   onAddOpportunity,
+  editing = null,
+  onUpdateOpportunity,
 }) => {
   const [title, setTitle] = useState('');
   const [organization, setOrganization] = useState('');
@@ -25,18 +31,49 @@ export const StaffPostModal: React.FC<StaffPostModalProps> = ({
   const [country, setCountry] = useState('Cambodia');
   const [workFormat, setWorkFormat] = useState<WorkFormat>('on_site');
   const [salaryOrFunding, setSalaryOrFunding] = useState('');
-  const [localBenefits, setLocalBenefits] = useState('NSSF, Health Insurance, Meal Allowance');
+  const [localBenefits, setLocalBenefits] = useState('');
   const [visaSponsorship, setVisaSponsorship] = useState(false);
   const [skills, setSkills] = useState('');
   const [description, setDescription] = useState('');
   const [requirements, setRequirements] = useState('');
   const [sourceUrl, setSourceUrl] = useState('');
+  const [deadline, setDeadline] = useState('');
   const [success, setSuccess] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+
+  // Fill the form from the listing being edited, or start empty for a new post.
+  useEffect(() => {
+    if (!isOpen) return;
+    setTitle(editing?.title ?? '');
+    setOrganization(editing?.organization ?? '');
+    setCategory(editing?.category ?? 'job');
+    setLocationType(editing?.location_type ?? 'local');
+    setProvinceCity(editing?.province_city ?? 'Phnom Penh');
+    setCountry(editing?.country ?? 'Cambodia');
+    setWorkFormat(editing?.work_format ?? 'on_site');
+    setSalaryOrFunding(editing?.salary_or_funding ?? '');
+    setLocalBenefits(editing?.local_benefits ?? '');
+    setVisaSponsorship(editing?.visa_sponsorship ?? false);
+    setSkills(editing?.skills ?? '');
+    setDescription(editing?.description ?? '');
+    setRequirements(editing?.requirements ?? '');
+    setSourceUrl(editing && editing.source_url !== 'https://opphub.kh/verified-post' ? editing.source_url : '');
+    setDeadline(editing?.deadline ? toDateInputValue(editing.deadline) : '');
+    setSuccess(false);
+    setSubmitting(false);
+  }, [isOpen, editing]);
 
   if (!isOpen) return null;
 
+  const isEdit = !!editing;
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!deadline) {
+      toast.error('Please choose an application deadline');
+      return;
+    }
+    setSubmitting(true);
     try {
       const oppPayload: Partial<Opportunity> = {
         title,
@@ -53,20 +90,32 @@ export const StaffPostModal: React.FC<StaffPostModalProps> = ({
         description,
         requirements,
         source_url: sourceUrl || 'https://opphub.kh/verified-post',
-        source_name: 'Verified Career Center Posting',
-        is_verified: true,
-        deadline: new Date(Date.now() + 30 * 86400000).toISOString(),
+        // End of the chosen day, so "deadline today" is still open all day.
+        deadline: `${deadline}T23:59:59`,
       };
 
-      const created = await createOpportunity(oppPayload);
+      if (isEdit && editing) {
+        const updated = await updateOpportunity(editing.id, oppPayload);
+        onUpdateOpportunity?.(updated);
+        toast.success('Changes saved', { description: `"${updated.title}" was updated.` });
+        onClose();
+        return;
+      }
+
+      const created = await createOpportunity({ ...oppPayload, source_name: 'Verified Career Center Posting' });
       onAddOpportunity(created);
       setSuccess(true);
       setTimeout(() => {
         setSuccess(false);
         onClose();
       }, 1000);
-    } catch {
-      toast.error('Failed to publish opportunity');
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : '';
+      toast.error(isEdit ? "Couldn't save your changes" : 'Failed to publish opportunity', {
+        description: reason || 'Check your connection and try again.',
+      });
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -80,7 +129,9 @@ export const StaffPostModal: React.FC<StaffPostModalProps> = ({
               <ShieldCheck className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-sm font-bold text-gray-900">Post Verified Opportunity</h3>
+              <h3 className="text-sm font-bold text-gray-900">
+                {isEdit ? 'Edit Opportunity' : 'Post Verified Opportunity'}
+              </h3>
               <p className="text-[11px] text-gray-500">Career Officer & Institutional Publishing Portal</p>
             </div>
           </div>
@@ -126,6 +177,7 @@ export const StaffPostModal: React.FC<StaffPostModalProps> = ({
                 <option value="internship">Internship</option>
                 <option value="upskilling">Upskilling</option>
                 <option value="scholarship">Scholarship</option>
+                <option value="school_work">School work</option>
               </select>
             </div>
           </div>
@@ -165,7 +217,7 @@ export const StaffPostModal: React.FC<StaffPostModalProps> = ({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
             <div>
               <label className="block font-bold text-gray-700 mb-1">Compensation / Funding</label>
               <input
@@ -187,6 +239,18 @@ export const StaffPostModal: React.FC<StaffPostModalProps> = ({
                 <option value="hybrid">Hybrid</option>
                 <option value="remote">100% Remote</option>
               </select>
+            </div>
+            <div className="col-span-2 sm:col-span-1">
+              <label htmlFor="staff-deadline" className="block font-bold text-gray-700 mb-1">Deadline *</label>
+              <input
+                id="staff-deadline"
+                type="date"
+                required
+                min={isEdit ? undefined : toDateInputValue()}
+                value={deadline}
+                onChange={(e) => setDeadline(e.target.value)}
+                className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-blue-500"
+              />
             </div>
           </div>
 
@@ -270,9 +334,15 @@ export const StaffPostModal: React.FC<StaffPostModalProps> = ({
             </button>
             <button
               type="submit"
-              className="px-5 py-2 text-xs font-semibold rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 flex items-center space-x-1.5 shadow-md shadow-emerald-600/20"
+              disabled={submitting || success}
+              className="px-5 py-2 text-xs font-semibold rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 flex items-center space-x-1.5 shadow-md shadow-emerald-600/20 disabled:opacity-60"
             >
-              {success ? (
+              {isEdit ? (
+                <>
+                  <Save className="w-4 h-4 text-white" />
+                  <span>{submitting ? 'Saving…' : 'Save Changes'}</span>
+                </>
+              ) : success ? (
                 <>
                   <Check className="w-4 h-4 text-white" />
                   <span>Published Successfully!</span>
@@ -280,7 +350,7 @@ export const StaffPostModal: React.FC<StaffPostModalProps> = ({
               ) : (
                 <>
                   <Plus className="w-4 h-4 text-white" />
-                  <span>Publish Verified Opportunity</span>
+                  <span>{submitting ? 'Publishing…' : 'Publish Verified Opportunity'}</span>
                 </>
               )}
             </button>

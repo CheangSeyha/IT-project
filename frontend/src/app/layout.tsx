@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import localFont from "next/font/local";
 import { Toaster } from "sonner";
 import "./globals.css";
+import { SessionWatcher } from "@/components/SessionWatcher";
 
 const geistSans = localFont({
   src: "./fonts/GeistVF.woff",
@@ -31,6 +32,7 @@ export default function RootLayout({
       >
         {children}
         <Toaster position="bottom-right" richColors closeButton />
+        <SessionWatcher />
       </body>
     </html>
   );

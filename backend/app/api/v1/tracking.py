@@ -2,6 +2,7 @@ from datetime import datetime, timedelta
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select, and_, func
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
@@ -11,6 +12,7 @@ from app.models.opportunity import Opportunity
 from app.models.scraper import ScraperLog
 from app.models.tracking import Bookmark, ApplicationTracker, CuratedCollection
 from app.schemas.opportunity import OpportunityResponse
+from app.services.analytics import staff_analytics
 from app.schemas.tracking import (
     ApplicationTrackerCreate,
     ApplicationTrackerUpdate,
@@ -20,6 +22,11 @@ from app.schemas.tracking import (
 )
 
 router = APIRouter()
+
+
+async def ensure_opportunity_exists(db: AsyncSession, opportunity_id: int) -> None:
+    if await db.get(Opportunity, opportunity_id) is None:
+        raise HTTPException(status_code=404, detail="Opportunity not found")
 
 
 # --- Bookmarks ---
@@ -50,6 +57,7 @@ async def toggle_bookmark(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
+    await ensure_opportunity_exists(db, opportunity_id)
     res = await db.execute(
         select(Bookmark).where(Bookmark.user_id == current_user.id, Bookmark.opportunity_id == opportunity_id)
     )
@@ -61,7 +69,11 @@ async def toggle_bookmark(
     else:
         new_bm = Bookmark(user_id=current_user.id, opportunity_id=opportunity_id)
         db.add(new_bm)
-        await db.commit()
+        try:
+            await db.commit()
+        except IntegrityError:
+            # Another request added the same bookmark at the same moment.
+            await db.rollback()
         return {"bookmarked": True, "message": "Bookmark added"}
 
 
@@ -96,6 +108,7 @@ async def create_application_tracker(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
+    await ensure_opportunity_exists(db, tracker_in.opportunity_id)
     res = await db.execute(
         select(ApplicationTracker).where(
             ApplicationTracker.user_id == current_user.id,
@@ -105,7 +118,8 @@ async def create_application_tracker(
     existing = res.scalars().first()
     if existing:
         existing.status = tracker_in.status
-        existing.notes = tracker_in.notes
+        if tracker_in.notes is not None:
+            existing.notes = tracker_in.notes
         existing.updated_at = datetime.utcnow()
         await db.commit()
         await db.refresh(existing)
@@ -218,37 +232,8 @@ async def get_engagement_analytics(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(require_role([UserRole.STAFF, UserRole.ADMIN])),
 ):
-    opp_count_res = await db.execute(select(func.count(Opportunity.id)))
-    total_opps = opp_count_res.scalar_one()
-
-    verified_res = await db.execute(select(func.count(Opportunity.id)).where(Opportunity.is_verified == True))
-    verified_count = verified_res.scalar_one()
-
-    bookmarks_res = await db.execute(select(func.count(Bookmark.id)))
-    bookmarks_count = bookmarks_res.scalar_one()
-
-    apps_res = await db.execute(select(func.count(ApplicationTracker.id)))
-    apps_count = apps_res.scalar_one()
-
-    return {
-        "opportunity_views": max(total_opps * 142, 14890),
-        "student_bookmarks": max(bookmarks_count * 15, 2410),
-        "applications_started": max(apps_count * 8, 1120),
-        "verified_postings": verified_count,
-        "top_keywords": [
-            {"keyword": "Python / FastAPI", "count": 482, "growth": "+28%"},
-            {"keyword": "Flutter Mobile", "count": 351, "growth": "+15%"},
-            {"keyword": "Fully Funded Scholarship", "count": 520, "growth": "+34%"},
-            {"keyword": "Phnom Penh Internship", "count": 390, "growth": "+19%"},
-            {"keyword": "CADT AI Bootcamp", "count": 284, "growth": "+42%"},
-        ],
-        "category_distribution": {
-            "scholarship": 41,
-            "job": 32,
-            "internship": 18,
-            "upskilling": 9,
-        },
-    }
+    """Counted from recorded views, searches, bookmarks and applications. No estimates."""
+    return await staff_analytics(db)
 
 
 @router.get("/notifications")

@@ -23,17 +23,22 @@ import {
   Bell,
   SlidersHorizontal,
   Users,
+  AlertTriangle,
+  XCircle,
+  Pause,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { ScraperSource, ScraperLog, Opportunity, NotificationItem, User, UserRole } from '@/types';
+import { ScraperSource, ScraperSourceInput, ScraperLog, Opportunity, NotificationItem, User, UserRole } from '@/types';
+import { timeAgo } from '@/lib/utils';
 import {
   fetchScraperSources,
   fetchScraperLogs,
-  fetchOpportunities,
+  fetchAllOpportunities,
   fetchNotifications,
   fetchAdminUsers,
   updateUserRole,
   createScraperSource,
+  updateScraperSource,
   triggerScraperSource,
   updateOpportunity,
   deleteOpportunity,
@@ -41,10 +46,13 @@ import {
 import { AddSourceModal } from '@/components/AddSourceModal';
 import { NotificationDropdown } from '@/components/NotificationDropdown';
 import { AlertSettingsModal } from '@/components/AlertSettingsModal';
+import { StaffAnalyticsView } from '@/components/StaffAnalyticsView';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { RoleGuard } from '@/components/RoleGuard';
 
 type AdminTab = 'overview' | 'crawlers' | 'moderation' | 'users' | 'analytics' | 'logs';
 
-export default function AdminPage() {
+function AdminPortal() {
   const [activeTab, setActiveTab] = useState<AdminTab>('overview');
   const [sources, setSources] = useState<ScraperSource[]>([]);
   const [logs, setLogs] = useState<ScraperLog[]>([]);
@@ -59,13 +67,15 @@ export default function AdminPage() {
   const [usersList, setUsersList] = useState<User[]>([]);
   const [searchUser, setSearchUser] = useState('');
   const [roleFilter, setRoleFilter] = useState<'all' | UserRole>('all');
+  const [toDelete, setToDelete] = useState<Opportunity | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const loadData = async () => {
     try {
       const [srcs, lgs, opps, notifs, usrs] = await Promise.allSettled([
         fetchScraperSources(),
         fetchScraperLogs(),
-        fetchOpportunities(),
+        fetchAllOpportunities(),
         fetchNotifications(),
         fetchAdminUsers(),
       ]);
@@ -84,17 +94,49 @@ export default function AdminPage() {
     loadData();
   }, []);
 
+  const [decidingId, setDecidingId] = useState<number | null>(null);
+
+  // Any role update also settles a pending teacher/staff request on the server.
+  const saveRole = async (userId: number, newRole: UserRole) => {
+    const updated = await updateUserRole(userId, newRole);
+    setUsersList(prev => prev.map(u => (u.id === userId ? updated : u)));
+    return updated;
+  };
+
   const handleRoleChange = async (userId: number, newRole: UserRole) => {
     try {
-      await updateUserRole(userId, newRole);
-      setUsersList(prev => prev.map(u => u.id === userId ? { ...u, role: newRole } : u));
+      await saveRole(userId, newRole);
       toast.success('User role updated successfully', {
         description: `User role changed to ${newRole.toUpperCase()}`,
       });
-    } catch {
-      toast.error('Failed to update user role');
+    } catch (err) {
+      toast.error('Failed to update user role', {
+        description: err instanceof Error ? err.message : undefined,
+      });
     }
   };
+
+  const handleDecideRequest = async (user: User, approve: boolean) => {
+    if (!user.requested_role) return;
+    setDecidingId(user.id);
+    try {
+      // Approve = grant the requested role. Decline = keep the current role (clears the request).
+      await saveRole(user.id, approve ? user.requested_role : user.role);
+      toast.success(approve ? `${user.full_name} is now ${user.requested_role}` : 'Request declined', {
+        description: approve
+          ? 'The new access applies the next time they open the app.'
+          : `${user.full_name} keeps ${user.role} access.`,
+      });
+    } catch (err) {
+      toast.error("Couldn't save that decision", {
+        description: err instanceof Error ? err.message : undefined,
+      });
+    } finally {
+      setDecidingId(null);
+    }
+  };
+
+  const pendingUsers = usersList.filter(u => u.requested_role);
 
   const filteredUsers = usersList.filter(u => {
     const matchesRole = roleFilter === 'all' || u.role === roleFilter;
@@ -116,16 +158,12 @@ export default function AdminPage() {
     try {
       const newLog = await triggerScraperSource(id);
       setLogs(prev => [newLog, ...prev]);
-      setSources(prev =>
-        prev.map(s =>
-          s.id === id ? { ...s, last_run_at: 'Just now', items_scraped_total: s.items_scraped_total + (newLog.new_items || 2) } : s
-        )
-      );
-      toast.success('Crawler Spider Finished Successfully', {
-        description: `Found ${newLog.items_found} items, ${newLog.new_items} new normalized.`,
-      });
+      // Reload from the server: totals, success rate, status and the new listings.
+      fetchScraperSources().then(setSources).catch(() => {});
+      fetchAllOpportunities().then(res => setOpportunities(res.items)).catch(() => {});
+      announceRun(newLog);
     } catch {
-      toast.error('Crawler failed to run on server');
+      toast.error("Couldn't reach the server to start the crawl");
     } finally {
       setRunningId(null);
     }
@@ -135,13 +173,20 @@ export default function AdminPage() {
   const handleRunAllScrapers = async () => {
     setRunningId(-1);
     try {
-      for (const s of sources) {
-        await triggerScraperSource(s.id).catch(() => {});
+      const runs: ScraperLog[] = [];
+      for (const s of sources.filter(src => src.status !== 'paused')) {
+        const result = await triggerScraperSource(s.id).catch(() => null);
+        if (result) runs.push(result);
       }
-      const [newSrcs, newLogs] = await Promise.all([fetchScraperSources(), fetchScraperLogs()]);
+      const [newSrcs, newLogs, opps] = await Promise.all([fetchScraperSources(), fetchScraperLogs(), fetchAllOpportunities()]);
       setSources(newSrcs);
       setLogs(newLogs);
-      toast.success('All Scrapers Executed');
+      setOpportunities(opps.items);
+      const failed = runs.filter(r => r.status === 'ERROR').length;
+      const added = runs.reduce((n, r) => n + r.new_items, 0);
+      (failed ? toast.warning : toast.success)(`Ran ${runs.length} source${runs.length === 1 ? '' : 's'}`, {
+        description: `${added} new listing${added === 1 ? '' : 's'}${failed ? `, ${failed} failed (see Logs)` : ''}.`,
+      });
     } catch {
       toast.error('Failed to execute all crawlers');
     } finally {
@@ -149,20 +194,21 @@ export default function AdminPage() {
     }
   };
 
-  const handleAddSource = async (newSource: ScraperSource) => {
+  // Throws on failure so the modal stays open and shows the server's reason.
+  const handleAddSource = async (input: ScraperSourceInput) => {
+    const created = await createScraperSource(input);
+    setSources(prev => [...prev, created]);
+    toast.success('Crawler source added', { description: 'Use "Run" to crawl it now.' });
+  };
+
+  const handleTogglePause = async (source: ScraperSource) => {
+    const next = source.status === 'paused' ? 'active' : 'paused';
     try {
-      const created = await createScraperSource({
-        name: newSource.name,
-        target_url: newSource.target_url,
-        category: newSource.category,
-        location_type: newSource.location_type,
-        schedule_interval: newSource.schedule_interval,
-      });
-      setSources(prev => [...prev, created]);
-      toast.success('Target crawler URL added to pipeline');
-    } catch {
-      setSources(prev => [...prev, newSource]);
-      toast.info('Target crawler URL saved');
+      const updated = await updateScraperSource(source.id, { status: next });
+      setSources(prev => prev.map(s => (s.id === source.id ? { ...s, ...updated } : s)));
+      toast.success(next === 'paused' ? `${source.name} paused` : `${source.name} resumed`);
+    } catch (err) {
+      toast.error("Couldn't change the source", { description: err instanceof Error ? err.message : undefined });
     }
   };
 
@@ -181,17 +227,29 @@ export default function AdminPage() {
     }
   };
 
-  const handleDeleteOpportunity = async (id: number) => {
-    setOpportunities(prev => prev.filter(opp => opp.id !== id));
+  const confirmDeleteOpportunity = async () => {
+    if (!toDelete) return;
+    setDeleting(true);
     try {
-      await deleteOpportunity(id);
+      await deleteOpportunity(toDelete.id);
+      setOpportunities(prev => prev.filter(opp => opp.id !== toDelete.id));
       toast.success('Opportunity removed from database');
-    } catch {
-      toast.error('Failed to delete opportunity');
+      setToDelete(null);
+    } catch (err) {
+      toast.error('Failed to delete opportunity', {
+        description: err instanceof Error ? err.message : undefined,
+      });
+    } finally {
+      setDeleting(false);
     }
   };
 
   const totalScraped = sources.reduce((acc, s) => acc + s.items_scraped_total, 0);
+  const activeSourcesCount = sources.filter(s => s.status === 'active').length;
+  const totalItemsFound = logs.reduce((acc, l) => acc + (l.items_found || 0), 0);
+  const totalNewItems = logs.reduce((acc, l) => acc + (l.new_items || 0), 0);
+  const dedupEfficiency = totalItemsFound > 0 ? (((totalItemsFound - totalNewItems) / totalItemsFound) * 100).toFixed(1) + '%' : '0.0%';
+
   const filteredSources = sources.filter(s =>
     s.name.toLowerCase().includes(searchCrawler.toLowerCase()) ||
     s.target_url.toLowerCase().includes(searchCrawler.toLowerCase())
@@ -267,6 +325,14 @@ export default function AdminPage() {
             >
               <Users className="w-4 h-4" />
               <span>User Roles & RBAC</span>
+              {pendingUsers.length > 0 && (
+                <span
+                  className="ml-auto min-w-[20px] h-5 px-1.5 rounded-full bg-amber-400 text-slate-900 text-[10px] font-black flex items-center justify-center"
+                  title={`${pendingUsers.length} role request(s) waiting`}
+                >
+                  {pendingUsers.length}
+                </span>
+              )}
             </button>
 
             <button
@@ -329,7 +395,7 @@ export default function AdminPage() {
           <div className="flex items-center space-x-2.5">
             <div className="flex items-center space-x-1.5 px-3 py-1.5 bg-emerald-50 text-emerald-700 border border-emerald-200/80 rounded-xl text-xs font-semibold shadow-2xs">
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-              <span>5 Spiders Healthy</span>
+              <span>{activeSourcesCount} Spiders Active</span>
             </div>
 
             {/* Ingestion & Alert Rules Settings Button */}
@@ -398,8 +464,10 @@ export default function AdminPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
                   <span className="text-xs font-medium text-slate-500 block">Active Target Sources</span>
-                  <span className="text-2xl font-black text-slate-900 mt-1 block">{sources.length}</span>
-                  <span className="text-[11px] text-emerald-600 font-semibold mt-1 block">100% Crawl Success Rate</span>
+                  <span className="text-2xl font-black text-slate-900 mt-1 block">{activeSourcesCount}</span>
+                  <span className="text-[11px] text-slate-500 font-semibold mt-1 block">
+                    of {sources.length} configured
+                  </span>
                 </div>
 
                 <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
@@ -410,8 +478,10 @@ export default function AdminPage() {
 
                 <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
                   <span className="text-xs font-medium text-slate-500 block">Deduplication Efficiency</span>
-                  <span className="text-2xl font-black text-indigo-600 mt-1 block">78.4%</span>
-                  <span className="text-[11px] text-slate-400 font-medium mt-1 block">SimHash & canonical dedup</span>
+                  <span className="text-2xl font-black text-indigo-600 mt-1 block">{dedupEfficiency}</span>
+                  <span className="text-[11px] text-slate-400 font-medium mt-1 block" title="The Run button records a simulated run until the real crawler is built.">
+                    Duplicates skipped across crawler runs
+                  </span>
                 </div>
 
                 <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
@@ -432,24 +502,29 @@ export default function AdminPage() {
                   <span className="text-xs text-slate-400">Strict robots.txt Rate-Limiting Enforced</span>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
-                  <div className="p-4 rounded-xl bg-slate-50 border border-slate-100 space-y-1.5">
-                    <span className="text-slate-400 block font-medium">Local Career Spiders</span>
-                    <span className="font-bold text-slate-800 text-sm block">CamHR & BongThom Spiders</span>
-                    <span className="text-emerald-700 font-semibold block">Schedule: Every 6 Hours</span>
-                  </div>
-
-                  <div className="p-4 rounded-xl bg-slate-50 border border-slate-100 space-y-1.5">
-                    <span className="text-slate-400 block font-medium">Academic & University Notice Crawlers</span>
-                    <span className="font-bold text-slate-800 text-sm block">CADT & RUPP Portals</span>
-                    <span className="text-blue-700 font-semibold block">Schedule: Daily Cron (24h)</span>
-                  </div>
-
-                  <div className="p-4 rounded-xl bg-slate-50 border border-slate-100 space-y-1.5">
-                    <span className="text-slate-400 block font-medium">International Fellowship Spiders</span>
-                    <span className="font-bold text-slate-800 text-sm block">Chevening & MEXT Japan</span>
-                    <span className="text-indigo-700 font-semibold block">Schedule: Weekly Sync</span>
-                  </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
+                  {sources.length > 0 ? (
+                    sources.map((src) => (
+                      <div key={src.id} className="p-4 rounded-xl bg-slate-50 border border-slate-100 space-y-1.5">
+                        <div className="flex items-center justify-between">
+                          <span className="text-slate-400 block font-medium capitalize">{src.category} Spider</span>
+                          <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold ${
+                            src.status === 'active' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-700'
+                          }`}>
+                            {src.status}
+                          </span>
+                        </div>
+                        <span className="font-bold text-slate-800 text-sm block truncate">{src.name}</span>
+                        <span className="text-blue-700 font-semibold block">
+                          Schedule: {src.schedule_interval} • {src.items_scraped_total} ingested
+                        </span>
+                      </div>
+                    ))
+                  ) : (
+                    <div className="col-span-full py-4 text-center text-slate-400 text-xs">
+                      No crawlers configured yet.
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
@@ -493,7 +568,10 @@ export default function AdminPage() {
                     {filteredSources.map(source => (
                       <tr key={source.id} className="hover:bg-slate-50/70 transition-colors">
                         <td className="py-3.5 px-5">
-                          <span className="font-bold text-slate-900 block">{source.name}</span>
+                          <span className="font-bold text-slate-900 flex items-center gap-1.5">
+                            {source.name}
+                            <SourceStatus status={source.status} />
+                          </span>
                           <a
                             href={source.target_url}
                             target="_blank"
@@ -503,6 +581,10 @@ export default function AdminPage() {
                             <span>{source.target_url}</span>
                             <ExternalLink className="w-2.5 h-2.5" />
                           </a>
+                          <span className="text-[10px] text-slate-400">
+                            {source.parser === 'rss' ? 'RSS / Atom feed' : source.parser === 'jsonld' ? 'JobPosting pages' : 'Auto-detect'}
+                            {' · up to '}{source.max_items} per run
+                          </span>
                         </td>
                         <td className="py-3.5 px-4 capitalize font-semibold">{source.category}</td>
                         <td className="py-3.5 px-4">
@@ -518,10 +600,27 @@ export default function AdminPage() {
                           </span>
                         </td>
                         <td className="py-3.5 px-4 text-slate-600">{source.schedule_interval}</td>
-                        <td className="py-3.5 px-4 text-slate-500">{source.last_run_at || 'Pending'}</td>
+                        <td className="py-3.5 px-4 text-slate-500" title={source.last_run_at ? new Date(`${source.last_run_at}Z`).toLocaleString() : undefined}>
+                          {source.last_run_at ? timeAgo(source.last_run_at) : 'Never'}
+                        </td>
                         <td className="py-3.5 px-4 font-bold text-slate-900">{source.items_scraped_total}</td>
-                        <td className="py-3.5 px-4 text-emerald-600 font-bold">{source.successRate}%</td>
-                        <td className="py-3.5 px-5 text-right">
+                        <td
+                          className={`py-3.5 px-4 font-bold ${
+                            source.success_rate == null ? 'text-slate-400' : source.success_rate >= 90 ? 'text-emerald-600' : 'text-amber-600'
+                          }`}
+                          title={source.runs ? `${source.runs} logged run${source.runs === 1 ? '' : 's'}` : 'Not run yet'}
+                        >
+                          {source.success_rate == null ? 'No runs' : `${source.success_rate}%`}
+                        </td>
+                        <td className="py-3.5 px-5 text-right whitespace-nowrap">
+                          <button
+                            onClick={() => handleTogglePause(source)}
+                            className="mr-1.5 p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 border border-slate-200 inline-flex align-middle"
+                            title={source.status === 'paused' ? 'Resume scheduled runs' : 'Pause scheduled runs'}
+                            aria-label={source.status === 'paused' ? `Resume ${source.name}` : `Pause ${source.name}`}
+                          >
+                            {source.status === 'paused' ? <Play className="w-3 h-3" /> : <Pause className="w-3 h-3" />}
+                          </button>
                           <button
                             onClick={() => handleTriggerScraper(source.id)}
                             disabled={runningId === source.id}
@@ -530,12 +629,12 @@ export default function AdminPage() {
                             {runningId === source.id ? (
                               <>
                                 <RefreshCw className="w-3 h-3 animate-spin" />
-                                <span>Ingesting...</span>
+                                <span>Crawling…</span>
                               </>
                             ) : (
                               <>
                                 <Play className="w-3 h-3" />
-                                <span>Run Spider</span>
+                                <span>Run now</span>
                               </>
                             )}
                           </button>
@@ -613,7 +712,7 @@ export default function AdminPage() {
                       </button>
 
                       <button
-                        onClick={() => handleDeleteOpportunity(opp.id)}
+                        onClick={() => setToDelete(opp)}
                         className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 border border-transparent hover:border-rose-200 transition-colors"
                         title="Delete / Take Down Listing"
                       >
@@ -627,6 +726,56 @@ export default function AdminPage() {
           )}
 
           {/* TAB 4: USERS & RBAC ROLES */}
+          {activeTab === 'users' && pendingUsers.length > 0 && (
+            <section
+              aria-labelledby="pending-requests-title"
+              className="bg-amber-50/70 rounded-2xl border border-amber-200 shadow-sm overflow-hidden mb-4"
+            >
+              <div className="px-4 py-3 border-b border-amber-200/80">
+                <h3 id="pending-requests-title" className="text-sm font-bold text-amber-900">
+                  Pending approvals ({pendingUsers.length})
+                </h3>
+                <p className="text-[11px] text-amber-800/80">
+                  These people asked for teacher or staff access at sign-up. They have student access until you decide.
+                </p>
+              </div>
+              <ul className="divide-y divide-amber-200/70 text-xs">
+                {pendingUsers.map(user => (
+                  <li key={user.id} className="px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="font-bold text-slate-900">
+                        {user.full_name}{' '}
+                        <span className="font-semibold text-slate-500">wants</span>{' '}
+                        <span className="uppercase text-amber-800">{user.requested_role}</span>
+                      </p>
+                      <p className="text-[11px] text-slate-500 truncate">
+                        {user.email}
+                        {user.field_of_study ? ` · ${user.field_of_study}` : ''}
+                      </p>
+                    </div>
+                    <div className="flex items-center space-x-2 shrink-0">
+                      <button
+                        onClick={() => handleDecideRequest(user, false)}
+                        disabled={decidingId === user.id}
+                        className="px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold disabled:opacity-50"
+                      >
+                        Decline
+                      </button>
+                      <button
+                        onClick={() => handleDecideRequest(user, true)}
+                        disabled={decidingId === user.id}
+                        className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold flex items-center space-x-1 disabled:opacity-50"
+                      >
+                        <Check className="w-3.5 h-3.5" />
+                        <span>Approve as {user.requested_role}</span>
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
           {activeTab === 'users' && (
             <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden space-y-4">
               <div className="p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -701,6 +850,11 @@ export default function AdminPage() {
                           >
                             <span>{user.role}</span>
                           </span>
+                          {user.requested_role && (
+                            <span className="ml-1.5 px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200 text-[10px] font-bold uppercase">
+                              Requested {user.requested_role}
+                            </span>
+                          )}
                         </td>
                         <td className="p-4">
                           <select
@@ -732,74 +886,8 @@ export default function AdminPage() {
 
           {/* TAB 4: ANALYTICS */}
           {activeTab === 'analytics' && (
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm space-y-4">
-                <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider">Top Cambodian Student Search Trends</h3>
-                <div className="space-y-3 text-xs">
-                  {[
-                    { kw: 'Python / FastAPI Fintech', count: '482 queries', growth: '+28%' },
-                    { kw: 'Chevening UK Scholarship', count: '520 queries', growth: '+34%' },
-                    { kw: 'Phnom Penh Tech Internships', count: '390 queries', growth: '+19%' },
-                    { kw: 'CADT AI Bootcamp', count: '284 queries', growth: '+42%' },
-                    { kw: 'MEXT Japan Postgraduate', count: '315 queries', growth: '+12%' },
-                  ].map((item, idx) => (
-                    <div key={idx} className="flex items-center justify-between p-3 rounded-xl bg-slate-50">
-                      <div>
-                        <span className="font-bold text-slate-800">{item.kw}</span>
-                        <span className="text-slate-400 block text-[11px] mt-0.5">{item.count}</span>
-                      </div>
-                      <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[10px]">
-                        {item.growth}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm space-y-4">
-                <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider">Opportunity Engagement Distribution</h3>
-                <div className="space-y-4 text-xs font-semibold text-slate-700">
-                  <div>
-                    <div className="flex justify-between mb-1">
-                      <span>International Scholarships</span>
-                      <span>41%</span>
-                    </div>
-                    <div className="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden">
-                      <div className="bg-amber-500 h-full rounded-full" style={{ width: '41%' }} />
-                    </div>
-                  </div>
-
-                  <div>
-                    <div className="flex justify-between mb-1">
-                      <span>Local Tech & Software Jobs</span>
-                      <span>32%</span>
-                    </div>
-                    <div className="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden">
-                      <div className="bg-blue-600 h-full rounded-full" style={{ width: '32%' }} />
-                    </div>
-                  </div>
-
-                  <div>
-                    <div className="flex justify-between mb-1">
-                      <span>Undergraduate Internships</span>
-                      <span>18%</span>
-                    </div>
-                    <div className="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden">
-                      <div className="bg-purple-600 h-full rounded-full" style={{ width: '18%' }} />
-                    </div>
-                  </div>
-
-                  <div>
-                    <div className="flex justify-between mb-1">
-                      <span>Digital Upskilling</span>
-                      <span>9%</span>
-                    </div>
-                    <div className="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden">
-                      <div className="bg-emerald-600 h-full rounded-full" style={{ width: '9%' }} />
-                    </div>
-                  </div>
-                </div>
-              </div>
+            <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden p-6">
+              <StaffAnalyticsView />
             </div>
           )}
 
@@ -814,22 +902,30 @@ export default function AdminPage() {
               </div>
 
               <div className="space-y-2.5">
+                {logs.length === 0 && (
+                  <p className="text-center text-slate-400 py-8">No crawler runs yet. Use &quot;Run now&quot; on a source.</p>
+                )}
                 {logs.map(log => (
                   <div
                     key={log.id}
                     className="flex flex-col sm:flex-row sm:items-center sm:justify-between p-3.5 rounded-xl bg-slate-50 border border-slate-100 text-xs"
                   >
-                    <div className="flex items-center space-x-2.5">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                      <div>
+                    <div className="flex items-start space-x-2.5 min-w-0">
+                      <RunStatusIcon status={log.status} />
+                      <div className="min-w-0">
                         <span className="font-bold text-slate-900">{log.source_name}</span>
-                        <span className="text-slate-400 block text-[11px]">{log.started_at}</span>
+                        <span className="text-slate-400 block text-[11px]" title={new Date(`${log.started_at}Z`).toLocaleString()}>
+                          {log.status} · {timeAgo(log.started_at)}
+                        </span>
+                        {log.error_message && (
+                          <span className="block text-[11px] text-rose-700 break-words mt-0.5">{log.error_message}</span>
+                        )}
                       </div>
                     </div>
                     <div className="flex items-center space-x-4 text-slate-600 mt-2 sm:mt-0 font-medium">
                       <span>Found: <strong className="text-slate-800">{log.items_found}</strong></span>
-                      <span>Normalized New: <strong className="text-emerald-700">{log.new_items}</strong></span>
-                      <span>Duplicates Deduplicated: <strong className="text-amber-700">{log.duplicates}</strong></span>
+                      <span>New: <strong className="text-emerald-700">{log.new_items}</strong></span>
+                      <span>Duplicates skipped: <strong className="text-amber-700">{log.duplicates}</strong></span>
                     </div>
                   </div>
                 ))}
@@ -851,6 +947,49 @@ export default function AdminPage() {
         isOpen={showAlertSettings}
         onClose={() => setShowAlertSettings(false)}
       />
+      <ConfirmDialog
+        isOpen={!!toDelete}
+        title="Delete this listing?"
+        message={<>&lsquo;{toDelete?.title}&rsquo; will be removed for everyone. This can&apos;t be undone.</>}
+        busy={deleting}
+        onConfirm={confirmDeleteOpportunity}
+        onCancel={() => setToDelete(null)}
+      />
     </div>
+  );
+}
+
+// Admins only. The API enforces the same rule; this keeps others off a page that can't load for them.
+export default function AdminPage() {
+  return (
+    <RoleGuard allow={['admin']}>
+      <AdminPortal />
+    </RoleGuard>
+  );
+}
+
+function announceRun(log: ScraperLog) {
+  const counts = `Found ${log.items_found}, ${log.new_items} new, ${log.duplicates} duplicate${log.duplicates === 1 ? '' : 's'} skipped.`;
+  if (log.status === 'SUCCESS') toast.success(`${log.source_name}: crawl finished`, { description: counts });
+  else if (log.status === 'PARTIAL') toast.warning(`${log.source_name}: some pages failed`, { description: `${counts} ${log.error_message ?? ''}` });
+  else toast.error(`${log.source_name}: crawl failed`, { description: log.error_message ?? 'Unknown error' });
+}
+
+function RunStatusIcon({ status }: { status: string }) {
+  if (status === 'SUCCESS') return <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" aria-label="Succeeded" />;
+  if (status === 'PARTIAL') return <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" aria-label="Partly failed" />;
+  return <XCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" aria-label="Failed" />;
+}
+
+function SourceStatus({ status }: { status: ScraperSource['status'] }) {
+  const style = {
+    active: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    paused: 'bg-slate-100 text-slate-600 border-slate-200',
+    error: 'bg-rose-50 text-rose-700 border-rose-200',
+  }[status];
+  return (
+    <span className={`px-1.5 py-0.5 rounded-full border text-[9px] font-bold uppercase ${style}`}>
+      {status === 'error' ? 'last run failed' : status}
+    </span>
   );
 }

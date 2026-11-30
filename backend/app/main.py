@@ -1,9 +1,12 @@
+import asyncio
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import settings
-from app.core.database import init_db
+from app.core.database import init_db, async_session_maker
+from app.services.crawler import get_fetcher
+from app.services.crawler.scheduler import scheduler_loop
 from app.api.v1.api import api_router
 
 
@@ -11,7 +14,14 @@ from app.api.v1.api import api_router
 async def lifespan(app: FastAPI):
     # Initialize DB tables and seed initial data automatically
     await init_db()
+    task = None
+    if settings.CRAWLER_SCHEDULE_ENABLED and not settings.CRAWLER_OFFLINE:
+        task = asyncio.create_task(
+            scheduler_loop(async_session_maker, get_fetcher(), settings.CRAWLER_SCHEDULE_CHECK_MINUTES)
+        )
     yield
+    if task:
+        task.cancel()
 
 
 app = FastAPI(
@@ -26,12 +36,7 @@ app = FastAPI(
 # Set CORS middleware
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:3000",
-        "http://127.0.0.1:3000",
-        "http://localhost:8000",
-        "http://127.0.0.1:8000",
-    ],
+    allow_origins=settings.CORS_ORIGINS,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

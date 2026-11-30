@@ -1,6 +1,6 @@
 import enum
 from datetime import datetime
-from sqlalchemy import Column, Integer, String, Text, DateTime, Boolean, Enum
+from sqlalchemy import Column, Integer, String, Text, DateTime, Boolean, Enum, ForeignKey
 from app.core.database import Base
 
 
@@ -55,6 +55,9 @@ class Opportunity(Base):
     source_url = Column(String, nullable=False)
     source_name = Column(String, nullable=False)  # e.g., "CamHR", "BongThom", "MEXT", "Chevening"
     is_verified = Column(Boolean, default=False)
+
+    # Who posted it (teacher/staff/admin). NULL means it came from a crawler.
+    created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
     
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)

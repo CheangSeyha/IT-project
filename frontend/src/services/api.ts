@@ -11,9 +11,22 @@ import {
   StaffAnalyticsData,
   UserRole,
   ApplicationStatus,
+  ApplicationTrackerItem,
+  OpportunityPage,
+  ScraperSourceInput,
 } from '@/types';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
+
+/** Same threshold as HIGH_MATCH_THRESHOLD in backend/app/services/matching.py. */
+export const HIGH_MATCH_THRESHOLD = 60;
+
+/** Match scores exist only for signed-in students/applicants with something on their profile. */
+export function canGetMatchScores(user: User | null | undefined): boolean {
+  return !!user
+    && (user.role === 'student' || user.role === 'public')
+    && !!(user.skills?.trim() || user.field_of_study?.trim() || user.education_level?.trim());
+}
 
 // Token and Session Management
 export function getStoredToken(): string | null {
@@ -51,6 +64,51 @@ export function logoutUser() {
   }
 }
 
+/** Only same-site paths like "/staff" are allowed as a post-login redirect (never "//evil.com"). */
+export function safeNextPath(next: string | null | undefined, fallback = '/'): string {
+  if (!next || !next.startsWith('/') || next.startsWith('//') || next.startsWith('/\\')) return fallback;
+  return next;
+}
+
+/**
+ * Ask the server who the stored token belongs to.
+ * Resolves to the fresh user, or null when the token is missing, expired or invalid (401).
+ * Throws when the server can't be reached, so a backend outage never logs anyone out.
+ */
+export async function fetchCurrentUser(): Promise<User | null> {
+  if (!getStoredToken()) return null;
+  const res = await fetch(`${API_BASE_URL}/auth/me`, { headers: getAuthHeaders() });
+  if (res.status === 401) return null;
+  if (!res.ok) throw new Error(`Session check failed: ${res.status}`);
+  return await res.json();
+}
+
+export function getStoredLanguage(): 'en' | 'km' {
+  if (typeof window !== 'undefined') {
+    const lang = localStorage.getItem('opphub_language');
+    if (lang === 'km' || lang === 'en') return lang;
+  }
+  return 'en';
+}
+
+export function saveStoredLanguage(lang: 'en' | 'km') {
+  if (typeof window !== 'undefined') {
+    localStorage.setItem('opphub_language', lang);
+  }
+}
+
+/** FastAPI sends `detail` as a string, or as a list of field errors for 422 responses. */
+function errorDetail(detail: unknown): string {
+  if (typeof detail === 'string') return detail;
+  if (Array.isArray(detail)) {
+    return detail
+      .map(d => (d && typeof d === 'object' && 'msg' in d ? String((d as { msg: unknown }).msg) : ''))
+      .filter(Boolean)
+      .join('; ');
+  }
+  return '';
+}
+
 function getAuthHeaders(extraHeaders: Record<string, string> = {}): Record<string, string> {
   const token = getStoredToken();
   const headers: Record<string, string> = {
@@ -65,11 +123,12 @@ function getAuthHeaders(extraHeaders: Record<string, string> = {}): Record<strin
 
 // ----------------- Opportunities -----------------
 
-export async function fetchOpportunities(filters?: FilterState): Promise<{ items: Opportunity[]; total: number }> {
+/** Catalogue filters as API query parameters. Shared by the list and the counts so they always agree. */
+function filterParams(filters?: Partial<FilterState>, { includeCategory = true } = {}): URLSearchParams {
   const params = new URLSearchParams();
   if (filters) {
-    if (filters.searchQuery) params.append('q', filters.searchQuery);
-    if (filters.category && filters.category !== 'all') params.append('category', filters.category);
+    if (filters.searchQuery?.trim()) params.append('q', filters.searchQuery.trim());
+    if (includeCategory && filters.category && filters.category !== 'all') params.append('category', filters.category);
     if (filters.locationType && filters.locationType !== 'all') params.append('location_type', filters.locationType);
     if (filters.provinceCity) params.append('province_city', filters.provinceCity);
     if (filters.country) params.append('country', filters.country);
@@ -77,7 +136,28 @@ export async function fetchOpportunities(filters?: FilterState): Promise<{ items
     if (filters.visaSponsorshipOnly) params.append('visa_sponsorship', 'true');
     if (filters.verifiedOnly) params.append('is_verified', 'true');
     if (filters.closingSoonOnly) params.append('closing_soon', 'true');
+    if (filters.fieldOfStudy) params.append('field_of_study', filters.fieldOfStudy);
+    if (filters.educationLevel) params.append('education_level', filters.educationLevel);
+    if (filters.highMatchOnly) params.append('min_match', String(HIGH_MATCH_THRESHOLD));
   }
+  return params;
+}
+
+export const CATALOGUE_PAGE_SIZE = 24;
+const MAX_PAGE_SIZE = 100; // the API's limit
+
+/**
+ * One page of listings. `logSearch` records the keyword for staff search analytics
+ * (only the public catalogue sets it, and only page 1 is counted).
+ */
+export async function fetchOpportunities(
+  filters?: Partial<FilterState>,
+  { page = 1, pageSize = MAX_PAGE_SIZE, logSearch = false }: { page?: number; pageSize?: number; logSearch?: boolean } = {}
+): Promise<OpportunityPage> {
+  const params = filterParams(filters);
+  params.append('page', String(page));
+  params.append('page_size', String(Math.min(pageSize, MAX_PAGE_SIZE)));
+  if (logSearch) params.append('log_search', 'true');
 
   const response = await fetch(`${API_BASE_URL}/opportunities?${params.toString()}`, {
     headers: getAuthHeaders(),
@@ -89,6 +169,54 @@ export async function fetchOpportunities(filters?: FilterState): Promise<{ items
 
   const data = await response.json();
   return { items: data.items || [], total: data.total || 0 };
+}
+
+/** Every listing matching the filters, following pages (dashboards that need the full list). */
+export async function fetchAllOpportunities(filters?: Partial<FilterState>): Promise<OpportunityPage> {
+  const first = await fetchOpportunities(filters, { page: 1 });
+  const items = [...first.items];
+  const pages = Math.ceil(first.total / MAX_PAGE_SIZE);
+  for (let page = 2; page <= pages; page++) {
+    items.push(...(await fetchOpportunities(filters, { page })).items);
+  }
+  return { items, total: first.total };
+}
+
+/** Count that someone opened a listing. Fire-and-forget: analytics must never break the page. */
+export function recordOpportunityView(opportunityId: number): void {
+  fetch(`${API_BASE_URL}/opportunities/${opportunityId}/view`, {
+    method: 'POST',
+    headers: getAuthHeaders(),
+    keepalive: true,
+  }).catch(() => {});
+}
+
+/** Listings per category under the current filters (ignoring the category filter itself). */
+export async function fetchCategoryCounts(filters?: Partial<FilterState>): Promise<Record<string, number>> {
+  try {
+    const params = filterParams(filters, { includeCategory: false });
+    const res = await fetch(`${API_BASE_URL}/opportunities/counts?${params.toString()}`, {
+      headers: getAuthHeaders(),
+    });
+    if (res.ok) {
+      return await res.json();
+    }
+  } catch (err) {
+    console.error('Failed to load category counts', err);
+  }
+  return { all: 0, job: 0, internship: 0, scholarship: 0, upskilling: 0, school_work: 0 };
+}
+
+// Listings the signed-in teacher/staff/admin posted themselves, newest first.
+export async function fetchMyOpportunities(): Promise<Opportunity[]> {
+  const res = await fetch(`${API_BASE_URL}/opportunities/mine`, {
+    headers: getAuthHeaders(),
+  });
+  if (!res.ok) {
+    const errorData = await res.json().catch(() => ({}));
+    throw new Error(errorData.detail || "Couldn't load your postings");
+  }
+  return await res.json();
 }
 
 export async function fetchOpportunityById(id: number): Promise<Opportunity | null> {
@@ -138,7 +266,8 @@ export async function deleteOpportunity(oppId: number): Promise<void> {
   });
 
   if (!res.ok) {
-    throw new Error('Failed to delete opportunity');
+    const errorData = await res.json().catch(() => ({}));
+    throw new Error(errorData.detail || 'Failed to delete opportunity');
   }
 }
 
@@ -188,7 +317,7 @@ export async function registerUser(userData: {
 
   if (!response.ok) {
     const err = await response.json().catch(() => ({}));
-    throw new Error(err.detail || 'Registration failed');
+    throw new Error(errorDetail(err.detail) || 'Registration failed');
   }
 
   const user: User = await response.json();
@@ -263,7 +392,8 @@ export async function updateUserRole(userId: number, newRole: UserRole): Promise
   });
 
   if (!res.ok) {
-    throw new Error('Failed to update user role');
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || 'Failed to update user role');
   }
 
   return await res.json();
@@ -276,6 +406,9 @@ export async function fetchApplications(): Promise<Record<number, ApplicationSta
     headers: getAuthHeaders(),
   });
 
+  if (res.status === 401) {
+    throw new Error('Your session has expired. Please log in again.');
+  }
   if (!res.ok) {
     return {};
   }
@@ -286,6 +419,37 @@ export async function fetchApplications(): Promise<Record<number, ApplicationSta
     map[item.opportunity_id] = item.status;
   }
   return map;
+}
+
+/**
+ * The student's tracked applications with their listings embedded, so the tracker board works
+ * even for listings that aren't on the catalogue page currently loaded.
+ */
+export async function fetchTrackedApplications(): Promise<{
+  statuses: Record<number, ApplicationStatus>;
+  opportunities: Opportunity[];
+}> {
+  const res = await fetch(`${API_BASE_URL}/tracking/applications`, { headers: getAuthHeaders() });
+  if (res.status === 401) {
+    throw new Error('Your session has expired. Please log in again.');
+  }
+  if (!res.ok) return { statuses: {}, opportunities: [] };
+  const list: ApplicationTrackerItem[] = await res.json();
+  const statuses: Record<number, ApplicationStatus> = {};
+  const opportunities: Opportunity[] = [];
+  for (const item of list) {
+    statuses[item.opportunity_id] = item.status;
+    if (item.opportunity) opportunities.push(item.opportunity);
+  }
+  return { statuses, opportunities };
+}
+
+/** Ids of every listing the user bookmarked (not just the ones on the loaded page). */
+export async function fetchBookmarkIds(): Promise<number[]> {
+  const res = await fetch(`${API_BASE_URL}/tracking/bookmarks`, { headers: getAuthHeaders() });
+  if (!res.ok) return [];
+  const list: Opportunity[] = await res.json();
+  return list.map(o => o.id);
 }
 
 export async function applyToOpportunity(
@@ -321,7 +485,8 @@ export async function updateApplicationTracker(
     body: JSON.stringify({
       opportunity_id: opportunityId,
       status: status,
-      notes: notes,
+      // null tells the server to keep the existing notes (undefined would drop the key).
+      notes: notes ?? null,
     }),
   });
 
@@ -362,7 +527,6 @@ export async function fetchCuratedCollections(): Promise<CuratedCollection[]> {
     description: c.description || '',
     opportunityIds: c.opportunity_ids ? c.opportunity_ids.split(',').map((x: string) => parseInt(x, 10)).filter((n: number) => !isNaN(n)) : [],
     createdAt: c.created_at ? new Date(c.created_at).toLocaleDateString() : 'Recent',
-    viewsCount: 120,
   }));
 }
 
@@ -391,7 +555,6 @@ export async function createCuratedCollection(data: {
     description: c.description || '',
     opportunityIds: c.opportunity_ids ? c.opportunity_ids.split(',').map((x: string) => parseInt(x, 10)).filter((n: number) => !isNaN(n)) : [],
     createdAt: 'Just now',
-    viewsCount: 1,
   };
 }
 
@@ -429,20 +592,13 @@ export async function fetchScraperSources(): Promise<ScraperSource[]> {
     return [];
   }
 
-  const list = await res.json();
-  return list.map((s: { id: number; name: string; target_url: string; category: string; location_type: string; schedule_interval: string; last_run_at?: string; status: 'active' | 'paused' | 'error'; items_scraped_total: number }) => ({
-    ...s,
-    successRate: 98.5,
-  }));
+  return await res.json();
 }
 
-export async function createScraperSource(data: {
-  name: string;
-  target_url: string;
-  category: string;
-  location_type?: string;
-  schedule_interval?: string;
-}): Promise<ScraperSource> {
+/** Only name, URL and category are required; the API fills in the other settings' defaults. */
+export async function createScraperSource(
+  data: Pick<ScraperSourceInput, 'name' | 'target_url' | 'category'> & Partial<ScraperSourceInput>
+): Promise<ScraperSource> {
   const res = await fetch(`${API_BASE_URL}/scrapers/sources`, {
     method: 'POST',
     headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
@@ -450,11 +606,28 @@ export async function createScraperSource(data: {
   });
 
   if (!res.ok) {
-    throw new Error('Failed to create scraper source');
+    const err = await res.json().catch(() => ({}));
+    throw new Error(errorDetail(err.detail) || 'Failed to create scraper source');
   }
 
-  const s = await res.json();
-  return { ...s, successRate: 100.0 };
+  return await res.json();
+}
+
+/** Change a source's settings, or pause/resume it with { status }. */
+export async function updateScraperSource(
+  sourceId: number,
+  changes: Partial<ScraperSourceInput> & { status?: ScraperSource['status'] }
+): Promise<ScraperSource> {
+  const res = await fetch(`${API_BASE_URL}/scrapers/sources/${sourceId}`, {
+    method: 'PUT',
+    headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify(changes),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(errorDetail(err.detail) || 'Failed to update scraper source');
+  }
+  return await res.json();
 }
 
 export async function deleteScraperSource(sourceId: number): Promise<void> {

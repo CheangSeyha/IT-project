@@ -1,46 +1,79 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Opportunity, OpportunityCategory, LocationType, WorkFormat } from '@/types';
-import { createOpportunity } from '@/services/api';
+import { createOpportunity, updateOpportunity } from '@/services/api';
+import { toDateInputValue } from '@/lib/utils';
 import { toast } from 'sonner';
 import {
   X,
   GraduationCap,
   Plus,
+  Save,
 } from 'lucide-react';
 
 interface TeacherPostCardModalProps {
   isOpen: boolean;
   onClose: () => void;
   onCardCreated: (opp: Opportunity) => void;
+  /** When set, the form opens pre-filled and saves changes to this listing. */
+  editing?: Opportunity | null;
+  onCardUpdated?: (opp: Opportunity) => void;
 }
 
 export const TeacherPostCardModal: React.FC<TeacherPostCardModalProps> = ({
   isOpen,
   onClose,
   onCardCreated,
+  editing = null,
+  onCardUpdated,
 }) => {
   const [title, setTitle] = useState('');
-  const [organization, setOrganization] = useState('Faculty of Computer Science & IT');
+  const [organization, setOrganization] = useState('');
   const [category, setCategory] = useState<OpportunityCategory>('school_work');
   const [locationType, setLocationType] = useState<LocationType>('local');
   const [provinceCity, setProvinceCity] = useState('Phnom Penh');
   const [country, setCountry] = useState('Cambodia');
   const [workFormat, setWorkFormat] = useState<WorkFormat>('hybrid');
-  const [salaryOrFunding, setSalaryOrFunding] = useState('6 Academic Credits + $250/mo Stipend');
-  const [skills, setSkills] = useState('Python, Research, Problem Solving');
+  const [salaryOrFunding, setSalaryOrFunding] = useState('');
+  const [skills, setSkills] = useState('');
   const [description, setDescription] = useState('');
-  const [requirements, setRequirements] = useState('Enrolled in CS/IT Year 3 or 4 with minimum GPA 3.0.');
+  const [requirements, setRequirements] = useState('');
   const [sourceUrl, setSourceUrl] = useState('');
+  const [deadline, setDeadline] = useState('');
   const [loading, setLoading] = useState(false);
 
+  // Fill the form from the card being edited, or start empty for a new card.
+  useEffect(() => {
+    if (!isOpen) return;
+    setTitle(editing?.title ?? '');
+    setOrganization(editing?.organization ?? '');
+    setCategory(editing?.category ?? 'school_work');
+    setLocationType(editing?.location_type ?? 'local');
+    setProvinceCity(editing?.province_city ?? 'Phnom Penh');
+    setCountry(editing?.country ?? 'Cambodia');
+    setWorkFormat(editing?.work_format ?? 'hybrid');
+    setSalaryOrFunding(editing?.salary_or_funding ?? '');
+    setSkills(editing?.skills ?? '');
+    setDescription(editing?.description ?? '');
+    setRequirements(editing?.requirements ?? '');
+    setSourceUrl(editing && editing.source_url !== 'https://opphub.kh/academic-post' ? editing.source_url : '');
+    setDeadline(editing?.deadline ? toDateInputValue(editing.deadline) : '');
+    setLoading(false);
+  }, [isOpen, editing]);
+
   if (!isOpen) return null;
+
+  const isEdit = !!editing;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title || !description) {
       toast.error('Please enter a title and description');
+      return;
+    }
+    if (!deadline) {
+      toast.error('Please choose an application deadline');
       return;
     }
 
@@ -59,20 +92,30 @@ export const TeacherPostCardModal: React.FC<TeacherPostCardModalProps> = ({
         description,
         requirements,
         source_url: sourceUrl || 'https://opphub.kh/academic-post',
-        source_name: 'Faculty Academic Bulletin',
-        is_verified: true,
-        deadline: new Date(Date.now() + 30 * 86400000).toISOString(),
+        // End of the chosen day, so "deadline today" is still open all day.
+        deadline: `${deadline}T23:59:59`,
       };
 
-      const created = await createOpportunity(oppPayload);
+      if (isEdit && editing) {
+        const updated = await updateOpportunity(editing.id, oppPayload);
+        toast.success('Changes saved', { description: `"${updated.title}" was updated.` });
+        onCardUpdated?.(updated);
+        onClose();
+        return;
+      }
+
+      const created = await createOpportunity({ ...oppPayload, source_name: 'Faculty Academic Bulletin' });
       toast.success('Academic Opportunity Card Created!', {
         description: `"${title}" has been published to student search and your dashboard.`,
       });
 
       onCardCreated(created);
       onClose();
-    } catch {
-      toast.error('Failed to publish opportunity. Please try again.');
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : '';
+      toast.error(isEdit ? "Couldn't save your changes" : 'Failed to publish opportunity', {
+        description: reason || 'Check your connection and try again.',
+      });
     } finally {
       setLoading(false);
     }
@@ -88,7 +131,9 @@ export const TeacherPostCardModal: React.FC<TeacherPostCardModalProps> = ({
               <GraduationCap className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-sm font-black text-slate-900">Post School Work or Academic Opportunity</h3>
+              <h3 className="text-sm font-black text-slate-900">
+                {isEdit ? 'Edit Card' : 'Post School Work or Academic Opportunity'}
+              </h3>
               <p className="text-[11px] text-slate-500">Teacher & Professor Opportunity Creation Gateway</p>
             </div>
           </div>
@@ -250,17 +295,33 @@ export const TeacherPostCardModal: React.FC<TeacherPostCardModalProps> = ({
             />
           </div>
 
-          <div>
-            <label className="block font-bold text-slate-700 mb-1">
-              Department Bulletin / Lab URL
-            </label>
-            <input
-              type="url"
-              placeholder="https://cadt.edu.kh/lab"
-              value={sourceUrl}
-              onChange={(e) => setSourceUrl(e.target.value)}
-              className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-3 py-2 text-xs focus:outline-none focus:border-purple-500 focus:bg-white"
-            />
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block font-bold text-slate-700 mb-1">
+                Department Bulletin / Lab URL
+              </label>
+              <input
+                type="url"
+                placeholder="https://cadt.edu.kh/lab"
+                value={sourceUrl}
+                onChange={(e) => setSourceUrl(e.target.value)}
+                className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-3 py-2 text-xs focus:outline-none focus:border-purple-500 focus:bg-white"
+              />
+            </div>
+            <div>
+              <label htmlFor="teacher-deadline" className="block font-bold text-slate-700 mb-1">
+                Deadline *
+              </label>
+              <input
+                id="teacher-deadline"
+                type="date"
+                required
+                min={isEdit ? undefined : toDateInputValue()}
+                value={deadline}
+                onChange={(e) => setDeadline(e.target.value)}
+                className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-3 py-2 text-xs focus:outline-none focus:border-purple-500 focus:bg-white"
+              />
+            </div>
           </div>
 
           <div className="pt-4 border-t border-slate-100 flex items-center justify-between">
@@ -276,8 +337,12 @@ export const TeacherPostCardModal: React.FC<TeacherPostCardModalProps> = ({
               disabled={loading}
               className="px-5 py-2.5 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white text-xs font-bold rounded-2xl shadow-md shadow-purple-600/25 flex items-center space-x-2 active:scale-95 transition-all disabled:opacity-50"
             >
-              <Plus className="w-4 h-4" />
-              <span>{loading ? 'Publishing Card...' : 'Publish Academic Card'}</span>
+              {isEdit ? <Save className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+              <span>
+                {isEdit
+                  ? loading ? 'Saving…' : 'Save Changes'
+                  : loading ? 'Publishing Card...' : 'Publish Academic Card'}
+              </span>
             </button>
           </div>
         </form>
