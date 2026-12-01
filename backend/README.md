@@ -43,6 +43,9 @@ cp .env.example .env
 | `DATABASE_URL` | `sqlite+aiosqlite:///./opphub.db` | Database connection. For PostgreSQL use `postgresql+asyncpg://postgres:postgres@localhost:5432/opportunity_hub` |
 | `SECRET_KEY` | dev value | Key used to sign login tokens (JWT). **Use a long random value in production.** |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | `10080` (7 days) | How long a login token is valid |
+| `MEILI_URL` | empty (off) | Meilisearch address, e.g. `http://localhost:7700`. Empty: keyword search uses the database |
+| `MEILI_MASTER_KEY` | empty | Meilisearch key (`masterKey123` for the one in `docker-compose.yml`) |
+| `MEILI_INDEX` | `opportunities` | Name of the Meilisearch index |
 
 > To make a strong key: `python3 -c "import secrets; print(secrets.token_urlsafe(48))"`
 
@@ -88,6 +91,19 @@ Then send the token as `Authorization: Bearer <access_token>`.
 ### Reset the demo data (SQLite)
 
 Stop the server, delete `opphub.db`, and start it again.
+
+### Typo-tolerant search (Meilisearch)
+
+With `MEILI_URL` set, `GET /api/v1/opportunities?q=...` finds listings even with typos
+(`pyhton` finds Python) and sorts them by relevance; all other filters, the counts and the
+pages work as before. The response says which engine answered: `"search_engine": "meilisearch"`
+or `"database"`. The index is rebuilt at every start and updated after every change to a
+listing. If Meilisearch is off, still indexing or down, search quietly uses the database.
+
+To try it locally: `docker compose up -d meilisearch` from the project root, then set
+`MEILI_URL="http://localhost:7700"` and `MEILI_MASTER_KEY="masterKey123"` in `.env`.
+Admins can check it with `GET /api/v1/search/status` and rebuild it with `POST /api/v1/search/reindex`.
+How it works: [`docs/design/search.md`](../docs/design/search.md).
 
 ### Change the database schema
 
