@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react';
 import { toast } from 'sonner';
-import { fetchCurrentUser, getStoredToken, getStoredUser, logoutUser, saveAuthSession } from '@/services/api';
+import { fetchCurrentUser, getStoredToken, getStoredUser, getStoredLanguage, logoutUser, saveAuthSession } from '@/services/api';
 
 const EXPIRED_FLAG = 'opphub_session_expired';
 
@@ -33,7 +33,10 @@ function setFlag() {
 export function SessionWatcher({ onReload = () => window.location.reload() }: { onReload?: () => void } = {}) {
   useEffect(() => {
     if (readFlag()) {
-      toast.info('Your session expired', { description: 'Please sign in again to continue.' });
+      const km = getStoredLanguage() === 'km';
+      toast.info(km ? 'វគ្គចូលរបស់អ្នកបានផុតកំណត់' : 'Your session expired', {
+        description: km ? 'សូមចូលគណនីម្តងទៀតដើម្បីបន្ត។' : 'Please sign in again to continue.',
+      });
     }
 
     const token = getStoredToken();

@@ -161,7 +161,7 @@ export const PartnerEcosystemSection: React.FC<PartnerEcosystemSectionProps> = (
                 </div>
 
                 <span
-                  className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
+                  className={`px-2 py-0.5 rounded-full text-[0.7rem] font-extrabold ${
                     partner.category === 'international'
                       ? 'bg-blue-50 text-blue-700 border border-blue-200/70'
                       : partner.category === 'ministry'
@@ -176,12 +176,12 @@ export const PartnerEcosystemSection: React.FC<PartnerEcosystemSectionProps> = (
               </div>
 
               {/* Description */}
-              <p className="text-[11px] text-slate-500 leading-relaxed font-medium">
+              <p className="text-[0.75rem] text-slate-500 leading-relaxed font-medium">
                 {language === 'km' ? partner.descKm : partner.descEn}
               </p>
 
               {/* Verified Indicator */}
-              <div className="pt-2 border-t border-slate-100 flex items-center space-x-1 text-[10px] text-emerald-600 font-bold">
+              <div className="pt-2 border-t border-slate-100 flex items-center space-x-1 text-[0.7rem] text-emerald-600 font-bold">
                 <CheckCircle2 className="w-3 h-3 text-emerald-500" />
                 <span>{language === 'km' ? 'ប្រភពផ្លូវការផ្ទៀងផ្ទាត់រួច' : 'Authenticated Source'}</span>
               </div>

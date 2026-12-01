@@ -6,6 +6,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Opportunity, User } from '@/types';
 import { loginUser } from '@/services/api';
 import { toast } from 'sonner';
+import { useLanguage, categoryLabel } from '@/lib/i18n';
 import {
   X,
   GraduationCap,
@@ -30,18 +31,19 @@ export const AuthPromptModal: React.FC<AuthPromptModalProps> = ({
   opportunity,
   onLoggedIn,
 }) => {
+  const { t, language } = useLanguage();
   if (!isOpen || !opportunity) return null;
 
   const handleQuickStudentLogin = async () => {
     try {
       const res = await loginUser('student@opphub.kh', 'password123');
-      toast.success(`Signed in as ${res.user.full_name} (Student)`, {
-        description: 'You can now submit your application directly!',
+      toast.success(t(`Signed in as ${res.user.full_name} (Student)`, `បានចូលជា ${res.user.full_name} (សិស្ស)`), {
+        description: t('You can now submit your application directly!', 'ឥឡូវនេះអ្នកអាចដាក់ពាក្យស្នើសុំដោយផ្ទាល់បានហើយ!'),
       });
       onLoggedIn(res.user);
       onClose();
     } catch {
-      toast.error('Quick student login failed. Please use standard login.');
+      toast.error(t('Quick student login failed. Please use standard login.', 'ការចូលរហ័សជាសិស្សបរាជ័យ។ សូមចូលតាមរបៀបធម្មតា។'));
     }
   };
 
@@ -68,6 +70,7 @@ export const AuthPromptModal: React.FC<AuthPromptModalProps> = ({
           <div className="p-6 bg-gradient-to-br from-blue-600 via-indigo-600 to-violet-600 text-white relative">
             <button
               onClick={onClose}
+              aria-label={t('Close', 'បិទ')}
               className="absolute top-4 right-4 p-1.5 rounded-full bg-white/20 hover:bg-white/30 text-white transition-colors"
             >
               <X className="w-4 h-4" />
@@ -77,27 +80,32 @@ export const AuthPromptModal: React.FC<AuthPromptModalProps> = ({
               <GraduationCap className="w-6 h-6 text-white" />
             </div>
 
-            <h3 className="text-lg font-black tracking-tight">Student Registration Required</h3>
+            <h3 className="text-lg font-black tracking-tight">{t('Student Registration Required', 'តម្រូវឱ្យចុះឈ្មោះជាសិស្ស')}</h3>
             <p className="text-xs text-blue-100 mt-1 leading-relaxed">
-              To apply for job and school work opportunities and track your milestones, please register or sign in as a <span className="font-bold underline">Student</span>.
+              {t(
+                'To apply for job and school work opportunities and track your milestones, please register or sign in as a ',
+                'ដើម្បីដាក់ពាក្យស្នើសុំការងារ និងកិច្ចការសាលា ព្រមទាំងតាមដានដំណាក់កាលរបស់អ្នក សូមចុះឈ្មោះ ឬចូលគណនីជា '
+              )}
+              <span className="font-bold underline">{t('Student', 'សិស្ស')}</span>
+              {t('.', '។')}
             </p>
           </div>
 
           {/* Opportunity Preview Snippet */}
           <div className="p-5 border-b border-slate-100 bg-slate-50/70">
-            <div className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">
-              Target Opportunity:
+            <div className="text-[0.7rem] font-extrabold uppercase tracking-wider text-slate-500 mb-1">
+              {t('Target Opportunity:', 'ឱកាសគោលដៅ៖')}
             </div>
             <div className="flex items-start justify-between gap-2">
               <div>
                 <h4 className="text-xs font-black text-slate-900 line-clamp-1">{opportunity.title}</h4>
-                <p className="text-[11px] text-slate-500 flex items-center space-x-1 mt-0.5">
+                <p className="text-[0.75rem] text-slate-500 flex items-center space-x-1 mt-0.5">
                   <Building className="w-3 h-3 text-slate-400" />
                   <span>{opportunity.organization}</span>
                 </p>
               </div>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 uppercase shrink-0">
-                {opportunity.category.replace('_', ' ')}
+              <span className="text-[0.7rem] font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 uppercase shrink-0">
+                {categoryLabel(opportunity.category, language)}
               </span>
             </div>
           </div>
@@ -114,8 +122,8 @@ export const AuthPromptModal: React.FC<AuthPromptModalProps> = ({
                   <Sparkles className="w-4 h-4" />
                 </div>
                 <div className="text-left">
-                  <p className="font-extrabold leading-tight">1-Click Fast Student Login</p>
-                  <p className="text-[10px] text-emerald-100 font-normal">Sokha Chan (Year 4 CS)</p>
+                  <p className="font-extrabold leading-tight">{t('1-Click Fast Student Login', 'ចូលរហ័សជាសិស្សក្នុង ១ ចុច')}</p>
+                  <p className="text-[0.7rem] text-emerald-100 font-normal">{t('Sokha Chan (Year 4 CS)', 'Sokha Chan (ឆ្នាំទី៤ វិទ្យាសាស្ត្រកុំព្យូទ័រ)')}</p>
                 </div>
               </div>
               <ArrowRight className="w-4 h-4 text-emerald-200 group-hover:translate-x-1 transition-transform" />
@@ -132,8 +140,8 @@ export const AuthPromptModal: React.FC<AuthPromptModalProps> = ({
                   <UserCheck className="w-4 h-4" />
                 </div>
                 <div className="text-left">
-                  <p className="font-extrabold leading-tight">Create Student Account</p>
-                  <p className="text-[10px] text-slate-300 font-normal">Free registration for students</p>
+                  <p className="font-extrabold leading-tight">{t('Create Student Account', 'បង្កើតគណនីសិស្ស')}</p>
+                  <p className="text-[0.7rem] text-slate-300 font-normal">{t('Free registration for students', 'ចុះឈ្មោះដោយឥតគិតថ្លៃសម្រាប់សិស្ស')}</p>
                 </div>
               </div>
               <ArrowRight className="w-4 h-4 text-slate-300 group-hover:translate-x-1 transition-transform" />
@@ -146,19 +154,19 @@ export const AuthPromptModal: React.FC<AuthPromptModalProps> = ({
               className="w-full py-2.5 px-4 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-2xl text-xs font-bold flex items-center justify-center space-x-2 transition-colors"
             >
               <Lock className="w-3.5 h-3.5 text-slate-500" />
-              <span>Already have an account? Sign In</span>
+              <span>{t('Already have an account? Sign In', 'មានគណនីរួចហើយ? ចូលគណនី')}</span>
             </Link>
           </div>
 
           {/* Micro Perks Footer */}
-          <div className="px-6 py-3 bg-slate-50 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
+          <div className="px-6 py-3 bg-slate-50 border-t border-slate-100 flex items-center justify-between text-[0.75rem] text-slate-500">
             <span className="flex items-center space-x-1">
               <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-              <span>Verified Portals Only</span>
+              <span>{t('Verified Portals Only', 'តែប្រភពដែលបានផ្ទៀងផ្ទាត់')}</span>
             </span>
             <span className="flex items-center space-x-1">
               <CheckCircle2 className="w-3 h-3 text-blue-600" />
-              <span>Free Student Access</span>
+              <span>{t('Free Student Access', 'ប្រើប្រាស់ឥតគិតថ្លៃសម្រាប់សិស្ស')}</span>
             </span>
           </div>
         </motion.div>

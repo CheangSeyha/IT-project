@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Opportunity, CuratedCollection } from '@/types';
 import { X, GraduationCap, Plus } from 'lucide-react';
+import { useLanguage, categoryLabel } from '@/lib/i18n';
 
 interface CreateCollectionModalProps {
   isOpen: boolean;
@@ -22,6 +23,7 @@ export const CreateCollectionModal: React.FC<CreateCollectionModalProps> = ({
   const [targetGroup, setTargetGroup] = useState('');
   const [description, setDescription] = useState('');
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const { t, language } = useLanguage();
 
   if (!isOpen) return null;
 
@@ -74,12 +76,13 @@ export const CreateCollectionModal: React.FC<CreateCollectionModalProps> = ({
                 <GraduationCap className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-sm font-black text-slate-900">Create Curated Opportunity Collection</h3>
-                <p className="text-[11px] text-slate-500">Curate and broadcast targeted opportunities to students</p>
+                <h3 className="text-sm font-black text-slate-900">{t('Create Curated Opportunity Collection', 'បង្កើតកម្រងឱកាសដែលបានជ្រើសរើស')}</h3>
+                <p className="text-[0.75rem] text-slate-500">{t('Curate and broadcast targeted opportunities to students', 'ចងក្រង និងផ្សព្វផ្សាយឱកាសគោលដៅទៅកាន់សិស្ស')}</p>
               </div>
             </div>
             <button
               onClick={onClose}
+              aria-label={t('Close', 'បិទ')}
               className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
             >
               <X className="w-5 h-5" />
@@ -88,11 +91,11 @@ export const CreateCollectionModal: React.FC<CreateCollectionModalProps> = ({
 
           <form onSubmit={handleSubmit} className="p-5 space-y-4 text-xs">
             <div>
-              <label className="block font-bold text-slate-700 mb-1">Collection Title *</label>
+              <label className="block font-bold text-slate-700 mb-1">{t('Collection Title *', 'ចំណងជើងកម្រង *')}</label>
               <input
                 type="text"
                 required
-                placeholder="e.g. Recommended Graduate Fellowships 2027"
+                placeholder={t('e.g. Recommended Graduate Fellowships 2027', 'ឧ. អាហារូបករណ៍ក្រោយបរិញ្ញាបត្រដែលណែនាំ ២០២៧')}
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-3 py-2 text-xs focus:outline-none focus:border-purple-500 focus:bg-white transition-all font-medium"
@@ -100,11 +103,11 @@ export const CreateCollectionModal: React.FC<CreateCollectionModalProps> = ({
             </div>
 
             <div>
-              <label className="block font-bold text-slate-700 mb-1">Target Student Cohort / Class *</label>
+              <label className="block font-bold text-slate-700 mb-1">{t('Target Student Cohort / Class *', 'ក្រុមសិស្ស / ថ្នាក់គោលដៅ *')}</label>
               <input
                 type="text"
                 required
-                placeholder="e.g. Year 4 CS Seniors, AI Lab Students"
+                placeholder={t('e.g. Year 4 CS Seniors, AI Lab Students', 'ឧ. និស្សិតឆ្នាំទី៤ CS, សិស្សមន្ទីរពិសោធន៍ AI')}
                 value={targetGroup}
                 onChange={(e) => setTargetGroup(e.target.value)}
                 className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-3 py-2 text-xs focus:outline-none focus:border-purple-500 focus:bg-white transition-all font-medium"
@@ -112,10 +115,10 @@ export const CreateCollectionModal: React.FC<CreateCollectionModalProps> = ({
             </div>
 
             <div>
-              <label className="block font-bold text-slate-700 mb-1">Instructor Note / Guidance</label>
+              <label className="block font-bold text-slate-700 mb-1">{t('Instructor Note / Guidance', 'កំណត់សម្គាល់ / ការណែនាំពីគ្រូ')}</label>
               <textarea
                 rows={2}
-                placeholder="Special instructions or tips for applicants..."
+                placeholder={t('Special instructions or tips for applicants...', 'ការណែនាំពិសេស ឬគន្លឹះសម្រាប់បេក្ខជន...')}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 className="w-full bg-slate-50 border border-slate-200 rounded-2xl p-3 text-xs focus:outline-none focus:border-purple-500 focus:bg-white transition-all font-medium"
@@ -125,7 +128,7 @@ export const CreateCollectionModal: React.FC<CreateCollectionModalProps> = ({
             {/* Select listings to include */}
             <div>
               <label className="block font-bold text-slate-700 mb-2">
-                Select Opportunities to Include ({selectedIds.length} selected)
+                {t('Select Opportunities to Include', 'ជ្រើសរើសឱកាសដើម្បីបញ្ចូល')} ({t(`${selectedIds.length} selected`, `បានជ្រើស ${selectedIds.length}`)})
               </label>
               <div className="max-h-52 overflow-y-auto space-y-2 border border-slate-200 rounded-2xl p-2 bg-slate-50/50">
                 {opportunities.map(opp => (
@@ -144,9 +147,9 @@ export const CreateCollectionModal: React.FC<CreateCollectionModalProps> = ({
                       className="mt-0.5 rounded text-purple-600 focus:ring-purple-500 cursor-pointer"
                     />
                     <div className="flex-1 min-w-0">
-                      <span className="text-[10px] font-extrabold uppercase text-purple-700 block">{opp.category}</span>
+                      <span className="text-[0.7rem] font-extrabold uppercase text-purple-700 block">{categoryLabel(opp.category, language)}</span>
                       <h5 className="font-bold text-slate-900 truncate">{opp.title}</h5>
-                      <p className="text-[11px] text-slate-500">{opp.organization} • {opp.province_city || opp.country}</p>
+                      <p className="text-[0.75rem] text-slate-500">{opp.organization} • {opp.province_city || opp.country}</p>
                     </div>
                   </label>
                 ))}
@@ -159,7 +162,7 @@ export const CreateCollectionModal: React.FC<CreateCollectionModalProps> = ({
                 onClick={onClose}
                 className="px-4 py-2 text-xs font-semibold rounded-xl text-slate-600 hover:bg-slate-100 transition-colors"
               >
-                Cancel
+                {t('Cancel', 'បោះបង់')}
               </button>
               <button
                 type="submit"
@@ -167,7 +170,7 @@ export const CreateCollectionModal: React.FC<CreateCollectionModalProps> = ({
                 className="px-5 py-2 text-xs font-bold rounded-2xl bg-purple-600 text-white hover:bg-purple-700 flex items-center space-x-1.5 shadow-md shadow-purple-600/20 disabled:opacity-50 transition-all"
               >
                 <Plus className="w-4 h-4 text-white" />
-                <span>Publish Collection</span>
+                <span>{t('Publish Collection', 'ផ្សព្វផ្សាយកម្រង')}</span>
               </button>
             </div>
           </form>

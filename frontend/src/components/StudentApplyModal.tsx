@@ -6,6 +6,7 @@ import confetti from 'canvas-confetti';
 import { toast } from 'sonner';
 import { Opportunity, User } from '@/types';
 import { applyToOpportunity } from '@/services/api';
+import { useLanguage } from '@/lib/i18n';
 import {
   X,
   Send,
@@ -37,6 +38,7 @@ export const StudentApplyModal: React.FC<StudentApplyModalProps> = ({
   const [portfolioUrl, setPortfolioUrl] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
   const [loading, setLoading] = useState(false);
+  const { t } = useLanguage();
 
   if (!isOpen || !opportunity) return null;
 
@@ -57,14 +59,17 @@ export const StudentApplyModal: React.FC<StudentApplyModalProps> = ({
         });
       } catch {}
 
-      toast.success('Application Submitted Successfully!', {
-        description: `Applied as Student for "${opportunity.title}" at ${opportunity.organization}.`,
+      toast.success(t('Application Submitted Successfully!', 'បានដាក់ពាក្យស្នើសុំដោយជោគជ័យ!'), {
+        description: t(
+          `Applied as Student for "${opportunity.title}" at ${opportunity.organization}.`,
+          `បានដាក់ពាក្យជាសិស្សសម្រាប់ "${opportunity.title}" នៅ ${opportunity.organization}។`
+        ),
       });
 
       onApplicationSubmitted(opportunity.id);
       onClose();
     } catch {
-      toast.error('Failed to submit application. Please try again.');
+      toast.error(t('Failed to submit application. Please try again.', 'មិនអាចដាក់ពាក្យស្នើសុំបានទេ។ សូមព្យាយាមម្តងទៀត។'));
     } finally {
       setLoading(false);
     }
@@ -93,6 +98,7 @@ export const StudentApplyModal: React.FC<StudentApplyModalProps> = ({
           <div className="p-6 bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-700 text-white relative sticky top-0 z-10">
             <button
               onClick={onClose}
+              aria-label={t('Close', 'បិទ')}
               className="absolute top-4 right-4 p-1.5 rounded-full bg-white/20 hover:bg-white/30 text-white transition-colors"
             >
               <X className="w-4 h-4" />
@@ -100,7 +106,7 @@ export const StudentApplyModal: React.FC<StudentApplyModalProps> = ({
 
             <div className="flex items-center space-x-2 text-xs font-bold text-blue-200 uppercase tracking-wider mb-1">
               <GraduationCap className="w-4 h-4" />
-              <span>Student Application Gateway</span>
+              <span>{t('Student Application Gateway', 'ច្រកដាក់ពាក្យស្នើសុំរបស់សិស្ស')}</span>
             </div>
             <h3 className="text-lg font-black tracking-tight">{opportunity.title}</h3>
             <p className="text-xs text-blue-100 flex items-center space-x-2 mt-1">
@@ -120,14 +126,14 @@ export const StudentApplyModal: React.FC<StudentApplyModalProps> = ({
             {/* Student Profile Card Snippet */}
             <div className="p-3.5 rounded-2xl bg-blue-50/70 border border-blue-100 flex items-center justify-between">
               <div>
-                <span className="text-[10px] font-extrabold uppercase text-blue-600 tracking-wider">
-                  Applying as Verified Student
+                <span className="text-[0.7rem] font-extrabold uppercase text-blue-600 tracking-wider">
+                  {t('Applying as Verified Student', 'ដាក់ពាក្យជាសិស្សដែលបានផ្ទៀងផ្ទាត់')}
                 </span>
                 <p className="text-xs font-black text-slate-900 mt-0.5">
-                  {currentUser?.full_name || 'Verified Applicant'}
+                  {currentUser?.full_name || t('Verified Applicant', 'បេក្ខជនដែលបានផ្ទៀងផ្ទាត់')}
                 </p>
-                <p className="text-[11px] text-slate-500">
-                  {currentUser?.email || 'Registered Student'} {currentUser?.field_of_study ? `• ${currentUser.field_of_study}` : ''}
+                <p className="text-[0.75rem] text-slate-500">
+                  {currentUser?.email || t('Registered Student', 'សិស្សដែលបានចុះឈ្មោះ')} {currentUser?.field_of_study ? `• ${currentUser.field_of_study}` : ''}
                 </p>
               </div>
               <div className="w-8 h-8 rounded-full bg-blue-600 text-white font-bold text-xs flex items-center justify-center shrink-0 shadow-sm">
@@ -139,14 +145,17 @@ export const StudentApplyModal: React.FC<StudentApplyModalProps> = ({
             <div>
               <label className="block font-bold text-slate-700 mb-1 flex items-center space-x-1">
                 <FileText className="w-3.5 h-3.5 text-blue-600" />
-                <span>Statement of Interest / Message to Employer or Faculty *</span>
+                <span>{t('Statement of Interest / Message to Employer or Faculty *', 'លិខិតបង្ហាញចំណាប់អារម្មណ៍ / សារទៅនិយោជក ឬមហាវិទ្យាល័យ *')}</span>
               </label>
               <textarea
                 required
                 rows={4}
                 value={statement}
                 onChange={(e) => setStatement(e.target.value)}
-                placeholder="Highlight your relevant coursework, projects, or why you are passionate about this role..."
+                placeholder={t(
+                  'Highlight your relevant coursework, projects, or why you are passionate about this role...',
+                  'លើកឡើងពីមុខវិជ្ជា គម្រោង ឬមូលហេតុដែលអ្នកចាប់អារម្មណ៍លើតួនាទីនេះ...'
+                )}
                 className="w-full bg-slate-50 border border-slate-200 rounded-2xl p-3 text-xs focus:outline-none focus:border-blue-500 focus:bg-white transition-all leading-relaxed"
               />
             </div>
@@ -155,13 +164,13 @@ export const StudentApplyModal: React.FC<StudentApplyModalProps> = ({
             <div>
               <label className="block font-bold text-slate-700 mb-1 flex items-center space-x-1">
                 <LinkIcon className="w-3.5 h-3.5 text-indigo-600" />
-                <span>Resume / GitHub / Portfolio Link</span>
+                <span>{t('Resume / GitHub / Portfolio Link', 'តំណ CV / GitHub / ផលប័ត្រ')}</span>
               </label>
               <input
                 type="url"
                 value={portfolioUrl}
                 onChange={(e) => setPortfolioUrl(e.target.value)}
-                placeholder="https://github.com/your-username or Google Drive CV"
+                placeholder={t('https://github.com/your-username or Google Drive CV', 'https://github.com/your-username ឬ CV នៅ Google Drive')}
                 className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-3 py-2 text-xs focus:outline-none focus:border-blue-500 focus:bg-white transition-all"
               />
             </div>
@@ -170,7 +179,7 @@ export const StudentApplyModal: React.FC<StudentApplyModalProps> = ({
             <div>
               <label className="block font-bold text-slate-700 mb-1 flex items-center space-x-1">
                 <Phone className="w-3.5 h-3.5 text-emerald-600" />
-                <span>Contact Phone Number</span>
+                <span>{t('Contact Phone Number', 'លេខទូរស័ព្ទទំនាក់ទំនង')}</span>
               </label>
               <input
                 type="text"
@@ -182,10 +191,12 @@ export const StudentApplyModal: React.FC<StudentApplyModalProps> = ({
             </div>
 
             {/* Smart Matching Alert */}
-            <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 flex items-center space-x-2 text-[11px] text-slate-600">
+            <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 flex items-center space-x-2 text-[0.75rem] text-slate-600">
               <Sparkles className="w-4 h-4 text-blue-600 shrink-0" />
               <span>
-                Your application will be tracked in real-time under <strong>My Applications</strong> milestone tracker.
+                {t('Your application will be tracked in real-time under ', 'ពាក្យស្នើសុំរបស់អ្នកនឹងត្រូវបានតាមដានភ្លាមៗនៅក្នុង ')}
+                <strong>{t('My Applications', 'កម្មវិធីតាមដាន')}</strong>
+                {t(' milestone tracker.', '។')}
               </span>
             </div>
 
@@ -196,7 +207,7 @@ export const StudentApplyModal: React.FC<StudentApplyModalProps> = ({
                 onClick={onClose}
                 className="px-4 py-2 text-xs font-semibold rounded-xl text-slate-600 hover:bg-slate-100 transition-colors"
               >
-                Cancel
+                {t('Cancel', 'បោះបង់')}
               </button>
 
               <button
@@ -205,7 +216,11 @@ export const StudentApplyModal: React.FC<StudentApplyModalProps> = ({
                 className="px-5 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-xs font-bold rounded-2xl shadow-md shadow-blue-500/25 flex items-center space-x-2 active:scale-95 transition-all disabled:opacity-50"
               >
                 <Send className="w-3.5 h-3.5" />
-                <span>{loading ? 'Submitting Application...' : 'Confirm & Submit Application'}</span>
+                <span>
+                  {loading
+                    ? t('Submitting Application...', 'កំពុងដាក់ពាក្យស្នើសុំ...')
+                    : t('Confirm & Submit Application', 'បញ្ជាក់ និងដាក់ពាក្យស្នើសុំ')}
+                </span>
               </button>
             </div>
           </form>

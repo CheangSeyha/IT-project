@@ -445,11 +445,15 @@ export async function fetchTrackedApplications(): Promise<{
 }
 
 /** Ids of every listing the user bookmarked (not just the ones on the loaded page). */
-export async function fetchBookmarkIds(): Promise<number[]> {
+/** Every listing the signed-in user bookmarked (empty when signed out or on error). */
+export async function fetchBookmarks(): Promise<Opportunity[]> {
   const res = await fetch(`${API_BASE_URL}/tracking/bookmarks`, { headers: getAuthHeaders() });
   if (!res.ok) return [];
-  const list: Opportunity[] = await res.json();
-  return list.map(o => o.id);
+  return await res.json();
+}
+
+export async function fetchBookmarkIds(): Promise<number[]> {
+  return (await fetchBookmarks()).map(o => o.id);
 }
 
 export async function applyToOpportunity(

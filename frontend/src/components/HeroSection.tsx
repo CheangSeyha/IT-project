@@ -208,20 +208,20 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
               WB
             </div>
             <div>
-              <p className="text-[11px] font-bold text-slate-900 leading-tight">Wing Bank Plc</p>
-              <p className="text-[9px] text-slate-500 font-medium">Phnom Penh • Hybrid</p>
+              <p className="text-[0.75rem] font-bold text-slate-900 leading-tight">Wing Bank Plc</p>
+              <p className="text-[0.65rem] text-slate-500 font-medium">{language === 'km' ? 'ភ្នំពេញ • ចម្រុះ' : 'Phnom Penh • Hybrid'}</p>
             </div>
           </div>
-          <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold border border-emerald-200/80">
+          <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-full whitespace-nowrap shrink-0 bg-emerald-50 text-emerald-700 text-[0.7rem] font-bold border border-emerald-200/80">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping" />
-            <span>96% Match</span>
+            <span>{language === 'km' ? 'ត្រូវគ្នា 96%' : '96% Match'}</span>
           </span>
         </div>
         <p className="text-xs font-bold text-slate-800 line-clamp-1">
           Senior Full-Stack Developer
         </p>
-        <div className="flex items-center justify-between text-[10px] text-slate-500 pt-1 border-t border-slate-100">
-          <span className="font-semibold text-blue-700">$1,200 - $2,000 / mo</span>
+        <div className="flex items-center justify-between text-[0.7rem] text-slate-500 pt-1 border-t border-slate-100">
+          <span className="font-semibold text-blue-700">{language === 'km' ? '$1,200 - $2,000 / ខែ' : '$1,200 - $2,000 / mo'}</span>
           <span className="px-1.5 py-0.5 rounded bg-slate-100 font-mono text-slate-600">FastAPI</span>
         </div>
       </motion.div>
@@ -246,21 +246,21 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
               UK
             </div>
             <div>
-              <p className="text-[11px] font-bold text-slate-900 leading-tight">Foreign Office (UK)</p>
-              <p className="text-[9px] text-slate-500 font-medium">London • Full Fellowship</p>
+              <p className="text-[0.75rem] font-bold text-slate-900 leading-tight">Foreign Office (UK)</p>
+              <p className="text-[0.65rem] text-slate-500 font-medium">{language === 'km' ? 'ឡុងដ៍ • អាហារូបករណ៍ពេញលេញ' : 'London • Full Fellowship'}</p>
             </div>
           </div>
-          <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[10px] font-bold border border-indigo-200/80">
+          <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-full whitespace-nowrap shrink-0 bg-indigo-50 text-indigo-700 text-[0.7rem] font-bold border border-indigo-200/80">
             <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 animate-ping" />
-            <span>92% Fit</span>
+            <span>{language === 'km' ? 'សមស្រប 92%' : '92% Fit'}</span>
           </span>
         </div>
         <p className="text-xs font-bold text-slate-800 line-clamp-1">
           Chevening Master’s Scholarship 2027
         </p>
-        <div className="flex items-center justify-between text-[10px] text-slate-500 pt-1 border-t border-slate-100">
-          <span className="font-semibold text-emerald-700">100% Fully Funded</span>
-          <span className="px-1.5 py-0.5 rounded bg-slate-100 font-mono text-slate-600">Visa Sponsored</span>
+        <div className="flex items-center justify-between text-[0.7rem] text-slate-500 pt-1 border-t border-slate-100">
+          <span className="font-semibold text-emerald-700">{language === 'km' ? 'ឧបត្ថម្ភពេញលេញ 100%' : '100% Fully Funded'}</span>
+          <span className="px-1.5 py-0.5 rounded bg-slate-100 font-mono text-slate-600">{language === 'km' ? 'ធានាទិដ្ឋាការ' : 'Visa Sponsored'}</span>
         </div>
       </motion.div>
 
@@ -275,7 +275,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
           repeat: Infinity,
           ease: 'easeInOut',
         }}
-        className="hidden lg:flex absolute left-12 2xl:left-24 bottom-12 items-center space-x-2 px-3 py-1.5 rounded-full bg-white/85 backdrop-blur-md border border-slate-200/80 shadow-xs text-[11px] font-semibold text-slate-700 z-10"
+        className="hidden lg:flex absolute left-12 2xl:left-24 bottom-12 items-center space-x-2 px-3 py-1.5 rounded-full bg-white/85 backdrop-blur-md border border-slate-200/80 shadow-xs text-[0.75rem] font-semibold text-slate-700 z-10"
       >
         <Zap className="w-3.5 h-3.5 text-amber-500" />
         <span>{language === 'km' ? 'ធ្វើបច្ចុប្បន្នភាពរៀងរាល់ ៦ ម៉ោង' : 'BongThom & CamHR • Live 6h Sync'}</span>
@@ -292,7 +292,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
           repeat: Infinity,
           ease: 'easeInOut',
         }}
-        className="hidden lg:flex absolute right-12 2xl:right-24 bottom-12 items-center space-x-2 px-3 py-1.5 rounded-full bg-white/85 backdrop-blur-md border border-slate-200/80 shadow-xs text-[11px] font-semibold text-slate-700 z-10"
+        className="hidden lg:flex absolute right-12 2xl:right-24 bottom-12 items-center space-x-2 px-3 py-1.5 rounded-full bg-white/85 backdrop-blur-md border border-slate-200/80 shadow-xs text-[0.75rem] font-semibold text-slate-700 z-10"
       >
         <Sparkles className="w-3.5 h-3.5 text-purple-500" />
         <span>{language === 'km' ? 'អាហារូបករណ៍ និងវគ្គបណ្តុះបណ្តាល' : 'CADT AI Bootcamp • MoEYS Grant'}</span>
@@ -313,7 +313,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
             {language === 'km' ? 'ប្រព័ន្ធប្រមូលឱកាសផ្ទាល់ ២០២៦' : 'Live Opportunity Pipeline'}
           </span>
           <span className="text-slate-300">|</span>
-          <span className="text-blue-700 font-semibold text-[11px]">
+          <span className="text-blue-700 font-semibold text-[0.75rem]">
             {language === 'km'
               ? 'ការងារ កម្មសិក្សា & អាហារូបករណ៍'
               : 'Cambodia & Global Fellowships'}
@@ -328,16 +328,22 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
               : 'font-black tracking-tight leading-[1.18] sm:leading-[1.12]'
           }`}
         >
-          {language === 'km' ? 'ស្វែងរកឱកាស' : 'Find Your Next'}{' '}
-          <span className="inline-block relative min-w-[260px] sm:min-w-[420px] text-left">
-            <AnimatePresence mode="wait">
+          <span className="block">{language === 'km' ? 'ស្វែងរកឱកាស' : 'Find Your Next'}</span>
+          {/* Always on its own line under the lead-in (in both languages), with a fixed height so the
+              page doesn't jump while words of different lengths rotate in. */}
+          <span
+            className={`relative flex items-center justify-center overflow-hidden text-[0.72em] sm:text-[0.85em] lg:text-[1em] ${
+              language === 'km' ? 'h-[1.6em] leading-[1.5]' : 'h-[1.3em]'
+            }`}
+          >
+            <AnimatePresence mode="wait" initial={false}>
               <motion.span
                 key={roleIndex}
                 initial={{ y: 24, opacity: 0, filter: 'blur(4px)' }}
                 animate={{ y: 0, opacity: 1, filter: 'blur(0px)' }}
                 exit={{ y: -24, opacity: 0, filter: 'blur(4px)' }}
                 transition={{ duration: 0.45, ease: 'easeOut' }}
-                className={`inline-block bg-gradient-to-r ${dynamicRoles[roleIndex].gradient} bg-clip-text text-transparent ${
+                className={`block whitespace-nowrap bg-gradient-to-r ${dynamicRoles[roleIndex].gradient} bg-clip-text text-transparent ${
                   language === 'km' ? 'font-bold tracking-normal' : ''
                 }`}
               >
@@ -382,7 +388,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                 <button
                   onClick={() => setSearchQuery('')}
                   className="p-1.5 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors shrink-0 mr-1"
-                  title="Clear search"
+                  title={language === 'km' ? 'សម្អាតការស្វែងរក' : 'Clear search'}
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -422,7 +428,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
 
           {/* Interactive Trending Tag Suggestions */}
           <div className="mt-3.5 flex flex-wrap items-center justify-center gap-1.5 text-xs text-slate-500">
-            <div className="inline-flex items-center space-x-1 text-slate-500 font-semibold text-[11px] mr-1">
+            <div className="inline-flex items-center space-x-1 text-slate-500 font-semibold text-[0.75rem] mr-1">
               <TrendingUp className="w-3.5 h-3.5 text-blue-500" />
               <span>{language === 'km' ? 'ពាក្យពេញនិយម:' : 'Trending:'}</span>
             </div>
@@ -440,7 +446,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                       setSearchQuery(kw);
                     }
                   }}
-                  className={`px-3 py-1 rounded-full text-[11px] font-semibold transition-all duration-150 active:scale-95 ${
+                  className={`px-3 py-1 rounded-full text-[0.75rem] font-semibold transition-all duration-150 active:scale-95 ${
                     isSelected
                       ? 'bg-blue-600 text-white shadow-xs border border-blue-600'
                       : 'bg-white/85 hover:bg-white text-slate-700 hover:text-blue-600 border border-slate-200/80 hover:border-blue-300 shadow-2xs'
@@ -476,7 +482,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                     <span>{cat.label}</span>
                     {cat.count !== undefined && (
                       <span
-                        className={`text-[10px] px-1.5 py-0.5 rounded-full font-bold transition-colors ${
+                        className={`text-[0.7rem] px-1.5 py-0.5 rounded-full font-bold transition-colors ${
                           isActive
                             ? 'bg-white/20 text-white'
                             : 'bg-slate-100 text-slate-600 border border-slate-200/60'
@@ -502,7 +508,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
               <p className="text-xs font-bold text-slate-800">
                 {language === 'km' ? 'ប្រមូលស្វ័យប្រវត្ត' : 'Auto-Aggregated'}
               </p>
-              <p className="text-[10px] text-slate-500 font-medium">
+              <p className="text-[0.7rem] text-slate-500 font-medium">
                 {language === 'km' ? 'ប្រភពការងារ & ស្ថាប័នផ្លូវការ' : 'CamHR, BongThom, CADT'}
               </p>
             </div>
@@ -516,7 +522,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
               <p className="text-xs font-bold text-slate-800">
                 {language === 'km' ? 'គ្មានទិន្នន័យស្ទួន' : 'Zero Duplicates'}
               </p>
-              <p className="text-[10px] text-slate-500 font-medium">
+              <p className="text-[0.7rem] text-slate-500 font-medium">
                 {language === 'km' ? 'ត្រួតពិនិត្យភាពត្រឹមត្រូវខ្ពស់' : 'Strict anti-spam hashing'}
               </p>
             </div>
@@ -530,7 +536,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
               <p className="text-xs font-bold text-slate-800">
                 {language === 'km' ? 'ផ្គូផ្គងឆ្លាតវៃ' : 'Smart Match'}
               </p>
-              <p className="text-[10px] text-slate-500 font-medium">
+              <p className="text-[0.7rem] text-slate-500 font-medium">
                 {language === 'km' ? 'តាមជំនាញ និងប្រវត្តិរូប' : 'Skills & profile fit score'}
               </p>
             </div>
@@ -544,7 +550,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
               <p className="text-xs font-bold text-slate-800">
                 {language === 'km' ? 'ក្នុង & ក្រៅប្រទេស' : 'Global Pipeline'}
               </p>
-              <p className="text-[10px] text-slate-500 font-medium">
+              <p className="text-[0.7rem] text-slate-500 font-medium">
                 {language === 'km' ? 'កម្ពុជា អង់គ្លេស ជប៉ុន អូស្ត្រាលី' : 'Cambodia, UK, Japan, AU'}
               </p>
             </div>
