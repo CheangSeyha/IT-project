@@ -10,6 +10,7 @@ Things that should change are listed under [Problems found](#problems-found); th
 - ORM: SQLAlchemy (async), declarative models in `backend/app/models/`.
 - Schema creation: `Base.metadata.create_all` at start-up, plus `_add_missing_columns` in `backend/app/core/database.py` for columns added later. There is no migration tool yet.
 - Search: Meilisearch runs in Docker Compose but nothing writes to it yet (Sprint 2 task).
+- Exact SQL: [`schema.sql`](schema.sql) is the PostgreSQL schema the models create (6 enum types, 10 tables, 36 indexes). It is generated, not written by hand: after changing a model, run `python scripts/dump_schema.py > ../docs/design/database/schema.sql` from `backend/` and commit the result.
 
 ## Diagram
 
@@ -154,7 +155,7 @@ erDiagram
 
 ## Tables
 
-The tables fall into four groups.
+The 10 tables fall into five groups.
 
 | Group | Tables | Model file |
 |---|---|---|
