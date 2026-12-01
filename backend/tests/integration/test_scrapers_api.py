@@ -74,3 +74,48 @@ async def test_health_metrics_match_sources(client, admin_headers):
     assert m["total_items_scraped"] == sum(s["items_scraped_total"] for s in sources)
     assert len(m["recent_logs"]) <= 5
     assert m["last_crawl_time"] == m["recent_logs"][0]["started_at"]
+
+
+async def test_source_names_are_unique(client, admin_headers):
+    first = (await client.post(f"{API}/sources", json=SOURCE, headers=admin_headers)).json()
+    res = await client.post(f"{API}/sources", json=SOURCE, headers=admin_headers)
+    assert res.status_code == 409 and res.json()["detail"] == "A scraper source named 'Test Board' already exists"
+
+    other = (await client.post(f"{API}/sources", json={**SOURCE, "name": "Other Board"}, headers=admin_headers)).json()
+    res = await client.put(f"{API}/sources/{other['id']}", json={"name": "Test Board"}, headers=admin_headers)
+    assert res.status_code == 409
+    # Saving a source with its own name is fine.
+    res = await client.put(f"{API}/sources/{first['id']}", json={"name": "Test Board", "max_items": 5},
+                           headers=admin_headers)
+    assert res.status_code == 200 and res.json()["max_items"] == 5
+
+
+async def test_renamed_source_keeps_its_run_history(client, admin_headers, fake_web):
+    fake_web.add(SOURCE["target_url"], RSS, "application/rss+xml")
+    src = (await client.post(f"{API}/sources", json=SOURCE, headers=admin_headers)).json()
+    await client.post(f"{API}/sources/{src['id']}/run", headers=admin_headers)
+    await client.put(f"{API}/sources/{src['id']}", json={"name": "Renamed Board"}, headers=admin_headers)
+
+    after = next(s for s in (await client.get(f"{API}/sources", headers=admin_headers)).json() if s["id"] == src["id"])
+    assert after["name"] == "Renamed Board" and after["runs"] == 1 and after["success_rate"] == 100.0
+
+
+async def test_deleted_source_leaves_its_listings_and_logs_unlinked(client, admin_headers, fake_web):
+    from sqlalchemy import select
+    from app.core.database import async_session_maker
+    from app.models import Opportunity, ScraperLog
+
+    fake_web.add(SOURCE["target_url"], RSS, "application/rss+xml")
+    src = (await client.post(f"{API}/sources", json=SOURCE, headers=admin_headers)).json()
+    log = (await client.post(f"{API}/sources/{src['id']}/run", headers=admin_headers)).json()
+    assert log["new_items"] > 0
+    async with async_session_maker() as db:
+        linked = (await db.execute(select(Opportunity.id).where(Opportunity.scraper_source_id == src["id"]))).all()
+    assert len(linked) == log["new_items"]
+
+    assert (await client.delete(f"{API}/sources/{src['id']}", headers=admin_headers)).status_code == 200
+    async with async_session_maker() as db:
+        listings = (await db.execute(select(Opportunity.scraper_source_id).where(Opportunity.source_name == "Test Board"))).scalars().all()
+        logs = (await db.execute(select(ScraperLog.scraper_source_id).where(ScraperLog.id == log["id"]))).scalars().all()
+    assert listings and set(listings) == {None}  # listings are kept, unlinked
+    assert logs == [None]

@@ -2,14 +2,14 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import select, func, or_, and_
+from sqlalchemy import delete, select, func, or_, and_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.api.v1.auth import get_current_user, require_role
 from app.models.user import User, UserRole
 from app.models.opportunity import Opportunity, OpportunityCategory, LocationType, WorkFormat
-from app.models.tracking import Bookmark
+from app.models.tracking import Bookmark, CollectionItem
 from app.models.analytics import OpportunityView
 from app.services.analytics import record_search, VIEW_DEDUPE_MINUTES
 from app.services.matching import HIGH_MATCH_THRESHOLD, can_score, education_levels, score_opportunity, user_level
@@ -313,6 +313,8 @@ async def delete_opportunity(
 ):
     opp = await get_manageable_opportunity(db, opportunity_id, current_user)
 
+    # PostgreSQL does this through ON DELETE CASCADE; SQLite does not apply it, so do it here too.
+    await db.execute(delete(CollectionItem).where(CollectionItem.opportunity_id == opp.id))
     await db.delete(opp)
     await db.commit()
     return {"message": "Opportunity deleted successfully"}
