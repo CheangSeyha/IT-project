@@ -46,6 +46,13 @@ class Settings(BaseSettings):
     CRAWLER_SCHEDULE_ENABLED: bool = False
     CRAWLER_SCHEDULE_CHECK_MINUTES: int = 10
 
+    # Meilisearch: typo-tolerant keyword search. Empty MEILI_URL turns it off, and keyword search
+    # uses the database instead (as it also does while Meilisearch is down or still indexing).
+    MEILI_URL: str = ""  # e.g. http://localhost:7700, or http://meilisearch:7700 inside Docker Compose
+    MEILI_MASTER_KEY: str = ""
+    MEILI_INDEX: str = "opportunities"
+    MEILI_TIMEOUT_SECONDS: float = 2.0
+
     @model_validator(mode="after")
     def _require_real_secret_in_production(self):
         if self.ENVIRONMENT.lower() == "production":

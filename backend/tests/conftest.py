@@ -5,6 +5,7 @@ _TMP_DIR = tempfile.mkdtemp(prefix="opphub-tests-")
 os.environ["DATABASE_URL"] = f"sqlite+aiosqlite:///{os.path.join(_TMP_DIR, 'test.db')}"
 os.environ.setdefault("SECRET_KEY", "test-secret-key")
 os.environ["CRAWLER_OFFLINE"] = "1"  # tests never touch the network; use the fake_web fixture
+os.environ["MEILI_URL"] = ""  # Meilisearch off, whatever .env says; tests/search_fakes.py turns on a fake one
 
 import pytest  # noqa: E402
 from httpx import AsyncClient, ASGITransport  # noqa: E402

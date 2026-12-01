@@ -82,3 +82,6 @@ class OpportunityListResponse(BaseModel):
     page: int
     page_size: int
     items: List[OpportunityResponse]
+    # Who matched the keyword `q`: "meilisearch" (typo-tolerant, sorted by relevance) or "database"
+    # (exact text, sorted by date). None when there is no keyword.
+    search_engine: Optional[str] = None
