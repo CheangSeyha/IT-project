@@ -26,7 +26,7 @@ class WorkFormat(str, enum.Enum):
 class Opportunity(Base):
     __tablename__ = "opportunities"
 
-    id = Column(Integer, primary_key=True, index=True)
+    id = Column(Integer, primary_key=True)
     title = Column(String, index=True, nullable=False)
     organization = Column(String, index=True, nullable=False)
     category = Column(Enum(OpportunityCategory), index=True, nullable=False)
@@ -52,12 +52,19 @@ class Opportunity(Base):
     language_requirements = Column(String, nullable=True)  # e.g. "Khmer, English", "IELTS 6.5+"
     
     deadline = Column(DateTime, nullable=True, index=True)
-    source_url = Column(String, nullable=False)
+    source_url = Column(String, nullable=False, index=True)  # first duplicate check in the crawler
     source_name = Column(String, nullable=False)  # e.g., "CamHR", "BongThom", "MEXT", "Chevening"
     is_verified = Column(Boolean, default=False)
 
     # Who posted it (teacher/staff/admin). NULL means it came from a crawler.
     created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+    # The crawler source that made it. NULL for posted listings, and when the source was deleted.
+    scraper_source_id = Column(
+        Integer,
+        ForeignKey("scraper_sources.id", ondelete="SET NULL", name="fk_opportunities_scraper_source_id"),
+        nullable=True,
+        index=True,
+    )
     
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)

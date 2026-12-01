@@ -25,10 +25,9 @@ CREATE TABLE users (
 	skills VARCHAR,
 	requested_role VARCHAR,
 	created_at TIMESTAMP WITHOUT TIME ZONE,
-	PRIMARY KEY (id)
+	PRIMARY KEY (id),
+	CONSTRAINT ck_users_requested_role CHECK (requested_role IS NULL OR requested_role IN ('teacher', 'staff'))
 );
-
-CREATE INDEX ix_users_id ON users (id);
 
 CREATE UNIQUE INDEX ix_users_email ON users (email);
 
@@ -45,25 +44,12 @@ CREATE TABLE scraper_sources (
 	parser VARCHAR NOT NULL,
 	detail_link_pattern VARCHAR,
 	max_items INTEGER NOT NULL,
-	PRIMARY KEY (id)
+	PRIMARY KEY (id),
+	CONSTRAINT ck_scraper_sources_parser CHECK (parser IN ('auto', 'rss', 'jsonld')),
+	CONSTRAINT ck_scraper_sources_max_items CHECK (max_items >= 1),
+	CONSTRAINT ck_scraper_sources_items_scraped_total CHECK (items_scraped_total >= 0),
+	CONSTRAINT uq_scraper_sources_name UNIQUE (name)
 );
-
-CREATE INDEX ix_scraper_sources_id ON scraper_sources (id);
-
-CREATE TABLE scraper_logs (
-	id SERIAL NOT NULL,
-	source_name VARCHAR NOT NULL,
-	started_at TIMESTAMP WITHOUT TIME ZONE,
-	finished_at TIMESTAMP WITHOUT TIME ZONE,
-	status VARCHAR,
-	items_found INTEGER,
-	new_items INTEGER,
-	duplicates INTEGER,
-	error_message TEXT,
-	PRIMARY KEY (id)
-);
-
-CREATE INDEX ix_scraper_logs_id ON scraper_logs (id);
 
 CREATE TABLE alert_settings (
 	user_id INTEGER NOT NULL,
@@ -100,19 +86,19 @@ CREATE TABLE opportunities (
 	source_name VARCHAR NOT NULL,
 	is_verified BOOLEAN,
 	created_by INTEGER,
+	scraper_source_id INTEGER,
 	created_at TIMESTAMP WITHOUT TIME ZONE,
 	updated_at TIMESTAMP WITHOUT TIME ZONE,
 	PRIMARY KEY (id),
-	FOREIGN KEY(created_by) REFERENCES users (id) ON DELETE SET NULL
+	FOREIGN KEY(created_by) REFERENCES users (id) ON DELETE SET NULL,
+	CONSTRAINT fk_opportunities_scraper_source_id FOREIGN KEY(scraper_source_id) REFERENCES scraper_sources (id) ON DELETE SET NULL
 );
-
-CREATE INDEX ix_opportunities_created_by ON opportunities (created_by);
-
-CREATE INDEX ix_opportunities_id ON opportunities (id);
 
 CREATE INDEX ix_opportunities_category ON opportunities (category);
 
 CREATE INDEX ix_opportunities_title ON opportunities (title);
+
+CREATE INDEX ix_opportunities_created_by ON opportunities (created_by);
 
 CREATE INDEX ix_opportunities_location_type ON opportunities (location_type);
 
@@ -120,9 +106,13 @@ CREATE INDEX ix_opportunities_field_of_study ON opportunities (field_of_study);
 
 CREATE INDEX ix_opportunities_deadline ON opportunities (deadline);
 
+CREATE INDEX ix_opportunities_source_url ON opportunities (source_url);
+
 CREATE INDEX ix_opportunities_country ON opportunities (country);
 
 CREATE INDEX ix_opportunities_organization ON opportunities (organization);
+
+CREATE INDEX ix_opportunities_scraper_source_id ON opportunities (scraper_source_id);
 
 CREATE INDEX ix_opportunities_province_city ON opportunities (province_city);
 
@@ -131,14 +121,32 @@ CREATE TABLE curated_collections (
 	teacher_id INTEGER NOT NULL,
 	title VARCHAR NOT NULL,
 	description TEXT,
-	opportunity_ids VARCHAR NOT NULL,
 	target_group VARCHAR,
 	created_at TIMESTAMP WITHOUT TIME ZONE,
 	PRIMARY KEY (id),
 	FOREIGN KEY(teacher_id) REFERENCES users (id) ON DELETE CASCADE
 );
 
-CREATE INDEX ix_curated_collections_id ON curated_collections (id);
+CREATE INDEX ix_curated_collections_teacher_id ON curated_collections (teacher_id);
+
+CREATE TABLE scraper_logs (
+	id SERIAL NOT NULL,
+	source_name VARCHAR NOT NULL,
+	scraper_source_id INTEGER,
+	started_at TIMESTAMP WITHOUT TIME ZONE,
+	finished_at TIMESTAMP WITHOUT TIME ZONE,
+	status VARCHAR,
+	items_found INTEGER,
+	new_items INTEGER,
+	duplicates INTEGER,
+	error_message TEXT,
+	PRIMARY KEY (id),
+	CONSTRAINT ck_scraper_logs_status CHECK (status IN ('SUCCESS', 'PARTIAL', 'ERROR')),
+	CONSTRAINT ck_scraper_logs_counts CHECK (items_found >= 0 AND new_items >= 0 AND duplicates >= 0),
+	CONSTRAINT fk_scraper_logs_scraper_source_id FOREIGN KEY(scraper_source_id) REFERENCES scraper_sources (id) ON DELETE SET NULL
+);
+
+CREATE INDEX ix_scraper_logs_scraper_source_id ON scraper_logs (scraper_source_id);
 
 CREATE TABLE search_logs (
 	id SERIAL NOT NULL,
@@ -147,14 +155,13 @@ CREATE TABLE search_logs (
 	results INTEGER NOT NULL,
 	searched_at TIMESTAMP WITHOUT TIME ZONE NOT NULL,
 	PRIMARY KEY (id),
+	CONSTRAINT ck_search_logs_results CHECK (results >= 0),
 	FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE SET NULL
 );
 
-CREATE INDEX ix_search_logs_query ON search_logs (query);
-
-CREATE INDEX ix_search_logs_id ON search_logs (id);
-
 CREATE INDEX ix_search_logs_searched_at ON search_logs (searched_at);
+
+CREATE INDEX ix_search_logs_query ON search_logs (query);
 
 CREATE INDEX ix_search_logs_user_id ON search_logs (user_id);
 
@@ -169,7 +176,7 @@ CREATE TABLE bookmarks (
 	FOREIGN KEY(opportunity_id) REFERENCES opportunities (id) ON DELETE CASCADE
 );
 
-CREATE INDEX ix_bookmarks_id ON bookmarks (id);
+CREATE INDEX ix_bookmarks_opportunity_id ON bookmarks (opportunity_id);
 
 CREATE TABLE application_trackers (
 	id SERIAL NOT NULL,
@@ -180,11 +187,24 @@ CREATE TABLE application_trackers (
 	applied_date TIMESTAMP WITHOUT TIME ZONE,
 	updated_at TIMESTAMP WITHOUT TIME ZONE,
 	PRIMARY KEY (id),
+	CONSTRAINT uq_tracker_user_opportunity UNIQUE (user_id, opportunity_id),
 	FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE,
 	FOREIGN KEY(opportunity_id) REFERENCES opportunities (id) ON DELETE CASCADE
 );
 
-CREATE INDEX ix_application_trackers_id ON application_trackers (id);
+CREATE INDEX ix_application_trackers_opportunity_id ON application_trackers (opportunity_id);
+
+CREATE TABLE collection_items (
+	collection_id INTEGER NOT NULL,
+	opportunity_id INTEGER NOT NULL,
+	sort_order INTEGER NOT NULL,
+	PRIMARY KEY (collection_id, opportunity_id),
+	CONSTRAINT ck_collection_items_sort_order CHECK (sort_order >= 0),
+	FOREIGN KEY(collection_id) REFERENCES curated_collections (id) ON DELETE CASCADE,
+	FOREIGN KEY(opportunity_id) REFERENCES opportunities (id) ON DELETE CASCADE
+);
+
+CREATE INDEX ix_collection_items_opportunity_id ON collection_items (opportunity_id);
 
 CREATE TABLE opportunity_views (
 	id SERIAL NOT NULL,
@@ -196,10 +216,8 @@ CREATE TABLE opportunity_views (
 	FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE SET NULL
 );
 
-CREATE INDEX ix_opportunity_views_opportunity_id ON opportunity_views (opportunity_id);
+CREATE INDEX ix_opportunity_views_viewed_at ON opportunity_views (viewed_at);
 
 CREATE INDEX ix_opportunity_views_user_id ON opportunity_views (user_id);
 
-CREATE INDEX ix_opportunity_views_viewed_at ON opportunity_views (viewed_at);
-
-CREATE INDEX ix_opportunity_views_id ON opportunity_views (id);
+CREATE INDEX ix_opportunity_views_opportunity_id ON opportunity_views (opportunity_id);

@@ -8,6 +8,7 @@ os.environ["CRAWLER_OFFLINE"] = "1"  # tests never touch the network; use the fa
 
 import pytest  # noqa: E402
 from httpx import AsyncClient, ASGITransport  # noqa: E402
+from sqlalchemy import text  # noqa: E402
 
 from app.main import app  # noqa: E402
 from app.core.database import engine, init_db, async_session_maker  # noqa: E402
@@ -22,9 +23,10 @@ ADMIN = "admin@opphub.kh"
 
 @pytest.fixture
 async def fresh_db():
-    """Drop every table, then seed again (like a first server start)."""
+    """Drop every table, then migrate and seed again (like a first server start)."""
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.drop_all)
+        await conn.execute(text("DROP TABLE IF EXISTS alembic_version"))  # so init_db migrates from scratch
     await init_db()
     yield
 

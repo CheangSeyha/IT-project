@@ -1,3 +1,4 @@
+from pathlib import Path
 from typing import AsyncGenerator
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sessionmaker
 from sqlalchemy.orm import declarative_base
@@ -31,45 +32,44 @@ async def get_db() -> AsyncGenerator[AsyncSession, None]:
             await session.close()
 
 
-def _add_missing_columns(sync_conn) -> list[str]:
-    """Tiny stand-in for migrations: add new nullable columns to tables that already exist.
+BACKEND_DIR = Path(__file__).resolve().parents[2]
 
-    `create_all` only creates missing tables, so a database made before a column was
-    added would otherwise crash on the first query that touches it.
-    Returns the "table.column" names it added.
+
+def _alembic_config(connection=None):
+    from alembic.config import Config
+
+    cfg = Config(str(BACKEND_DIR / "alembic.ini"))
+    cfg.set_main_option("script_location", str(BACKEND_DIR / "alembic"))
+    if connection is not None:
+        cfg.attributes["connection"] = connection  # alembic/env.py runs on this connection
+    return cfg
+
+
+def run_migrations(sync_conn) -> bool:
+    """Bring the database up to the newest migration (alembic/versions/).
+
+    Works on an empty database, on one made by an older backend with `create_all`
+    (the baseline migration only adds what is missing), and on one already migrated.
+    Returns True when opportunities.created_by did not exist yet, so the seed can give
+    the old seeded teacher/staff listings an owner.
     """
-    from sqlalchemy import inspect, text
+    from alembic import command
+    from sqlalchemy import inspect
 
-    new_columns = {
-        "opportunities": {"created_by": "INTEGER REFERENCES users(id) ON DELETE SET NULL"},
-        "users": {"requested_role": "VARCHAR"},
-        "scraper_sources": {
-            "parser": "VARCHAR NOT NULL DEFAULT 'auto'",
-            "detail_link_pattern": "VARCHAR",
-            "max_items": "INTEGER NOT NULL DEFAULT 20",
-        },
-    }
-    added = []
     inspector = inspect(sync_conn)
-    for table, columns in new_columns.items():
-        if not inspector.has_table(table):
-            continue  # create_all makes new tables with every column already
-        existing = {c["name"] for c in inspector.get_columns(table)}
-        for name, ddl in columns.items():
-            if name not in existing:
-                sync_conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {name} {ddl}"))
-                added.append(f"{table}.{name}")
-    return added
+    needs_owner_backfill = inspector.has_table("opportunities") and "created_by" not in {
+        c["name"] for c in inspector.get_columns("opportunities")
+    }
+    command.upgrade(_alembic_config(sync_conn), "head")
+    return needs_owner_backfill
 
 
 async def init_db():
-    from app.models import Base
     from app.services.seed_data import seed_initial_data
 
     async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
-        added = await conn.run_sync(_add_missing_columns)
+        backfill_owners = await conn.run_sync(run_migrations)
 
     async with async_session_maker() as session:
         # Old databases get owners for their seeded teacher/staff listings once, when the column appears.
-        await seed_initial_data(session, backfill_owners="opportunities.created_by" in added)
+        await seed_initial_data(session, backfill_owners=backfill_owners)

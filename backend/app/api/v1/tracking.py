@@ -197,13 +197,19 @@ async def create_curated_collection(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(require_role([UserRole.TEACHER, UserRole.STAFF, UserRole.ADMIN])),
 ):
+    wanted = set(collection_in.opportunity_ids)
+    found = set((await db.execute(select(Opportunity.id).where(Opportunity.id.in_(wanted)))).scalars()) if wanted else set()
+    missing = sorted(wanted - found)
+    if missing:
+        raise HTTPException(status_code=404, detail=f"Opportunity not found: {', '.join(map(str, missing))}")
+
     new_collection = CuratedCollection(
         teacher_id=current_user.id,
         title=collection_in.title,
         description=collection_in.description,
-        opportunity_ids=",".join(map(str, collection_in.opportunity_ids)),
         target_group=collection_in.target_group,
     )
+    new_collection.set_opportunities(collection_in.opportunity_ids)
     db.add(new_collection)
     await db.commit()
     await db.refresh(new_collection)

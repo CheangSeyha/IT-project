@@ -61,7 +61,8 @@ uvicorn app.main:app --reload --port 8000
 | http://localhost:8000/docs | Swagger UI (try every endpoint) |
 | http://localhost:8000/redoc | ReDoc API docs |
 
-On the first start the database tables are created and **demo data is added automatically**
+On every start the database is brought up to date with the migrations in `alembic/versions/`, and on the
+first start **demo data is added automatically**
 (users, opportunities and three real crawler sources; no crawler runs are faked).
 
 ### Demo accounts
@@ -87,6 +88,12 @@ Then send the token as `Authorization: Bearer <access_token>`.
 ### Reset the demo data (SQLite)
 
 Stop the server, delete `opphub.db`, and start it again.
+
+### Change the database schema
+
+Never edit tables by hand: change the model in `app/models/`, then add an Alembic migration
+(`alembic revision --autogenerate -m "..."` from `backend/`, and read what it wrote).
+The steps and the rules are in [`docs/design/database/README.md`](../docs/design/database/README.md#migrations).
 
 ### Run with Docker (PostgreSQL)
 

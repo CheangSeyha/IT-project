@@ -21,16 +21,18 @@ async def _seed_curated_collections(db: AsyncSession):
                     title="Top 2027 International Scholarships for IT Graduates",
                     target_group="Year 4 Undergraduate Students",
                     description="Curated list of fully funded Master's fellowships (Chevening, MEXT, Australia Awards) with visa sponsorship and English proficiency criteria.",
-                    opportunity_ids="6,7,8",
                 ),
                 CuratedCollection(
                     teacher_id=teacher.id,
                     title="High-Priority Software & AI Summer Internships (Cambodia)",
                     target_group="Year 2 & 3 Computer Science Cohort",
                     description="Verified tech internships in Phnom Penh with established engineering mentors and competitive stipends.",
-                    opportunity_ids="1,3,5",
                 ),
             ]
+            # Only listings that still exist (a later start may run after some were deleted).
+            existing = set((await db.execute(select(Opportunity.id))).scalars())
+            for collection, ids in zip(initial_collections, [(6, 7, 8), (1, 3, 5)]):
+                collection.set_opportunities([i for i in ids if i in existing])
             db.add_all(initial_collections)
             await db.commit()
 
