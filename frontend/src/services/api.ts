@@ -2,6 +2,7 @@ import {
   Opportunity,
   ScraperSource,
   ScraperLog,
+  ManualRetrieveResponse,
   FilterState,
   NotificationItem,
   CuratedCollection,
@@ -399,6 +400,41 @@ export async function updateUserRole(userId: number, newRole: UserRole): Promise
   return await res.json();
 }
 
+export async function adminCreateUser(userData: {
+  email: string;
+  password: string;
+  full_name: string;
+  role: UserRole;
+  field_of_study?: string;
+  education_level?: string;
+  skills?: string;
+}): Promise<User> {
+  const res = await fetch(`${API_BASE_URL}/auth/users`, {
+    method: 'POST',
+    headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify(userData),
+  });
+
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || 'Failed to create user');
+  }
+
+  return await res.json();
+}
+
+export async function adminDeleteUser(userId: number): Promise<void> {
+  const res = await fetch(`${API_BASE_URL}/auth/users/${userId}`, {
+    method: 'DELETE',
+    headers: getAuthHeaders(),
+  });
+
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || 'Failed to delete user');
+  }
+}
+
 // ----------------- Tracking & Applications -----------------
 
 export async function fetchApplications(): Promise<Record<number, ApplicationStatus>> {
@@ -587,8 +623,18 @@ export async function fetchStaffAnalytics(): Promise<StaffAnalyticsData> {
 
 // ----------------- Scrapers -----------------
 
-export async function fetchScraperSources(): Promise<ScraperSource[]> {
-  const res = await fetch(`${API_BASE_URL}/scrapers/sources`, {
+export async function fetchScraperSources(filters?: {
+  category?: string;
+  source_type?: string;
+  q?: string;
+}): Promise<ScraperSource[]> {
+  const params = new URLSearchParams();
+  if (filters?.category && filters.category !== 'all') params.append('category', filters.category);
+  if (filters?.source_type && filters.source_type !== 'all') params.append('source_type', filters.source_type);
+  if (filters?.q) params.append('q', filters.q);
+  const qs = params.toString();
+
+  const res = await fetch(`${API_BASE_URL}/scrapers/sources${qs ? `?${qs}` : ''}`, {
     headers: getAuthHeaders(),
   });
 
@@ -596,13 +642,23 @@ export async function fetchScraperSources(): Promise<ScraperSource[]> {
     return [];
   }
 
-  return await res.json();
+  const list = await res.json();
+  return list.map((s: ScraperSource) => ({
+    ...s,
+    successRate: s.status === 'active' ? 100 : (s.status === 'error' ? 0 : 75),
+  }));
 }
 
-/** Only name, URL and category are required; the API fills in the other settings' defaults. */
-export async function createScraperSource(
-  data: Pick<ScraperSourceInput, 'name' | 'target_url' | 'category'> & Partial<ScraperSourceInput>
-): Promise<ScraperSource> {
+export async function createScraperSource(data: {
+  name: string;
+  target_url: string;
+  source_type?: string;
+  platform_name?: string;
+  category: string;
+  location_type?: string;
+  schedule_interval?: string;
+  description?: string;
+}): Promise<ScraperSource> {
   const res = await fetch(`${API_BASE_URL}/scrapers/sources`, {
     method: 'POST',
     headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
@@ -631,6 +687,48 @@ export async function updateScraperSource(
     const err = await res.json().catch(() => ({}));
     throw new Error(errorDetail(err.detail) || 'Failed to update scraper source');
   }
+  return await res.json();
+}
+
+export async function updateScraperSource(
+  sourceId: number,
+  data: Partial<ScraperSource>
+): Promise<ScraperSource> {
+  const res = await fetch(`${API_BASE_URL}/scrapers/sources/${sourceId}`, {
+    method: 'PATCH',
+    headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify(data),
+  });
+
+  if (!res.ok) {
+    throw new Error('Failed to update scraper source');
+  }
+
+  const s = await res.json();
+  return { ...s, successRate: s.status === 'active' ? 100 : (s.status === 'error' ? 0 : 75) };
+}
+
+export async function retrieveSourceManually(payload: {
+  target_url: string;
+  source_type?: string;
+  platform_name?: string;
+  category?: string;
+  location_type?: string;
+  raw_content?: string;
+  auto_publish?: boolean;
+  source_id?: number;
+}): Promise<ManualRetrieveResponse> {
+  const res = await fetch(`${API_BASE_URL}/scrapers/retrieve-manual`, {
+    method: 'POST',
+    headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify(payload),
+  });
+
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || 'Manual retrieval failed');
+  }
+
   return await res.json();
 }
 

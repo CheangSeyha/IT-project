@@ -41,24 +41,18 @@ def _alembic_config(connection=None):
     cfg = Config(str(BACKEND_DIR / "alembic.ini"))
     cfg.set_main_option("script_location", str(BACKEND_DIR / "alembic"))
     if connection is not None:
-        cfg.attributes["connection"] = connection  # alembic/env.py runs on this connection
+        cfg.attributes["connection"] = connection
     return cfg
 
 
 def run_migrations(sync_conn) -> bool:
-    """Bring the database up to the newest migration (alembic/versions/).
-
-    Works on an empty database, on one made by an older backend with `create_all`
-    (the baseline migration only adds what is missing), and on one already migrated.
-    Returns True when opportunities.created_by did not exist yet, so the seed can give
-    the old seeded teacher/staff listings an owner.
-    """
+    """Upgrade the database and report whether seeded opportunity owners need backfilling."""
     from alembic import command
     from sqlalchemy import inspect
 
     inspector = inspect(sync_conn)
     needs_owner_backfill = inspector.has_table("opportunities") and "created_by" not in {
-        c["name"] for c in inspector.get_columns("opportunities")
+        column["name"] for column in inspector.get_columns("opportunities")
     }
     command.upgrade(_alembic_config(sync_conn), "head")
     return needs_owner_backfill

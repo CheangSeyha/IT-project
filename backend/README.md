@@ -199,4 +199,3 @@ pytest
 | Re-run only the tests that failed last time | `pytest --lf` |
 | List failures and xfails at the end | `pytest -ra` |
 | Show `print()` output | `pytest -s` |
-
