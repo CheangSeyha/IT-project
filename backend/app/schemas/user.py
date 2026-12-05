@@ -41,6 +41,10 @@ class UserRoleUpdate(BaseModel):
     role: UserRole
 
 
+class AdminUserCreate(UserBase):
+    password: str
+
+
 class AlertSettingsUpdate(BaseModel):
     frequency: str = "daily"
     email_enabled: bool = True

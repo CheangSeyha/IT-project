@@ -8,7 +8,209 @@ from app.models.scraper import ScraperSource, ScraperLog, ScraperStatus
 from app.models.tracking import CuratedCollection
 
 
+async def _sync_researched_sources(db: AsyncSession):
+    """Ensure researched centralized sources across social media, platforms, embassies, and universities exist."""
+    now = datetime.utcnow()
+    researched_sources = [
+        {
+            "name": "CamHR Career Portal",
+            "target_url": "https://www.camhr.com/jobs",
+            "source_type": "job_platform",
+            "platform_name": "CamHR",
+            "category": "job",
+            "location_type": "local",
+            "schedule_interval": "Every 6 hours",
+            "description": "Leading Cambodian job board indexing corporate, banking, and software engineering roles.",
+            "items_scraped_total": 142,
+        },
+        {
+            "name": "BongThom Classifieds & NGO Careers",
+            "target_url": "https://www.bongthom.com/jobs",
+            "source_type": "job_platform",
+            "platform_name": "BongThom",
+            "category": "job",
+            "location_type": "local",
+            "schedule_interval": "Every 6 hours",
+            "description": "Trusted Cambodia career & NGO vacancy board covering Phnom Penh and provinces.",
+            "items_scraped_total": 98,
+        },
+        {
+            "name": "Jobify Cambodia Tech & Internships",
+            "target_url": "https://jobify.works/jobs",
+            "source_type": "job_platform",
+            "platform_name": "Jobify Cambodia",
+            "category": "internship",
+            "location_type": "local",
+            "schedule_interval": "Every 6 hours",
+            "description": "Cambodia's IT & tech-focused job and internship matching platform.",
+            "items_scraped_total": 64,
+        },
+        {
+            "name": "Khmer24 Jobs & Entry Careers",
+            "target_url": "https://www.khmer24.com/en/jobs.html",
+            "source_type": "job_platform",
+            "platform_name": "Khmer24",
+            "category": "job",
+            "location_type": "local",
+            "schedule_interval": "Every 12 hours",
+            "description": "High-volume local job classifieds across retail, marketing, admin, and IT.",
+            "items_scraped_total": 75,
+        },
+        {
+            "name": "LinkedIn Cambodia Tech & Internships",
+            "target_url": "https://www.linkedin.com/jobs/jobs-in-cambodia/",
+            "source_type": "social_media",
+            "platform_name": "LinkedIn",
+            "category": "internship",
+            "location_type": "local",
+            "schedule_interval": "Every 6 hours",
+            "description": "Professional network feed for multinational internships, tech careers, and graduate programs.",
+            "items_scraped_total": 83,
+        },
+        {
+            "name": "MoEYS Cambodia Official Facebook",
+            "target_url": "https://www.facebook.com/moeys.gov.kh",
+            "source_type": "social_media",
+            "platform_name": "Facebook",
+            "category": "scholarship",
+            "location_type": "international",
+            "schedule_interval": "Daily",
+            "description": "Ministry of Education, Youth and Sport announcements on bilateral scholarships and national fellowships.",
+            "items_scraped_total": 44,
+        },
+        {
+            "name": "Cambodia Scholarship & Opportunity Telegram",
+            "target_url": "https://t.me/s/cambodiascholarships",
+            "source_type": "social_media",
+            "platform_name": "Telegram",
+            "category": "scholarship",
+            "location_type": "international",
+            "schedule_interval": "Every 3 hours",
+            "description": "Curated Telegram channel sharing verified local & overseas scholarships, exchange programs, and grants.",
+            "items_scraped_total": 57,
+        },
+        {
+            "name": "Impact Hub Phnom Penh Community",
+            "target_url": "https://www.facebook.com/ImpactHubPhnomPenh",
+            "source_type": "social_media",
+            "platform_name": "Facebook",
+            "category": "upskilling",
+            "location_type": "local",
+            "schedule_interval": "Daily",
+            "description": "Startup incubators, youth fellowships, hackathons, and entrepreneurship bootcamps in Cambodia.",
+            "items_scraped_total": 29,
+        },
+        {
+            "name": "CADT & University Tech Notices",
+            "target_url": "https://cadt.edu.kh/announcements",
+            "source_type": "university",
+            "platform_name": "CADT",
+            "category": "upskilling",
+            "location_type": "local",
+            "schedule_interval": "Daily",
+            "description": "Cambodia Academy of Digital Technology AI bootcamps, labs, and research assistantships.",
+            "items_scraped_total": 35,
+        },
+        {
+            "name": "RUPP Career & Research Center",
+            "target_url": "https://www.rupp.edu.kh/",
+            "source_type": "university",
+            "platform_name": "RUPP",
+            "category": "school_work",
+            "location_type": "local",
+            "schedule_interval": "Daily",
+            "description": "Royal University of Phnom Penh faculty research roles, student assistantships, and workshops.",
+            "items_scraped_total": 26,
+        },
+        {
+            "name": "CJCC Cambodia-Japan Cooperation Center",
+            "target_url": "https://www.cjcc.edu.kh/",
+            "source_type": "university",
+            "platform_name": "CJCC",
+            "category": "upskilling",
+            "location_type": "local",
+            "schedule_interval": "Weekly",
+            "description": "Business courses, Japanese career fairs, and SME upskilling workshops.",
+            "items_scraped_total": 22,
+        },
+        {
+            "name": "UK Chevening Cambodia Board",
+            "target_url": "https://www.chevening.org/scholarship/cambodia/",
+            "source_type": "scholarship_portal",
+            "platform_name": "Chevening UK",
+            "category": "scholarship",
+            "location_type": "international",
+            "schedule_interval": "Weekly",
+            "description": "Fully funded UK Government Master's degree scholarships for Cambodian emerging leaders.",
+            "items_scraped_total": 12,
+        },
+        {
+            "name": "Embassy of Japan MEXT Gateway",
+            "target_url": "https://www.kh.emb-japan.go.jp/itpr_en/mext_postgrad.html",
+            "source_type": "scholarship_portal",
+            "platform_name": "MEXT Japan",
+            "category": "scholarship",
+            "location_type": "international",
+            "schedule_interval": "Weekly",
+            "description": "Japanese Government (MEXT) undergraduate and postgraduate research scholarships.",
+            "items_scraped_total": 18,
+        },
+        {
+            "name": "Australia Awards Cambodia",
+            "target_url": "https://www.australiaawardscambodia.org/",
+            "source_type": "scholarship_portal",
+            "platform_name": "Australia Awards",
+            "category": "scholarship",
+            "location_type": "international",
+            "schedule_interval": "Weekly",
+            "description": "DFAT long-term development Master's scholarships for Cambodian professionals.",
+            "items_scraped_total": 15,
+        },
+        {
+            "name": "U.S. Embassy Cambodia & YSEALI",
+            "target_url": "https://kh.usembassy.gov/education-culture/",
+            "source_type": "government",
+            "platform_name": "U.S. Embassy / YSEALI",
+            "category": "scholarship",
+            "location_type": "international",
+            "schedule_interval": "Weekly",
+            "description": "YSEALI Academic & Professional Fellowships, Fulbright, and SUSI exchange opportunities.",
+            "items_scraped_total": 21,
+        },
+    ]
+
+    existing_res = await db.execute(select(ScraperSource))
+    existing_by_url = {s.target_url: s for s in existing_res.scalars().all()}
+
+    for item in researched_sources:
+        existing = existing_by_url.get(item["target_url"])
+        if existing:
+            if existing.platform_name == "Web Portal" or not existing.description:
+                existing.source_type = item["source_type"]
+                existing.platform_name = item["platform_name"]
+                existing.description = item["description"]
+        else:
+            db.add(
+                ScraperSource(
+                    name=item["name"],
+                    target_url=item["target_url"],
+                    source_type=item["source_type"],
+                    platform_name=item["platform_name"],
+                    category=item["category"],
+                    location_type=item["location_type"],
+                    schedule_interval=item["schedule_interval"],
+                    description=item["description"],
+                    last_run_at=now - timedelta(hours=4),
+                    status=ScraperStatus.ACTIVE,
+                    items_scraped_total=item["items_scraped_total"],
+                )
+            )
+    await db.commit()
+
+
 async def seed_initial_data(db: AsyncSession):
+    await _sync_researched_sources(db)
+
     # Check if curated collections exist; if not, seed them even if users already exist
     cur_res = await db.execute(select(CuratedCollection).limit(1))
     if not cur_res.scalars().first():
@@ -373,60 +575,7 @@ async def seed_initial_data(db: AsyncSession):
     ]
     db.add_all(opportunities)
 
-    # 3. Seed Scraper Sources
-    sources = [
-        ScraperSource(
-            name="CamHR Career Portal",
-            target_url="https://www.camhr.com/jobs",
-            category="job",
-            location_type="local",
-            schedule_interval="Every 6 hours",
-            last_run_at=now - timedelta(hours=2),
-            status=ScraperStatus.ACTIVE,
-            items_scraped_total=142,
-        ),
-        ScraperSource(
-            name="BongThom Classifieds & NGO Careers",
-            target_url="https://www.bongthom.com/jobs",
-            category="job",
-            location_type="local",
-            schedule_interval="Every 6 hours",
-            last_run_at=now - timedelta(hours=3),
-            status=ScraperStatus.ACTIVE,
-            items_scraped_total=98,
-        ),
-        ScraperSource(
-            name="CADT & University Tech Notices",
-            target_url="https://cadt.edu.kh/announcements",
-            category="upskilling",
-            location_type="local",
-            schedule_interval="Daily",
-            last_run_at=now - timedelta(hours=14),
-            status=ScraperStatus.ACTIVE,
-            items_scraped_total=35,
-        ),
-        ScraperSource(
-            name="UK Chevening Cambodia Board",
-            target_url="https://www.chevening.org/scholarship/cambodia/",
-            category="scholarship",
-            location_type="international",
-            schedule_interval="Weekly",
-            last_run_at=now - timedelta(days=2),
-            status=ScraperStatus.ACTIVE,
-            items_scraped_total=12,
-        ),
-        ScraperSource(
-            name="Embassy of Japan MEXT Gateway",
-            target_url="https://www.kh.emb-japan.go.jp/itpr_en/mext_postgrad.html",
-            category="scholarship",
-            location_type="international",
-            schedule_interval="Weekly",
-            last_run_at=now - timedelta(days=3),
-            status=ScraperStatus.ACTIVE,
-            items_scraped_total=18,
-        ),
-    ]
-    db.add_all(sources)
+    # 3. Scraper Sources are synced by _sync_researched_sources(db) above
 
     # 4. Seed Scraper Logs
     logs = [

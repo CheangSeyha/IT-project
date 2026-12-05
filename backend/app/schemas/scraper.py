@@ -7,24 +7,77 @@ from app.models.scraper import ScraperStatus
 class ScraperSourceCreate(BaseModel):
     name: str
     target_url: str
+    source_type: str = "job_platform"
+    platform_name: str = "Web Portal"
     category: str
     location_type: str = "local"
     schedule_interval: str = "Every 6 hours"
+    description: Optional[str] = None
+
+
+class ScraperSourceUpdate(BaseModel):
+    name: Optional[str] = None
+    target_url: Optional[str] = None
+    source_type: Optional[str] = None
+    platform_name: Optional[str] = None
+    category: Optional[str] = None
+    location_type: Optional[str] = None
+    schedule_interval: Optional[str] = None
+    description: Optional[str] = None
+    status: Optional[ScraperStatus] = None
 
 
 class ScraperSourceResponse(BaseModel):
     id: int
     name: str
     target_url: str
+    source_type: str = "job_platform"
+    platform_name: str = "Web Portal"
     category: str
     location_type: str
     schedule_interval: str
+    description: Optional[str] = None
     last_run_at: Optional[datetime] = None
     status: ScraperStatus
     items_scraped_total: int
 
     class Config:
         from_attributes = True
+
+
+class ManualRetrieveRequest(BaseModel):
+    target_url: str
+    source_type: str = "social_media"
+    platform_name: str = "Web Portal"
+    category: Optional[str] = None
+    location_type: str = "local"
+    raw_content: Optional[str] = None
+    auto_publish: bool = False
+    source_id: Optional[int] = None
+
+
+class ManualRetrievedItem(BaseModel):
+    title: str
+    organization: str
+    category: str
+    location_type: str
+    country: str
+    province_city: Optional[str] = None
+    work_format: str = "on_site"
+    description: str
+    skills: Optional[str] = None
+    salary_or_funding: Optional[str] = None
+    source_url: str
+    source_name: str
+    is_verified: bool = True
+
+
+class ManualRetrieveResponse(BaseModel):
+    fetch_status: str
+    message: str
+    extracted: ManualRetrievedItem
+    published_opportunity_id: Optional[int] = None
+    is_duplicate: bool = False
 
 
 class ScraperLogResponse(BaseModel):

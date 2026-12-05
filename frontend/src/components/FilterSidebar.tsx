@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { toast } from 'sonner';
-import { FilterState, WorkFormat, Language } from '@/types';
+import { FilterState, WorkFormat, Language, OpportunityCategory } from '@/types';
 import {
   Filter,
   RotateCcw,
@@ -44,6 +44,7 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
 
   // Count active non-default filters
   const activeFilterCount = [
+    filters.category !== 'all',
     filters.locationType !== 'all',
     Boolean(filters.fieldOfStudy),
     Boolean(filters.educationLevel),
@@ -76,6 +77,25 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
           <RotateCcw className="w-3 h-3" />
           <span>{language === 'km' ? 'កំណត់ឡើងវិញ' : 'Reset'}</span>
         </button>
+      </div>
+
+      {/* Category Filter */}
+      <div>
+        <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
+          {language === 'km' ? 'ប្រភេទឱកាស' : 'Opportunity Category'}
+        </label>
+        <select
+          value={filters.category}
+          onChange={(e) => setFilters(prev => ({ ...prev, category: e.target.value as OpportunityCategory | 'all' }))}
+          className="w-full bg-slate-50/80 hover:bg-white border border-slate-200 rounded-2xl text-xs py-2 px-3 text-slate-800 font-semibold focus:outline-none focus:border-blue-500 focus:bg-white transition-all cursor-pointer"
+        >
+          <option value="all">{language === 'km' ? 'គ្រប់ប្រភេទទាំងអស់' : 'All Categories'}</option>
+          <option value="internship">{language === 'km' ? 'កម្មសិក្សា (Internship)' : 'Internship'}</option>
+          <option value="scholarship">{language === 'km' ? 'អាហារូបករណ៍ (Scholarship)' : 'Scholarship'}</option>
+          <option value="job">{language === 'km' ? 'ការងារ និងអាជីព (Job / Career)' : 'Job & Career'}</option>
+          <option value="upskilling">{language === 'km' ? 'វគ្គបណ្តុះបណ្តាល (Upskilling)' : 'Upskilling & Bootcamps'}</option>
+          <option value="school_work">{language === 'km' ? 'កិច្ចការសាលា និងស្រាវជ្រាវ' : 'School Work & Research'}</option>
+        </select>
       </div>
 
       {/* Scope: Local vs Overseas */}

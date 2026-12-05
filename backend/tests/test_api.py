@@ -155,4 +155,108 @@ async def test_scraper_sources():
 
         sources = await client.get("/api/v1/scrapers/sources", headers=headers)
         assert sources.status_code == 200
-        assert len(sources.json()) >= 1
+        data = sources.json()
+        assert len(data) >= 10
+        assert any(s.get("source_type") == "social_media" for s in data)
+
+        # Filter sources by category and source_type
+        filtered = await client.get(
+            "/api/v1/scrapers/sources?category=scholarship&source_type=social_media",
+            headers=headers,
+        )
+        assert filtered.status_code == 200
+        for s in filtered.json():
+            assert s["category"] == "scholarship"
+            assert s["source_type"] == "social_media"
+
+
+@pytest.mark.asyncio
+async def test_admin_manual_retrieve_and_add_data():
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        login_res = await client.post(
+            "/api/v1/auth/login",
+            data={"username": "admin@opphub.kh", "password": "password123"}
+        )
+        token = login_res.json()["access_token"]
+        headers = {"Authorization": f"Bearer {token}"}
+
+        # 1. Admin manual retrieve from social media URL (draft mode)
+        retrieve_res = await client.post(
+            "/api/v1/scrapers/retrieve-manual",
+            json={
+                "target_url": "https://t.me/s/cambodiascholarships/9999",
+                "source_type": "social_media",
+                "platform_name": "Telegram",
+                "category": "auto",
+                "location_type": "international",
+                "raw_content": "ASEAN Tech Summer Internship Fellowship 2027\nFully funded internship for CS students.",
+                "auto_publish": False,
+            },
+            headers=headers,
+        )
+        assert retrieve_res.status_code == 200
+        body = retrieve_res.json()
+        assert body["extracted"]["category"] == "internship"
+        assert "Telegram" in body["extracted"]["source_name"]
+
+        # 2. Admin add opportunity data directly
+        create_res = await client.post(
+            "/api/v1/opportunities",
+            json={
+                "title": "Test Centralized Scholarship Program",
+                "organization": "Test Foundation",
+                "category": "scholarship",
+                "location_type": "international",
+                "country": "Japan",
+                "work_format": "on_site",
+                "description": "Centralized test scholarship added by admin.",
+                "source_url": "https://example.org/test-scholarship",
+                "source_name": "Admin Centralized Entry",
+            },
+            headers=headers,
+        )
+        assert create_res.status_code == 200
+        created_id = create_res.json()["id"]
+        assert create_res.json()["is_verified"] is True
+
+        # Clean up created test opportunity
+        del_res = await client.delete(f"/api/v1/opportunities/{created_id}", headers=headers)
+        assert del_res.status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_admin_create_and_delete_user():
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        login_res = await client.post(
+            "/api/v1/auth/login",
+            data={"username": "admin@opphub.kh", "password": "password123"}
+        )
+        token = login_res.json()["access_token"]
+        headers = {"Authorization": f"Bearer {token}"}
+
+        # Create user
+        create_res = await client.post(
+            "/api/v1/auth/users",
+            json={
+                "email": "new_teacher_test@opphub.kh",
+                "password": "securepassword123",
+                "full_name": "Test Faculty User",
+                "role": "teacher",
+                "field_of_study": "Software Engineering",
+            },
+            headers=headers,
+        )
+        assert create_res.status_code == 200
+        uid = create_res.json()["id"]
+        assert create_res.json()["role"] == "teacher"
+
+        # Filter users by teacher role
+        list_res = await client.get("/api/v1/auth/users?role=teacher", headers=headers)
+        assert list_res.status_code == 200
+        assert any(u["id"] == uid for u in list_res.json())
+
+        # Delete created user
+        del_res = await client.delete(f"/api/v1/auth/users/{uid}", headers=headers)
+        assert del_res.status_code == 200

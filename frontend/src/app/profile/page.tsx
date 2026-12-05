@@ -12,6 +12,7 @@ import {
   ArrowLeft,
   ExternalLink,
   Award,
+  Lock,
 } from 'lucide-react';
 import { User, Opportunity } from '@/types';
 import {
@@ -23,6 +24,7 @@ import { Navbar } from '@/components/Navbar';
 import { AlertSettingsModal } from '@/components/AlertSettingsModal';
 
 export default function ProfilePage() {
+  const [authChecked, setAuthChecked] = useState(false);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [fullName, setFullName] = useState('');
   const [fieldOfStudy, setFieldOfStudy] = useState('');
@@ -35,6 +37,7 @@ export default function ProfilePage() {
 
   useEffect(() => {
     const user = getStoredUser();
+    setAuthChecked(true);
     if (user) {
       setCurrentUser(user);
       setFullName(user.full_name || '');
@@ -95,6 +98,47 @@ export default function ProfilePage() {
     })
     .sort((a, b) => b.dynamicMatchScore - a.dynamicMatchScore)
     .slice(0, 3);
+
+  if (!authChecked) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
+        <div className="w-7 h-7 rounded-full border-2 border-blue-600 border-t-transparent animate-spin" />
+      </div>
+    );
+  }
+
+  if (!currentUser) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex flex-col font-sans text-slate-900">
+        <Navbar />
+        <div className="flex-1 flex items-center justify-center p-4">
+          <div className="max-w-md w-full bg-white rounded-3xl border border-slate-200 shadow-xl p-8 text-center space-y-4">
+            <div className="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 border border-blue-200 flex items-center justify-center mx-auto">
+              <Lock className="w-5 h-5" />
+            </div>
+            <h1 className="text-lg font-black text-slate-900">Sign In to View Your Profile</h1>
+            <p className="text-xs text-slate-500 leading-relaxed">
+              Sign in or register an account to manage your skills, academic focus, and personalized opportunity match alerts.
+            </p>
+            <div className="flex gap-2 pt-2">
+              <Link
+                href="/login?redirect=/profile"
+                className="flex-1 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold"
+              >
+                Sign In
+              </Link>
+              <Link
+                href="/"
+                className="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold"
+              >
+                Back to Catalog
+              </Link>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col font-sans text-slate-900">

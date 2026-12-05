@@ -14,21 +14,33 @@ import {
   EyeOff,
   ArrowRight,
   ArrowLeft,
-  Sparkles,
   ShieldCheck,
   GraduationCap,
   Briefcase,
-  Zap,
   Languages,
   CheckCircle2,
   Layers,
-  Bot,
+  Radar,
   Kanban,
   Building2,
   Check,
+  AlertCircle,
 } from 'lucide-react';
-import { loginUser, registerUser, getStoredLanguage, saveStoredLanguage } from '@/services/api';
-import { Language } from '@/types';
+import { loginUser, registerUser, getStoredLanguage, saveStoredLanguage, getStoredUser } from '@/services/api';
+import { Language, UserRole } from '@/types';
+
+function getRoleDestination(role: UserRole): string {
+  switch (role) {
+    case 'admin':
+      return '/admin';
+    case 'staff':
+      return '/staff';
+    case 'teacher':
+      return '/teacher';
+    default:
+      return '/';
+  }
+}
 
 function LoginContent() {
   const router = useRouter();
@@ -37,6 +49,7 @@ function LoginContent() {
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [language, setLanguage] = useState<Language>('en');
+  const [formError, setFormError] = useState<string | null>(null);
 
   // Sign In Form State
   const [email, setEmail] = useState('');
@@ -60,13 +73,21 @@ function LoginContent() {
       document.documentElement.lang = saved;
     }
 
+    const existing = getStoredUser();
+    if (existing) {
+      // Allow switching account if explicitly requested, otherwise prefill info subtly
+    }
+
     const mode = searchParams.get('mode');
     if (mode === 'register') {
       setAuthMode('register');
     }
     const roleParam = searchParams.get('role');
     if (roleParam && ['student', 'teacher', 'staff', 'public'].includes(roleParam)) {
-      setRegisterData(prev => ({ ...prev, role: roleParam as 'student' | 'teacher' | 'staff' | 'public' }));
+      setRegisterData((prev) => ({
+        ...prev,
+        role: roleParam as 'student' | 'teacher' | 'staff' | 'public',
+      }));
     }
   }, [searchParams]);
 
@@ -79,70 +100,50 @@ function LoginContent() {
     }
   };
 
-  // 1-Click Fast Demo Logins
-  const handleDemoLogin = async (demoEmail: string, roleName: string) => {
-    setEmail(demoEmail);
-    setPassword('password123');
-    setLoading(true);
-    try {
-      const res = await loginUser(demoEmail, 'password123');
-      toast.success(
-        language === 'km'
-          ? `បានចូលគណនីជោគជ័យជា ${res.user.full_name}`
-          : `Signed in successfully as ${res.user.full_name}`,
-        {
-          description:
-            language === 'km'
-              ? `សិទ្ធិ៖ ${roleName.toUpperCase()} • គណនីសកម្ម`
-              : `Privileges: ${roleName.toUpperCase()} • Session active`,
-        }
-      );
-      setTimeout(() => {
-        router.push('/');
-      }, 500);
-    } catch {
-      toast.error(
-        language === 'km' ? 'មិនអាចចូលដោយគណនីសាកល្បងបានទេ' : 'Failed to log in with demo account'
-      );
-    } finally {
-      setLoading(false);
-    }
+  const handleModeSwitch = (mode: 'signin' | 'register') => {
+    setFormError(null);
+    setAuthMode(mode);
   };
 
   const handleSignInSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email || !password) {
-      toast.error(
-        language === 'km' ? 'សូមបញ្ចូលអ៊ីមែល និងពាក្យសម្ងាត់' : 'Please enter both email and password'
-      );
+    setFormError(null);
+
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail || !password) {
+      const msg =
+        language === 'km'
+          ? 'សូមបញ្ចូលអាសយដ្ឋានអ៊ីមែល និងពាក្យសម្ងាត់'
+          : 'Please enter both your email address and password.';
+      setFormError(msg);
       return;
     }
 
     setLoading(true);
     try {
-      const res = await loginUser(email, password);
+      const res = await loginUser(trimmedEmail, password);
       toast.success(
-        language === 'km' ? `សូមស្វាគមន៍មកវិញ, ${res.user.full_name}!` : `Welcome back, ${res.user.full_name}!`,
+        language === 'km'
+          ? `សូមស្វាគមន៍មកវិញ, ${res.user.full_name}!`
+          : `Welcome back, ${res.user.full_name}`,
         {
           description:
             language === 'km'
-              ? `បានចូលដោយសិទ្ធិ ${res.user.role.toUpperCase()}`
-              : `Logged in with ${res.user.role.toUpperCase()} privileges.`,
+              ? `បានចូលប្រើដោយតួនាទី ${res.user.role.toUpperCase()}`
+              : `Signed in as ${res.user.role.toUpperCase()}`,
         }
       );
-      setTimeout(() => {
-        router.push('/');
-      }, 500);
-    } catch {
-      toast.error(
-        language === 'km' ? 'អ៊ីមែល ឬពាក្យសម្ងាត់មិនត្រឹមត្រូវទេ' : 'Invalid email or password',
-        {
-          description:
-            language === 'km'
-              ? 'សូមសាកល្បងចុចលើគណនី Demo ខាងលើ ឬពិនិត្យពាក្យសម្ងាត់ឡើងវិញ។'
-              : 'Try the 1-click demo accounts above or check your password.',
-        }
-      );
+      const nextUrl = searchParams.get('redirect') || getRoleDestination(res.user.role);
+      router.push(nextUrl);
+    } catch (err) {
+      const message =
+        err instanceof Error && err.message
+          ? err.message
+          : language === 'km'
+          ? 'អ៊ីមែល ឬពាក្យសម្ងាត់មិនត្រឹមត្រូវទេ'
+          : 'Incorrect email or password';
+      setFormError(message);
+      toast.error(message);
     } finally {
       setLoading(false);
     }
@@ -150,16 +151,25 @@ function LoginContent() {
 
   const handleRegisterSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!registerData.fullName || !registerData.email || !registerData.password) {
-      toast.error(
-        language === 'km' ? 'សូមបំពេញព័ត៌មានចាំបាច់ទាំងអស់' : 'Please complete all required fields'
+    setFormError(null);
+
+    const trimmedName = registerData.fullName.trim();
+    const trimmedEmail = registerData.email.trim();
+
+    if (!trimmedName || !trimmedEmail || !registerData.password) {
+      setFormError(
+        language === 'km'
+          ? 'សូមបំពេញព័ត៌មានចាំបាច់ទាំងអស់'
+          : 'Please complete all required fields.'
       );
       return;
     }
 
     if (registerData.password.length < 6) {
-      toast.error(
-        language === 'km' ? 'ពាក្យសម្ងាត់ត្រូវមានយ៉ាងតិច ៦ តួអក្សរ' : 'Password must be at least 6 characters'
+      setFormError(
+        language === 'km'
+          ? 'ពាក្យសម្ងាត់ត្រូវមានយ៉ាងតិច ៦ តួអក្សរ'
+          : 'Password must be at least 6 characters long.'
       );
       return;
     }
@@ -167,34 +177,53 @@ function LoginContent() {
     setLoading(true);
     try {
       const newUser = await registerUser({
-        full_name: registerData.fullName,
-        email: registerData.email,
+        full_name: trimmedName,
+        email: trimmedEmail,
         password: registerData.password,
         role: registerData.role,
-        field_of_study: registerData.fieldOfStudy,
+        field_of_study: registerData.fieldOfStudy.trim() || undefined,
         education_level: registerData.educationLevel,
       });
-      await loginUser(registerData.email, registerData.password);
+      await loginUser(trimmedEmail, registerData.password);
       toast.success(
-        language === 'km' ? `បានបង្កើតគណនីសម្រាប់ ${newUser.full_name}!` : `Account created for ${newUser.full_name}!`,
+        language === 'km'
+          ? `បានបង្កើតគណនីសម្រាប់ ${newUser.full_name}!`
+          : `Account created for ${newUser.full_name}`,
         {
           description:
             language === 'km'
-              ? 'ប្រវត្តិរូបរបស់អ្នកត្រូវបានរក្សាទុក។ កំពុងប្តូរទៅទំព័រដើម...'
-              : 'Your profile has been saved. Redirecting to catalog...',
+              ? 'ប្រវត្តិរូបរបស់អ្នកត្រូវបានរក្សាទុក។ កំពុងបន្ត...'
+              : 'Your profile is ready. Redirecting to your workspace...',
         }
       );
-      setTimeout(() => {
-        router.push('/');
-      }, 500);
-    } catch {
-      toast.error(
-        language === 'km' ? 'ការចុះឈ្មោះមិនបានសម្រេច។ សូមព្យាយាមម្តងទៀត។' : 'Registration failed. Please try again.'
-      );
+      router.push(getRoleDestination(newUser.role));
+    } catch (err) {
+      const message =
+        err instanceof Error && err.message
+          ? err.message
+          : language === 'km'
+          ? 'ការចុះឈ្មោះមិនបានសម្រេច។ សូមព្យាយាមម្តងទៀត។'
+          : 'Registration failed. Please check your details and try again.';
+      setFormError(message);
+      toast.error(message);
     } finally {
       setLoading(false);
     }
   };
+
+  const passwordStrength = (() => {
+    const pw = registerData.password;
+    if (!pw) return { score: 0, label: '', color: 'bg-slate-200' };
+    let score = 0;
+    if (pw.length >= 6) score += 1;
+    if (pw.length >= 10) score += 1;
+    if (/[A-Z]/.test(pw) && /[0-9]/.test(pw)) score += 1;
+    if (/[^A-Za-z0-9]/.test(pw)) score += 1;
+    if (score <= 1) return { score: 1, label: language === 'km' ? 'ខ្សោយ' : 'Weak', color: 'bg-rose-500' };
+    if (score === 2) return { score: 2, label: language === 'km' ? 'មធ្យម' : 'Fair', color: 'bg-amber-500' };
+    if (score === 3) return { score: 3, label: language === 'km' ? 'ល្អ' : 'Good', color: 'bg-blue-500' };
+    return { score: 4, label: language === 'km' ? 'រឹងមាំ' : 'Strong', color: 'bg-emerald-500' };
+  })();
 
   const rolesConfig = [
     {
@@ -206,29 +235,26 @@ function LoginContent() {
       descKm: 'ដាក់ពាក្យ & តាមដានឱកាស',
       color: 'text-blue-600',
       bgColor: 'bg-blue-50',
-      borderColor: 'border-blue-200',
     },
     {
       id: 'teacher' as const,
       icon: Briefcase,
       labelEn: 'Teacher / Faculty',
       labelKm: 'សាស្ត្រាចារ្យ / គ្រូ',
-      descEn: 'Curate cards & school work',
+      descEn: 'Curate & post school work',
       descKm: 'បង្កើតកាត & កិច្ចការសាលា',
       color: 'text-purple-600',
       bgColor: 'bg-purple-50',
-      borderColor: 'border-purple-200',
     },
     {
       id: 'staff' as const,
       icon: ShieldCheck,
       labelEn: 'Career Staff',
       labelKm: 'មន្ត្រីការងារ',
-      descEn: 'Publish verified postings',
+      descEn: 'Publish verified listings',
       descKm: 'ផ្សព្វផ្សាយឱកាសផ្លូវការ',
       color: 'text-emerald-600',
       bgColor: 'bg-emerald-50',
-      borderColor: 'border-emerald-200',
     },
     {
       id: 'public' as const,
@@ -239,7 +265,6 @@ function LoginContent() {
       descKm: 'ស្វែងរកការងារទូទៅ',
       color: 'text-indigo-600',
       bgColor: 'bg-indigo-50',
-      borderColor: 'border-indigo-200',
     },
   ];
 
@@ -250,12 +275,11 @@ function LoginContent() {
         language === 'km' ? 'font-khmer leading-relaxed' : 'font-sans'
       }`}
     >
-      {/* Top Floating Glass Header */}
-      <header className="sticky top-0 z-40 bg-white/80 backdrop-blur-xl border-b border-slate-200/80 transition-colors">
+      {/* Top Minimal Header */}
+      <header className="sticky top-0 z-40 bg-white/85 backdrop-blur-xl border-b border-slate-200/80">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-          {/* Logo */}
           <Link href="/" className="flex items-center space-x-2.5 group select-none">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-blue-600 via-indigo-600 to-violet-600 flex items-center justify-center text-white shadow-md shadow-blue-500/20 group-hover:scale-105 transition-all">
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-blue-600 via-indigo-600 to-violet-600 flex items-center justify-center text-white shadow-md shadow-blue-500/20 group-hover:scale-105 transition-transform">
               <Globe className="w-4 h-4" />
             </div>
             <div className="flex items-center space-x-1.5">
@@ -268,81 +292,76 @@ function LoginContent() {
             </div>
           </Link>
 
-          {/* Action Links */}
-          <div className="flex items-center space-x-3">
-            {/* Language Switcher */}
+          <div className="flex items-center space-x-2.5">
             <button
+              type="button"
               onClick={toggleLanguage}
-              className="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition-colors inline-flex items-center space-x-1.5 border border-slate-200/60 cursor-pointer"
+              className="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition-colors inline-flex items-center space-x-1.5 border border-slate-200/60"
             >
               <Languages className="w-3.5 h-3.5 text-slate-500" />
               <span>{language === 'en' ? 'ខ្មែរ' : 'EN'}</span>
             </button>
 
-            {/* Back to Catalog */}
             <Link
               href="/"
               className="inline-flex items-center space-x-1.5 text-xs font-bold text-slate-700 hover:text-slate-950 bg-white hover:bg-slate-50 border border-slate-200/80 px-3.5 py-1.5 rounded-xl transition-all shadow-2xs"
             >
               <ArrowLeft className="w-3.5 h-3.5 text-slate-500" />
-              <span>{language === 'km' ? 'ត្រឡប់ទៅកាតាឡុក' : 'Back to Catalog'}</span>
+              <span>{language === 'km' ? 'ត្រឡប់ទៅកាតាឡុក' : 'Explore Catalog'}</span>
             </Link>
           </div>
         </div>
       </header>
 
-      {/* Main Dual-Panel Content */}
-      <main className="flex-1 flex items-center justify-center p-4 sm:p-6 lg:p-8">
-        <div className="w-full max-w-6xl mx-auto rounded-3xl bg-white border border-slate-200/90 shadow-xl overflow-hidden grid grid-cols-1 lg:grid-cols-12 min-h-[640px]">
-          {/* Left Panel: Hero Brand & Ecosystem Showcase (Hidden on small mobile, visible on lg) */}
+      {/* Main Authentication Container */}
+      <main className="flex-1 flex items-center justify-center p-4 sm:p-6 lg:p-10">
+        <div className="w-full max-w-5xl mx-auto rounded-3xl bg-white border border-slate-200/90 shadow-xl shadow-slate-200/50 overflow-hidden grid grid-cols-1 lg:grid-cols-12">
+          {/* Left Showcase Panel */}
           <div className="hidden lg:flex lg:col-span-5 bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 text-white p-8 lg:p-10 flex-col justify-between relative overflow-hidden">
-            {/* Decorative Ambient Radial Lights */}
             <div className="absolute top-0 right-0 -mr-16 -mt-16 w-64 h-64 bg-blue-500/20 rounded-full blur-3xl pointer-events-none" />
             <div className="absolute bottom-0 left-0 -ml-16 -mb-16 w-64 h-64 bg-indigo-500/20 rounded-full blur-3xl pointer-events-none" />
 
-            {/* Top Brand Statement */}
             <div className="relative z-10 space-y-6">
-              <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-white/10 backdrop-blur-md border border-white/15 text-xs font-semibold text-blue-200">
+              <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-white/10 backdrop-blur-md border border-white/15 text-[11px] font-semibold text-blue-200">
                 <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                <span>{language === 'km' ? 'ច្រកទ្វារឱកាសឌីជីថលកម្ពុជា' : 'Cambodia Opportunity Gateway'}</span>
+                <span>{language === 'km' ? 'ប្រព័ន្ធផ្ដល់ឱកាសរួមកម្ពុជា' : 'Centralized Opportunity Gateway'}</span>
               </div>
 
-              <div className="space-y-2">
-                <h2 className="text-2xl lg:text-3xl font-black text-white tracking-tight leading-snug">
+              <div className="space-y-2.5">
+                <h2 className="text-2xl font-black text-white tracking-tight leading-snug">
                   {language === 'km'
-                    ? 'តភ្ជាប់និស្សិតកម្ពុជាជាមួយការងារ & អាហារូបករណ៍ពិភពលោក'
-                    : 'Unlocking Opportunities for Cambodia’s Next Generation'}
+                    ? 'ការងារ កម្មសិក្សា និងអាហារូបករណ៍ក្នុងកន្លែងតែមួយ'
+                    : 'One Gateway for Careers, Internships & Scholarships'}
                 </h2>
                 <p className="text-xs text-slate-300 font-medium leading-relaxed">
                   {language === 'km'
-                    ? 'ប្រព័ន្ធស្រង់ទិន្នន័យស្វ័យប្រវត្តិតាមបទដ្ឋាន robots.txt ធានាភាពត្រឹមត្រូវ និងគ្មានការផ្សាយពាណិជ្ជកម្មក្លែងបន្លំ។'
-                    : 'Direct access to verified tech jobs, digital internships, and fully funded overseas fellowships with automated milestone tracking.'}
+                    ? 'ចូលប្រើប្រាស់ទិន្នន័យឱកាសដែលបានផ្ទៀងផ្ទាត់ពីវេទិកាការងារ សាកលវិទ្យាល័យ និងស្ថានទូតអន្តរជាតិ។'
+                    : 'Sign in with your verified account to apply for positions, curate student cohorts, or manage centralized opportunity pipelines.'}
                 </p>
               </div>
 
-              {/* Feature Highlights */}
               <div className="space-y-3.5 pt-2">
                 {[
                   {
-                    icon: Bot,
-                    titleEn: 'Automated 6-Hour Spider Ingestion',
-                    titleKm: 'ស្រង់ទិន្នន័យស្វ័យប្រវត្តិរៀងរាល់ ៦ ម៉ោង',
-                    descEn: 'From CamHR, BongThom, CADT, and RUPP portals.',
-                    descKm: 'ពីប្រភព CamHR, BongThom, CADT និង RUPP។',
+                    icon: Radar,
+                    titleEn: 'Centralized Multi-Source Aggregation',
+                    titleKm: 'ប្រមូលផ្តុំប្រភពព័ត៌មានចម្រុះ',
+                    descEn: 'Social channels, job portals, embassies, and universities.',
+                    descKm: 'បណ្តាញសង្គម គេហទំព័រការងារ ស្ថានទូត និងសាកលវិទ្យាល័យ។',
                   },
                   {
                     icon: Layers,
-                    titleEn: 'SimHash Anti-Duplicate Deduplication',
-                    titleKm: 'បច្ចេកវិទ្យាកម្ចាត់ទិន្នន័យស្ទួន SimHash AI',
-                    descEn: 'Zero duplicate clutter with 64-bit Hamming hashing.',
-                    descKm: 'កម្ចាត់ការងារស្ទួនទាំងស្រុងដើម្បីសន្សំពេលវេលា។',
+                    titleEn: 'Category & Scope Filtering',
+                    titleKm: 'តម្រងប្រភេទ និងវិសាលភាពច្បាស់លាស់',
+                    descEn: 'Internships, scholarships, careers, upskilling & research.',
+                    descKm: 'កម្មសិក្សា អាហារូបករណ៍ ការងារ វគ្គបណ្តុះបណ្តាល និងស្រាវជ្រាវ។',
                   },
                   {
                     icon: Kanban,
-                    titleEn: 'Interactive Application Pipeline',
-                    titleKm: 'ផ្ទាំងតាមដានដំណាក់កាលពាក្យស្នើសុំ',
-                    descEn: 'Manage from Saved to Interview and Official Offer.',
-                    descKm: 'គ្រប់គ្រងពីការរក្សាទុក រហូតដល់ដំណាក់កាលសម្ភាសន៍។',
+                    titleEn: 'Role-Specific Workspaces',
+                    titleKm: 'ផ្ទាំងការងារតាមតួនាទីនីមួយៗ',
+                    descEn: 'Tailored tools for students, faculty, career staff, and admins.',
+                    descKm: 'ឧបករណ៍ជាក់លាក់សម្រាប់សិស្ស គ្រូ បុគ្គលិក និងអ្នកគ្រប់គ្រង។',
                   },
                 ].map((item, idx) => {
                   const Icon = item.icon;
@@ -355,7 +374,7 @@ function LoginContent() {
                         <p className="font-bold text-white text-xs">
                           {language === 'km' ? item.titleKm : item.titleEn}
                         </p>
-                        <p className="text-[11px] text-slate-400 font-medium">
+                        <p className="text-[11px] text-slate-400 font-medium leading-relaxed">
                           {language === 'km' ? item.descKm : item.descEn}
                         </p>
                       </div>
@@ -365,38 +384,35 @@ function LoginContent() {
               </div>
             </div>
 
-            {/* Bottom Institutional Endorsement */}
-            <div className="relative z-10 pt-6 border-t border-white/10 space-y-3">
+            <div className="relative z-10 pt-6 border-t border-white/10 space-y-2">
               <div className="flex items-center space-x-2 text-[11px] text-slate-300 font-medium">
                 <Building2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                <span>
-                  {language === 'km'
-                    ? 'កិច្ចសហការសិក្សា៖ CADT • RUPP • ITC • MoEYS'
-                    : 'Academic Collaboration: CADT • RUPP • ITC • MoEYS'}
-                </span>
+                <span>CADT • RUPP • ITC • MoEYS Partner Ecosystem</span>
               </div>
-              <p className="text-[11px] text-slate-400 font-mono">
-                Year 5 IT Project Management Capstone • 2026
+              <p className="text-[11px] text-slate-400">
+                {language === 'km'
+                  ? 'ប្រព័ន្ធផ្ទៀងផ្ទាត់សុវត្ថិភាព JWT & Bcrypt'
+                  : 'Protected with JWT Bearer Auth & Bcrypt Hashing'}
               </p>
             </div>
           </div>
 
-          {/* Right Panel: Interactive Authentication Forms */}
+          {/* Right Form Panel */}
           <div className="col-span-1 lg:col-span-7 p-6 sm:p-8 lg:p-10 flex flex-col justify-between">
             <div>
-              {/* Segmented Auth Mode Switcher */}
-              <div className="grid grid-cols-2 p-1.5 bg-slate-100 rounded-2xl border border-slate-200/80 mb-6">
+              {/* Mode Switcher */}
+              <div className="grid grid-cols-2 p-1 bg-slate-100 rounded-2xl border border-slate-200/80 mb-6">
                 <button
                   type="button"
-                  onClick={() => setAuthMode('signin')}
-                  className={`relative py-2.5 text-xs font-bold rounded-xl transition-all duration-200 flex items-center justify-center space-x-2 cursor-pointer ${
-                    authMode === 'signin' ? 'text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                  onClick={() => handleModeSwitch('signin')}
+                  className={`relative py-2.5 text-xs font-bold rounded-xl transition-colors flex items-center justify-center space-x-2 ${
+                    authMode === 'signin' ? 'text-white' : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
                   {authMode === 'signin' && (
                     <motion.div
                       layoutId="auth-tab-pill"
-                      className="absolute inset-0 bg-slate-900 rounded-xl z-0"
+                      className="absolute inset-0 bg-slate-900 rounded-xl z-0 shadow-xs"
                       transition={{ type: 'spring', stiffness: 450, damping: 35 }}
                     />
                   )}
@@ -408,15 +424,15 @@ function LoginContent() {
 
                 <button
                   type="button"
-                  onClick={() => setAuthMode('register')}
-                  className={`relative py-2.5 text-xs font-bold rounded-xl transition-all duration-200 flex items-center justify-center space-x-2 cursor-pointer ${
-                    authMode === 'register' ? 'text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                  onClick={() => handleModeSwitch('register')}
+                  className={`relative py-2.5 text-xs font-bold rounded-xl transition-colors flex items-center justify-center space-x-2 ${
+                    authMode === 'register' ? 'text-white' : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
                   {authMode === 'register' && (
                     <motion.div
                       layoutId="auth-tab-pill"
-                      className="absolute inset-0 bg-slate-900 rounded-xl z-0"
+                      className="absolute inset-0 bg-slate-900 rounded-xl z-0 shadow-xs"
                       transition={{ type: 'spring', stiffness: 450, damping: 35 }}
                     />
                   )}
@@ -427,131 +443,63 @@ function LoginContent() {
                 </button>
               </div>
 
-              {/* Title & Subtitle */}
-              <div className="mb-6">
+              {/* Heading */}
+              <div className="mb-5">
                 <h1 className="text-xl sm:text-2xl font-black text-slate-950 tracking-tight">
                   {authMode === 'signin'
                     ? language === 'km'
                       ? 'ចូលប្រើប្រាស់ OpportunityHub'
-                      : 'Sign in to OpportunityHub'
+                      : 'Sign in to your account'
                     : language === 'km'
-                    ? 'បង្កើតគណនីថ្មីរបស់អ្នក'
-                    : 'Create Your OpportunityHub Account'}
+                    ? 'បង្កើតគណនីថ្មី'
+                    : 'Create your account'}
                 </h1>
                 <p className="text-xs text-slate-500 mt-1">
                   {authMode === 'signin'
                     ? language === 'km'
-                      ? 'ជ្រើសរើសគណនី Demo ខាងក្រោម ឬបញ្ចូលព័ត៌មានគណនីរបស់អ្នក។'
-                      : 'Select a 1-click role demo below or enter your registered credentials.'
+                      ? 'បញ្ចូលអ៊ីមែល និងពាក្យសម្ងាត់របស់អ្នកដើម្បីចូលប្រើប្រាស់។'
+                      : 'Enter your registered email and password to access your workspace.'
                     : language === 'km'
-                    ? 'ជ្រើសរើសតួនាទីរបស់អ្នក និងបំពេញព័ត៌មានដើម្បីចាប់ផ្តើម។'
-                    : 'Select your ecosystem role and profile information to get started.'}
+                    ? 'ជ្រើសរើសតួនាទី និងបំពេញព័ត៌មានប្រវត្តិរូបរបស់អ្នក។'
+                    : 'Choose your role and complete your profile to get started.'}
                 </p>
               </div>
 
-              {/* 1-Click Fast Demo Accounts Strip (Only in Sign In mode) */}
-              {authMode === 'signin' && (
-                <div className="mb-6 p-4 rounded-2xl bg-blue-50/60 border border-blue-200/80 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-slate-900 flex items-center space-x-1.5">
-                      <Sparkles className="w-3.5 h-3.5 text-blue-600" />
-                      <span>
-                        {language === 'km' ? 'ចុចចូលភ្លាមៗ (គណនីសាកល្បង):' : '1-Click Quick Demo Accounts:'}
-                      </span>
-                    </span>
-                    <span className="text-[10px] text-blue-700 font-extrabold bg-white px-2 py-0.5 rounded-full border border-blue-200/80 shadow-2xs">
-                      Evaluator Mode
-                    </span>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-2 text-xs">
-                    {[
-                      {
-                        email: 'student@opphub.kh',
-                        role: 'Student',
-                        name: 'Sokha Chan',
-                        icon: GraduationCap,
-                        color: 'text-blue-600',
-                        bg: 'bg-blue-50',
-                        border: 'hover:border-blue-300',
-                      },
-                      {
-                        email: 'teacher@opphub.kh',
-                        role: 'Teacher',
-                        name: 'Prof. David Kim',
-                        icon: Briefcase,
-                        color: 'text-purple-600',
-                        bg: 'bg-purple-50',
-                        border: 'hover:border-purple-300',
-                      },
-                      {
-                        email: 'staff@opphub.kh',
-                        role: 'Staff',
-                        name: 'Bopha Chea',
-                        icon: Zap,
-                        color: 'text-amber-600',
-                        bg: 'bg-amber-50',
-                        border: 'hover:border-amber-300',
-                      },
-                      {
-                        email: 'admin@opphub.kh',
-                        role: 'Admin',
-                        name: 'System Admin',
-                        icon: ShieldCheck,
-                        color: 'text-emerald-600',
-                        bg: 'bg-emerald-50',
-                        border: 'hover:border-emerald-300',
-                      },
-                    ].map((demo, idx) => {
-                      const Icon = demo.icon;
-                      return (
-                        <button
-                          key={idx}
-                          type="button"
-                          onClick={() => handleDemoLogin(demo.email, demo.role)}
-                          className={`p-2.5 rounded-xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-200/90 ${demo.border} text-[11px] font-bold text-left transition-all shadow-2xs flex items-center space-x-2.5 active:scale-95 cursor-pointer`}
-                        >
-                          <div
-                            className={`w-7 h-7 rounded-lg ${demo.bg} ${demo.color} flex items-center justify-center shrink-0`}
-                          >
-                            <Icon className="w-4 h-4" />
-                          </div>
-                          <div className="truncate">
-                            <p className="leading-tight font-extrabold">{demo.role} Demo</p>
-                            <p className="text-[10px] text-slate-500 font-normal truncate">{demo.name}</p>
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
+              {/* Inline Error Alert */}
+              {formError && (
+                <div className="mb-4 p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold flex items-start space-x-2">
+                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                  <span>{formError}</span>
                 </div>
               )}
 
-              {/* Form Body */}
+              {/* Forms */}
               <AnimatePresence mode="wait">
                 {authMode === 'signin' ? (
-                  /* SIGN IN FORM */
                   <motion.form
                     key="signin-form"
-                    initial={{ opacity: 0, y: 10 }}
+                    initial={{ opacity: 0, y: 8 }}
                     animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -10 }}
+                    exit={{ opacity: 0, y: -8 }}
+                    transition={{ duration: 0.15 }}
                     onSubmit={handleSignInSubmit}
                     className="space-y-4"
                   >
                     <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                      <label htmlFor="signin-email" className="block text-xs font-bold text-slate-700 mb-1.5">
                         {language === 'km' ? 'អាសយដ្ឋានអ៊ីមែល' : 'Email Address'}
                       </label>
                       <div className="relative flex items-center">
-                        <div className="w-8 h-8 rounded-lg bg-slate-100 text-slate-500 flex items-center justify-center absolute left-2 shrink-0">
+                        <div className="w-8 h-8 rounded-lg bg-slate-100 text-slate-500 flex items-center justify-center absolute left-2 pointer-events-none">
                           <Mail className="w-4 h-4" />
                         </div>
                         <input
+                          id="signin-email"
                           type="email"
+                          autoComplete="email"
                           value={email}
                           onChange={(e) => setEmail(e.target.value)}
-                          placeholder="student@opphub.kh"
+                          placeholder="name@institution.edu.kh"
                           className="w-full bg-slate-50 border border-slate-200/90 rounded-2xl pl-12 pr-4 py-2.5 text-xs font-semibold text-slate-900 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all"
                           required
                         />
@@ -559,15 +507,17 @@ function LoginContent() {
                     </div>
 
                     <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                      <label htmlFor="signin-password" className="block text-xs font-bold text-slate-700 mb-1.5">
                         {language === 'km' ? 'ពាក្យសម្ងាត់' : 'Password'}
                       </label>
                       <div className="relative flex items-center">
-                        <div className="w-8 h-8 rounded-lg bg-slate-100 text-slate-500 flex items-center justify-center absolute left-2 shrink-0">
+                        <div className="w-8 h-8 rounded-lg bg-slate-100 text-slate-500 flex items-center justify-center absolute left-2 pointer-events-none">
                           <Lock className="w-4 h-4" />
                         </div>
                         <input
+                          id="signin-password"
                           type={showPassword ? 'text' : 'password'}
+                          autoComplete="current-password"
                           value={password}
                           onChange={(e) => setPassword(e.target.value)}
                           placeholder="••••••••"
@@ -577,8 +527,8 @@ function LoginContent() {
                         <button
                           type="button"
                           onClick={() => setShowPassword(!showPassword)}
-                          className="absolute right-3 text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
-                          title={showPassword ? 'Hide password' : 'Show password'}
+                          className="absolute right-3 text-slate-400 hover:text-slate-600 transition-colors"
+                          aria-label={showPassword ? 'Hide password' : 'Show password'}
                         >
                           {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                         </button>
@@ -594,55 +544,49 @@ function LoginContent() {
                           className="w-3.5 h-3.5 rounded border-slate-300 text-blue-600 focus:ring-0"
                         />
                         <span className="font-medium">
-                          {language === 'km' ? 'ចងចាំគណនីខ្ញុំ' : 'Remember me'}
+                          {language === 'km' ? 'រក្សាការចូលប្រើប្រាស់' : 'Keep me signed in'}
                         </span>
                       </label>
                       <button
                         type="button"
-                        onClick={() =>
-                          toast.info(
-                            language === 'km'
-                              ? 'ពាក្យសម្ងាត់សាកល្បងគឺ: password123'
-                              : 'Default demo password is: password123'
-                          )
-                        }
-                        className="text-blue-600 hover:text-blue-800 font-bold transition-colors cursor-pointer"
+                        onClick={() => handleModeSwitch('register')}
+                        className="text-blue-600 hover:text-blue-800 font-bold transition-colors"
                       >
-                        {language === 'km' ? 'ភ្លេចពាក្យសម្ងាត់?' : 'Forgot password?'}
+                        {language === 'km' ? 'មិនទាន់មានគណនី?' : 'Need an account? Register'}
                       </button>
                     </div>
 
                     <button
                       type="submit"
                       disabled={loading}
-                      className="w-full py-3 bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-600 hover:from-blue-700 hover:to-indigo-700 text-white text-xs font-bold rounded-2xl shadow-md shadow-blue-500/20 hover:shadow-lg hover:shadow-blue-500/30 active:scale-95 transition-all flex items-center justify-center space-x-2 disabled:opacity-50 cursor-pointer"
+                      className="w-full py-3 bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-600 hover:from-blue-700 hover:to-indigo-700 text-white text-xs font-bold rounded-2xl shadow-md shadow-blue-500/20 hover:shadow-lg hover:shadow-blue-500/30 active:scale-[0.99] transition-all flex items-center justify-center space-x-2 disabled:opacity-50"
                     >
                       <span>
                         {loading
                           ? language === 'km'
                             ? 'កំពុងផ្ទៀងផ្ទាត់...'
-                            : 'Authenticating...'
+                            : 'Signing in...'
                           : language === 'km'
-                          ? 'ចូលគណនីឥឡូវនេះ'
-                          : 'Sign In to Account'}
+                          ? 'ចូលគណនី'
+                          : 'Sign In'}
                       </span>
                       <ArrowRight className="w-4 h-4" />
                     </button>
                   </motion.form>
                 ) : (
-                  /* REGISTER / CREATE ACCOUNT FORM */
                   <motion.form
                     key="register-form"
-                    initial={{ opacity: 0, y: 10 }}
+                    initial={{ opacity: 0, y: 8 }}
                     animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -10 }}
+                    exit={{ opacity: 0, y: -8 }}
+                    transition={{ duration: 0.15 }}
                     onSubmit={handleRegisterSubmit}
                     className="space-y-4"
                   >
-                    {/* Visual Role Selector */}
+                    {/* Role Selector */}
                     <div>
                       <label className="block text-xs font-bold text-slate-700 mb-2">
-                        {language === 'km' ? 'ជ្រើសរើសតួនាទីរបស់អ្នក *' : 'Select Your Ecosystem Role *'}
+                        {language === 'km' ? 'ជ្រើសរើសតួនាទី *' : 'Account Role *'}
                       </label>
                       <div className="grid grid-cols-2 gap-2">
                         {rolesConfig.map((r) => {
@@ -653,7 +597,7 @@ function LoginContent() {
                               key={r.id}
                               type="button"
                               onClick={() => setRegisterData((prev) => ({ ...prev, role: r.id }))}
-                              className={`p-2.5 rounded-2xl border text-left transition-all duration-150 flex items-start space-x-2.5 cursor-pointer ${
+                              className={`p-2.5 rounded-2xl border text-left transition-all flex items-start space-x-2.5 ${
                                 isSelected
                                   ? 'bg-blue-50/70 border-blue-500 ring-2 ring-blue-500/10'
                                   : 'bg-slate-50/60 border-slate-200/90 hover:bg-slate-100/60'
@@ -684,15 +628,17 @@ function LoginContent() {
                     {/* Full Name & Email */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
-                        <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                        <label htmlFor="reg-name" className="block text-xs font-bold text-slate-700 mb-1.5">
                           {language === 'km' ? 'ឈ្មោះពេញ *' : 'Full Name *'}
                         </label>
                         <div className="relative flex items-center">
-                          <div className="w-8 h-8 rounded-lg bg-slate-100 text-slate-500 flex items-center justify-center absolute left-2 shrink-0">
+                          <div className="w-8 h-8 rounded-lg bg-slate-100 text-slate-500 flex items-center justify-center absolute left-2 pointer-events-none">
                             <UserIcon className="w-4 h-4" />
                           </div>
                           <input
+                            id="reg-name"
                             type="text"
+                            autoComplete="name"
                             value={registerData.fullName}
                             onChange={(e) =>
                               setRegisterData((prev) => ({ ...prev, fullName: e.target.value }))
@@ -705,20 +651,22 @@ function LoginContent() {
                       </div>
 
                       <div>
-                        <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                        <label htmlFor="reg-email" className="block text-xs font-bold text-slate-700 mb-1.5">
                           {language === 'km' ? 'អាសយដ្ឋានអ៊ីមែល *' : 'Email Address *'}
                         </label>
                         <div className="relative flex items-center">
-                          <div className="w-8 h-8 rounded-lg bg-slate-100 text-slate-500 flex items-center justify-center absolute left-2 shrink-0">
+                          <div className="w-8 h-8 rounded-lg bg-slate-100 text-slate-500 flex items-center justify-center absolute left-2 pointer-events-none">
                             <Mail className="w-4 h-4" />
                           </div>
                           <input
+                            id="reg-email"
                             type="email"
+                            autoComplete="email"
                             value={registerData.email}
                             onChange={(e) =>
                               setRegisterData((prev) => ({ ...prev, email: e.target.value }))
                             }
-                            placeholder="sothea@student.cadt.edu.kh"
+                            placeholder="name@institution.edu.kh"
                             className="w-full bg-slate-50 border border-slate-200/90 rounded-2xl pl-12 pr-3 py-2 text-xs font-semibold text-slate-900 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all"
                             required
                           />
@@ -726,42 +674,61 @@ function LoginContent() {
                       </div>
                     </div>
 
-                    {/* Password */}
+                    {/* Password + Strength Meter */}
                     <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                        {language === 'km' ? 'បង្កើតពាក្យសម្ងាត់ *' : 'Create Password *'}
-                      </label>
+                      <div className="flex items-center justify-between mb-1.5">
+                        <label htmlFor="reg-password" className="block text-xs font-bold text-slate-700">
+                          {language === 'km' ? 'បង្កើតពាក្យសម្ងាត់ *' : 'Password *'}
+                        </label>
+                        {registerData.password && (
+                          <span className="text-[10px] font-bold text-slate-500">
+                            {passwordStrength.label}
+                          </span>
+                        )}
+                      </div>
                       <div className="relative flex items-center">
-                        <div className="w-8 h-8 rounded-lg bg-slate-100 text-slate-500 flex items-center justify-center absolute left-2 shrink-0">
+                        <div className="w-8 h-8 rounded-lg bg-slate-100 text-slate-500 flex items-center justify-center absolute left-2 pointer-events-none">
                           <Lock className="w-4 h-4" />
                         </div>
                         <input
+                          id="reg-password"
                           type={showPassword ? 'text' : 'password'}
+                          autoComplete="new-password"
                           value={registerData.password}
                           onChange={(e) =>
                             setRegisterData((prev) => ({ ...prev, password: e.target.value }))
                           }
-                          placeholder={
-                            language === 'km' ? 'យ៉ាងតិច ៦ តួអក្សរ' : 'Minimum 6 characters'
-                          }
+                          placeholder={language === 'km' ? 'យ៉ាងតិច ៦ តួអក្សរ' : 'Minimum 6 characters'}
                           className="w-full bg-slate-50 border border-slate-200/90 rounded-2xl pl-12 pr-10 py-2 text-xs font-semibold text-slate-900 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all"
                           required
                         />
                         <button
                           type="button"
                           onClick={() => setShowPassword(!showPassword)}
-                          className="absolute right-3 text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
-                          title={showPassword ? 'Hide password' : 'Show password'}
+                          className="absolute right-3 text-slate-400 hover:text-slate-600 transition-colors"
+                          aria-label={showPassword ? 'Hide password' : 'Show password'}
                         >
                           {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                         </button>
                       </div>
+                      {registerData.password && (
+                        <div className="mt-1.5 grid grid-cols-4 gap-1">
+                          {[1, 2, 3, 4].map((step) => (
+                            <div
+                              key={step}
+                              className={`h-1 rounded-full transition-colors ${
+                                passwordStrength.score >= step ? passwordStrength.color : 'bg-slate-200'
+                              }`}
+                            />
+                          ))}
+                        </div>
+                      )}
                     </div>
 
                     {/* Role-Specific Fields */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
-                        <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                        <label htmlFor="reg-field" className="block text-xs font-bold text-slate-700 mb-1.5">
                           {registerData.role === 'student'
                             ? language === 'km'
                               ? 'ជំនាញសិក្សា'
@@ -773,12 +740,13 @@ function LoginContent() {
                             : registerData.role === 'staff'
                             ? language === 'km'
                               ? 'ការិយាល័យ / មជ្ឈមណ្ឌល'
-                              : 'University Career Office'
+                              : 'Career Office / Unit'
                             : language === 'km'
                             ? 'ជំនាញឯកទេស'
                             : 'Specialization'}
                         </label>
                         <input
+                          id="reg-field"
                           type="text"
                           value={registerData.fieldOfStudy}
                           onChange={(e) =>
@@ -796,10 +764,11 @@ function LoginContent() {
                       </div>
 
                       <div>
-                        <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                          {language === 'km' ? 'កម្រិតអប់រំ / បទពិសោធន៍' : 'Education / Experience Level'}
+                        <label htmlFor="reg-edu" className="block text-xs font-bold text-slate-700 mb-1.5">
+                          {language === 'km' ? 'កម្រិតអប់រំ / បទពិសោធន៍' : 'Education / Level'}
                         </label>
                         <select
+                          id="reg-edu"
                           value={registerData.educationLevel}
                           onChange={(e) =>
                             setRegisterData((prev) => ({ ...prev, educationLevel: e.target.value }))
@@ -818,7 +787,7 @@ function LoginContent() {
                     <button
                       type="submit"
                       disabled={loading}
-                      className="w-full py-3 mt-1 bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-600 hover:from-blue-700 hover:to-indigo-700 text-white text-xs font-bold rounded-2xl shadow-md shadow-blue-500/20 hover:shadow-lg hover:shadow-blue-500/30 active:scale-95 transition-all flex items-center justify-center space-x-2 disabled:opacity-50 cursor-pointer"
+                      className="w-full py-3 mt-1 bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-600 hover:from-blue-700 hover:to-indigo-700 text-white text-xs font-bold rounded-2xl shadow-md shadow-blue-500/20 hover:shadow-lg hover:shadow-blue-500/30 active:scale-[0.99] transition-all flex items-center justify-center space-x-2 disabled:opacity-50"
                     >
                       <span>
                         {loading
@@ -826,8 +795,8 @@ function LoginContent() {
                             ? 'កំពុងបង្កើតគណនី...'
                             : 'Creating Account...'
                           : language === 'km'
-                          ? 'បញ្ចប់ការចុះឈ្មោះ'
-                          : 'Complete Registration'}
+                          ? 'បង្កើតគណនីឥឡូវនេះ'
+                          : 'Create Account'}
                       </span>
                       <ArrowRight className="w-4 h-4" />
                     </button>
@@ -836,34 +805,32 @@ function LoginContent() {
               </AnimatePresence>
             </div>
 
-            {/* Sub-card Trust Footnote */}
-            <div className="pt-6 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500 font-medium">
+            {/* Security Footnote */}
+            <div className="pt-5 mt-6 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500 font-medium">
               <span className="flex items-center space-x-1.5">
                 <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-                <span>{language === 'km' ? 'សុវត្ថិភាព TLS / AES-256' : 'TLS / AES-256 Encrypted'}</span>
+                <span>{language === 'km' ? 'សុវត្ថិភាព JWT & Bcrypt' : 'Encrypted Auth Session'}</span>
               </span>
               <span className="text-slate-400">
-                {language === 'km' ? 'ឥតគិតថ្លៃ ១០០% សម្រាប់សិស្ស' : '100% Free for Students'}
+                {language === 'km' ? 'ឥតគិតថ្លៃសម្រាប់សិស្ស និងស្ថាប័ន' : 'Verified Ecosystem Access'}
               </span>
             </div>
           </div>
         </div>
       </main>
 
-      {/* Bottom Legal Footer */}
+      {/* Footer */}
       <footer className="border-t border-slate-200/80 py-4 bg-white/70 backdrop-blur-md">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-2 font-medium">
           <p>
             {language === 'km'
               ? '© ២០២៦ OpportunityHub (OppHub) • ច្រកទ្វារផ្ទៀងផ្ទាត់សុវត្ថិភាព'
-              : '© 2026 OpportunityHub (OppHub) • Secure Authentication Gateway'}
+              : '© 2026 OpportunityHub (OppHub) • Authentication Gateway'}
           </p>
-          <div className="flex items-center space-x-4">
-            <span className="flex items-center space-x-1">
-              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-              <span>{language === 'km' ? 'ប្រព័ន្ធ Spiders សកម្ម ៩៩.៩%' : 'All Systems Operational 99.9%'}</span>
-            </span>
-          </div>
+          <span className="flex items-center space-x-1.5">
+            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+            <span>{language === 'km' ? 'ប្រព័ន្ធដំណើរការប្រក្រតី' : 'All Services Operational'}</span>
+          </span>
         </div>
       </footer>
     </div>

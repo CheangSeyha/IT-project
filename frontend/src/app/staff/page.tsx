@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
 import {
@@ -14,44 +14,112 @@ import {
   ExternalLink,
   Trash2,
   FileCheck2,
+  Search,
+  Lock,
+  Briefcase,
+  GraduationCap,
 } from 'lucide-react';
-import { Opportunity, FilterState } from '@/types';
-import { fetchOpportunities, deleteOpportunity } from '@/services/api';
+import { Opportunity, FilterState, User } from '@/types';
+import { fetchOpportunities, deleteOpportunity, getStoredUser } from '@/services/api';
 import { Navbar } from '@/components/Navbar';
 import { StaffAnalyticsView } from '@/components/StaffAnalyticsView';
 import { StaffPostModal } from '@/components/StaffPostModal';
 
 export default function StaffPage() {
+  const [authChecked, setAuthChecked] = useState(false);
+  const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [activeTab, setActiveTab] = useState<'analytics' | 'postings'>('analytics');
   const [showPostModal, setShowPostModal] = useState(false);
   const [institutionalOpps, setInstitutionalOpps] = useState<Opportunity[]>([]);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState('all');
 
   useEffect(() => {
-    fetchOpportunities({ verifiedOnly: true } as Partial<FilterState> as FilterState)
-      .then(res => {
-        if (res && res.items && res.items.length > 0) {
-          setInstitutionalOpps(res.items.filter(o => o.is_verified));
-        }
-      })
-      .catch(() => {});
+    const user = getStoredUser();
+    setCurrentUser(user);
+    setAuthChecked(true);
+    if (user && (user.role === 'staff' || user.role === 'admin')) {
+      fetchOpportunities({ verifiedOnly: true } as Partial<FilterState> as FilterState)
+        .then((res) => {
+          if (res && res.items) {
+            setInstitutionalOpps(res.items.filter((o) => o.is_verified));
+          }
+        })
+        .catch(() => {});
+    }
   }, []);
 
+  const filteredOpps = useMemo(() => {
+    const q = searchQuery.toLowerCase();
+    return institutionalOpps.filter((o) => {
+      const matchesCat = categoryFilter === 'all' || o.category === categoryFilter;
+      const matchesSearch =
+        !q ||
+        o.title.toLowerCase().includes(q) ||
+        o.organization.toLowerCase().includes(q);
+      return matchesCat && matchesSearch;
+    });
+  }, [institutionalOpps, categoryFilter, searchQuery]);
+
   const handleAddOpportunity = (newOpp: Opportunity) => {
-    setInstitutionalOpps(prev => [newOpp, ...prev]);
+    setInstitutionalOpps((prev) => [newOpp, ...prev]);
     toast.success('Verified Institutional Opportunity Published!', {
-      description: `${newOpp.title} is now broadcasted to students and public search.`,
+      description: `${newOpp.title} is now live in the public catalog.`,
     });
   };
 
   const handleDeletePosting = async (id: number) => {
-    setInstitutionalOpps(prev => prev.filter(o => o.id !== id));
+    setInstitutionalOpps((prev) => prev.filter((o) => o.id !== id));
     try {
       await deleteOpportunity(id);
-      toast.info('Posting deleted from institutional database');
+      toast.success('Posting deleted from database');
     } catch {
-      toast.info('Posting removed locally');
+      toast.error('Failed to delete posting on server');
     }
   };
+
+  if (!authChecked) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
+        <div className="w-7 h-7 rounded-full border-2 border-emerald-600 border-t-transparent animate-spin" />
+      </div>
+    );
+  }
+
+  if (!currentUser || (currentUser.role !== 'staff' && currentUser.role !== 'admin')) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex flex-col font-sans text-slate-900">
+        <Navbar />
+        <div className="flex-1 flex items-center justify-center p-4">
+          <div className="max-w-md w-full bg-white rounded-3xl border border-slate-200 shadow-xl p-8 text-center space-y-4">
+            <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center justify-center mx-auto">
+              <Lock className="w-5 h-5" />
+            </div>
+            <h1 className="text-lg font-black text-slate-900">Career Staff Access Required</h1>
+            <p className="text-xs text-slate-500 leading-relaxed">
+              {currentUser
+                ? `Signed in as ${currentUser.full_name} (${currentUser.role.toUpperCase()}). This portal is restricted to Career Staff and Administrators.`
+                : 'Please sign in with a Career Staff account to post verified opportunities and view engagement analytics.'}
+            </p>
+            <div className="flex gap-2 pt-2">
+              <Link
+                href="/login?redirect=/staff"
+                className="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold"
+              >
+                Sign In
+              </Link>
+              <Link
+                href="/"
+                className="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold"
+              >
+                Back to Catalog
+              </Link>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col font-sans text-slate-900">
@@ -74,16 +142,15 @@ export default function StaffPage() {
                 </div>
                 <h1 className="text-xl font-black text-slate-900 tracking-tight">Career Officer Portal</h1>
                 <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold uppercase">
-                  Staff Role
+                  {currentUser.role}
                 </span>
               </div>
               <p className="text-xs text-slate-500 mt-0.5">
-                Post verified institutional opportunities and monitor live student engagement metrics and search analytics.
+                Publish verified institutional listings and monitor student engagement metrics.
               </p>
             </div>
           </div>
 
-          {/* Action Button: Post Verified Opportunity */}
           <button
             onClick={() => setShowPostModal(true)}
             className="px-4 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white rounded-xl text-xs font-bold shadow-md shadow-emerald-600/20 flex items-center space-x-2 transition-all self-start sm:self-auto"
@@ -91,6 +158,40 @@ export default function StaffPage() {
             <Plus className="w-4 h-4" />
             <span>Post Verified Opportunity</span>
           </button>
+        </div>
+
+        {/* Summary KPI Strip */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-2xs">
+            <span className="text-[11px] font-semibold text-slate-500 block">Verified Postings</span>
+            <span className="text-xl font-black text-emerald-700 mt-0.5 block">
+              {institutionalOpps.length}
+            </span>
+          </div>
+          <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-2xs">
+            <span className="text-[11px] font-semibold text-slate-500 flex items-center space-x-1">
+              <Briefcase className="w-3 h-3 text-blue-600" />
+              <span>Jobs & Internships</span>
+            </span>
+            <span className="text-xl font-black text-slate-900 mt-0.5 block">
+              {institutionalOpps.filter((o) => o.category === 'job' || o.category === 'internship').length}
+            </span>
+          </div>
+          <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-2xs">
+            <span className="text-[11px] font-semibold text-slate-500 flex items-center space-x-1">
+              <GraduationCap className="w-3 h-3 text-amber-600" />
+              <span>Scholarships</span>
+            </span>
+            <span className="text-xl font-black text-slate-900 mt-0.5 block">
+              {institutionalOpps.filter((o) => o.category === 'scholarship').length}
+            </span>
+          </div>
+          <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-2xs">
+            <span className="text-[11px] font-semibold text-slate-500 block">Upskilling & Workshops</span>
+            <span className="text-xl font-black text-slate-900 mt-0.5 block">
+              {institutionalOpps.filter((o) => o.category === 'upskilling').length}
+            </span>
+          </div>
         </div>
 
         {/* Tab Navigation */}
@@ -122,24 +223,58 @@ export default function StaffPage() {
 
         {/* Tab Content */}
         {activeTab === 'analytics' ? (
-          <div>
-            <StaffAnalyticsView />
-          </div>
+          <StaffAnalyticsView />
         ) : (
           <div className="space-y-4">
             <div className="bg-white rounded-3xl border border-slate-200/90 shadow-2xs overflow-hidden">
-              <div className="p-5 border-b border-slate-100 flex items-center justify-between">
-                <div>
-                  <h3 className="text-sm font-bold text-slate-900">Institutional Postings</h3>
-                  <p className="text-[11px] text-slate-500">Official career, internship, and scholarship listings</p>
+              <div className="p-5 border-b border-slate-100 space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                  <div>
+                    <h3 className="text-sm font-bold text-slate-900">Institutional Postings</h3>
+                    <p className="text-[11px] text-slate-500">
+                      Official career, internship, and scholarship listings
+                    </p>
+                  </div>
+                  <div className="flex items-center space-x-2 w-full sm:w-72 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs">
+                    <Search className="w-3.5 h-3.5 text-slate-400" />
+                    <input
+                      type="text"
+                      placeholder="Search verified postings..."
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      className="bg-transparent text-slate-800 focus:outline-none w-full"
+                    />
+                  </div>
                 </div>
-                <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200">
-                  {institutionalOpps.length} Verified
-                </span>
+
+                {/* Category Filter Pills */}
+                <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                  {[
+                    { id: 'all', label: 'All' },
+                    { id: 'internship', label: 'Internship' },
+                    { id: 'scholarship', label: 'Scholarship' },
+                    { id: 'job', label: 'Job / Career' },
+                    { id: 'upskilling', label: 'Upskilling' },
+                    { id: 'school_work', label: 'School Work' },
+                  ].map((cat) => (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      onClick={() => setCategoryFilter(cat.id)}
+                      className={`px-3 py-1 rounded-xl text-xs font-bold transition-colors ${
+                        categoryFilter === cat.id
+                          ? 'bg-slate-900 text-white'
+                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                      }`}
+                    >
+                      {cat.label}
+                    </button>
+                  ))}
+                </div>
               </div>
 
               <div className="divide-y divide-slate-100 text-xs">
-                {institutionalOpps.map(opp => (
+                {filteredOpps.map((opp) => (
                   <div
                     key={opp.id}
                     className="p-4 hover:bg-slate-50/80 transition-colors flex flex-col md:flex-row md:items-center justify-between gap-3"
@@ -147,7 +282,7 @@ export default function StaffPage() {
                     <div className="space-y-1">
                       <div className="flex items-center space-x-2">
                         <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-md bg-blue-50 text-blue-700">
-                          {opp.category}
+                          {opp.category.replace('_', ' ')}
                         </span>
                         <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 flex items-center space-x-1">
                           <ShieldCheck className="w-3 h-3" />
@@ -195,9 +330,9 @@ export default function StaffPage() {
                   </div>
                 ))}
 
-                {institutionalOpps.length === 0 && (
+                {filteredOpps.length === 0 && (
                   <div className="p-8 text-center text-slate-400">
-                    No institutional opportunities posted yet. Click &quot;Post Verified Opportunity&quot; to publish one.
+                    No matching verified postings found.
                   </div>
                 )}
               </div>

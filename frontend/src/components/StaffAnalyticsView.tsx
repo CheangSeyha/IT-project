@@ -32,6 +32,7 @@ export const StaffAnalyticsView: React.FC = () => {
     job: 0,
     internship: 0,
     upskilling: 0,
+    school_work: 0,
   };
 
   if (loading) {
@@ -162,6 +163,16 @@ export const StaffAnalyticsView: React.FC = () => {
               </div>
               <div className="w-full bg-gray-100 h-2.5 rounded-full overflow-hidden">
                 <div className="bg-emerald-600 h-full rounded-full" style={{ width: `${categoryDist.upskilling ?? 0}%` }}></div>
+              </div>
+            </div>
+
+            <div>
+              <div className="flex justify-between font-semibold text-gray-700 mb-1">
+                <span>School Work & Faculty Research</span>
+                <span>{categoryDist.school_work ?? 0}%</span>
+              </div>
+              <div className="w-full bg-gray-100 h-2.5 rounded-full overflow-hidden">
+                <div className="bg-indigo-600 h-full rounded-full" style={{ width: `${categoryDist.school_work ?? 0}%` }}></div>
               </div>
             </div>
           </div>

@@ -17,12 +17,25 @@ export const AddSourceModal: React.FC<AddSourceModalProps> = ({
 }) => {
   const [name, setName] = useState('');
   const [targetUrl, setTargetUrl] = useState('');
-  const [category, setCategory] = useState('job');
+  const [sourceType, setSourceType] = useState('social_media');
+  const [platformName, setPlatformName] = useState('Facebook');
+  const [category, setCategory] = useState('internship');
   const [locationType, setLocationType] = useState('local');
   const [scheduleInterval, setScheduleInterval] = useState('Every 6 hours');
+  const [description, setDescription] = useState('');
   const [success, setSuccess] = useState(false);
 
   if (!isOpen) return null;
+
+  const handleSourceTypeChange = (val: string) => {
+    setSourceType(val);
+    if (val === 'social_media') setPlatformName('Facebook');
+    else if (val === 'job_platform') setPlatformName('CamHR');
+    else if (val === 'scholarship_portal') setPlatformName('Chevening UK');
+    else if (val === 'university') setPlatformName('CADT');
+    else if (val === 'government') setPlatformName('MoEYS Cambodia');
+    else setPlatformName('Web Portal');
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -30,10 +43,13 @@ export const AddSourceModal: React.FC<AddSourceModalProps> = ({
       id: Date.now(),
       name,
       target_url: targetUrl,
+      source_type: sourceType,
+      platform_name: platformName,
       category,
       location_type: locationType,
       schedule_interval: scheduleInterval,
-      last_run_at: 'Pending',
+      description: description || undefined,
+      last_run_at: undefined,
       status: 'active',
       items_scraped_total: 0,
       successRate: 100.0,
@@ -43,73 +59,112 @@ export const AddSourceModal: React.FC<AddSourceModalProps> = ({
     setSuccess(true);
     setTimeout(() => {
       setSuccess(false);
+      setName('');
+      setTargetUrl('');
+      setDescription('');
       onClose();
-    }, 1000);
+    }, 600);
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150">
-      <div className="bg-white rounded-3xl max-w-md w-full shadow-2xl border border-gray-100 overflow-hidden">
-        <div className="p-5 border-b border-gray-100 flex items-center justify-between bg-purple-50/50">
-          <div className="flex items-center space-x-2">
-            <div className="p-2 rounded-xl bg-purple-100 text-purple-700">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+      <div className="bg-white rounded-3xl max-w-lg w-full shadow-2xl border border-slate-200/80 overflow-hidden max-h-[90vh] overflow-y-auto">
+        <div className="p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/80 sticky top-0 z-10">
+          <div className="flex items-center space-x-2.5">
+            <div className="p-2 rounded-xl bg-blue-100 text-blue-700">
               <Server className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-sm font-bold text-gray-900">Add New Scraper Target URL</h3>
-              <p className="text-[11px] text-gray-500">Configure automated crawler spider endpoint</p>
+              <h3 className="text-sm font-bold text-slate-900">Register Centralized Source</h3>
+              <p className="text-[11px] text-slate-500">
+                Add a social media channel, job platform, scholarship gateway, or university feed
+              </p>
             </div>
           </div>
-          <button onClick={onClose} className="p-1 rounded-lg text-gray-400 hover:text-gray-700">
-            <X className="w-5 h-5" />
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
+          >
+            <X className="w-4 h-4" />
           </button>
         </div>
 
         <form onSubmit={handleSubmit} className="p-5 space-y-4 text-xs">
           <div>
-            <label className="block font-bold text-gray-700 mb-1">Target Portal / Source Name *</label>
+            <label className="block font-bold text-slate-700 mb-1">Source / Channel Name *</label>
             <input
               type="text"
               required
-              placeholder="e.g. Ministry of Foreign Affairs Scholarships"
+              placeholder="e.g. Cambodia Tech Internships Telegram, Jobify Cambodia"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-purple-500"
+              className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs focus:outline-none focus:bg-white focus:border-blue-500"
             />
           </div>
 
           <div>
-            <label className="block font-bold text-gray-700 mb-1">Listing URL / Sitemap / RSS *</label>
+            <label className="block font-bold text-slate-700 mb-1">Source URL / Page / Feed *</label>
             <input
               type="url"
               required
-              placeholder="https://example.gov.kh/announcements"
+              placeholder="https://t.me/... or https://facebook.com/... or https://jobify.works/jobs"
               value={targetUrl}
               onChange={(e) => setTargetUrl(e.target.value)}
-              className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-purple-500"
+              className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs focus:outline-none focus:bg-white focus:border-blue-500"
             />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block font-bold text-gray-700 mb-1">Category</label>
+              <label className="block font-bold text-slate-700 mb-1">Source Type</label>
               <select
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-                className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-purple-500"
+                value={sourceType}
+                onChange={(e) => handleSourceTypeChange(e.target.value)}
+                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:bg-white focus:border-blue-500"
               >
-                <option value="job">Jobs</option>
-                <option value="internship">Internships</option>
-                <option value="scholarship">Scholarships</option>
-                <option value="upskilling">Upskilling</option>
+                <option value="social_media">Social Media (FB, TG, LinkedIn)</option>
+                <option value="job_platform">Job / Career Platform</option>
+                <option value="scholarship_portal">Scholarship Portal</option>
+                <option value="university">University / Center</option>
+                <option value="government">Government / Embassy</option>
+                <option value="web_rss">Web / RSS Feed</option>
               </select>
             </div>
             <div>
-              <label className="block font-bold text-gray-700 mb-1">Scope</label>
+              <label className="block font-bold text-slate-700 mb-1">Platform Name</label>
+              <input
+                type="text"
+                required
+                placeholder="e.g. Facebook, Telegram, CamHR"
+                value={platformName}
+                onChange={(e) => setPlatformName(e.target.value)}
+                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:bg-white focus:border-blue-500"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block font-bold text-slate-700 mb-1">Primary Category</label>
+              <select
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:bg-white focus:border-blue-500"
+              >
+                <option value="job">Job / Career</option>
+                <option value="internship">Internship</option>
+                <option value="scholarship">Scholarship</option>
+                <option value="upskilling">Upskilling / Bootcamp</option>
+                <option value="school_work">School Work / Research</option>
+              </select>
+            </div>
+            <div>
+              <label className="block font-bold text-slate-700 mb-1">Geographic Scope</label>
               <select
                 value={locationType}
                 onChange={(e) => setLocationType(e.target.value)}
-                className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-purple-500"
+                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:bg-white focus:border-blue-500"
               >
                 <option value="local">Local (Cambodia)</option>
                 <option value="international">International (Overseas)</option>
@@ -118,12 +173,13 @@ export const AddSourceModal: React.FC<AddSourceModalProps> = ({
           </div>
 
           <div>
-            <label className="block font-bold text-gray-700 mb-1">Automated Crawl Frequency</label>
+            <label className="block font-bold text-slate-700 mb-1">Sync / Retrieval Schedule</label>
             <select
               value={scheduleInterval}
               onChange={(e) => setScheduleInterval(e.target.value)}
-              className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-purple-500"
+              className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:bg-white focus:border-blue-500"
             >
+              <option value="Manual Only">Manual Retrieval Only</option>
               <option value="Every 3 hours">Every 3 hours</option>
               <option value="Every 6 hours">Every 6 hours</option>
               <option value="Daily">Daily (Every 24 hours)</option>
@@ -131,31 +187,38 @@ export const AddSourceModal: React.FC<AddSourceModalProps> = ({
             </select>
           </div>
 
-          <div className="p-3 bg-amber-50/70 border border-amber-200/70 rounded-xl text-[11px] text-amber-900 leading-relaxed">
-            <strong>Compliance Check:</strong> Crawler will automatically parse and respect <code>robots.txt</code> and throttle request rates to 1 req/sec.
+          <div>
+            <label className="block font-bold text-slate-700 mb-1">Research Notes / Description</label>
+            <textarea
+              rows={2}
+              placeholder="What opportunities does this source cover?"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs focus:outline-none focus:bg-white focus:border-blue-500"
+            />
           </div>
 
-          <div className="pt-4 border-t border-gray-100 flex items-center justify-between">
+          <div className="pt-4 border-t border-slate-100 flex items-center justify-between">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 text-xs font-semibold rounded-xl text-gray-600 hover:bg-gray-100"
+              className="px-4 py-2 text-xs font-semibold rounded-xl text-slate-600 hover:bg-slate-100"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="px-5 py-2 text-xs font-semibold rounded-xl bg-purple-600 text-white hover:bg-purple-700 flex items-center space-x-1.5 shadow-md shadow-purple-600/20"
+              className="px-5 py-2 text-xs font-bold rounded-xl bg-blue-600 text-white hover:bg-blue-700 flex items-center space-x-1.5 shadow-sm"
             >
               {success ? (
                 <>
                   <Check className="w-4 h-4 text-white" />
-                  <span>Target Added!</span>
+                  <span>Source Added!</span>
                 </>
               ) : (
                 <>
                   <Plus className="w-4 h-4 text-white" />
-                  <span>Register Scraper</span>
+                  <span>Save Centralized Source</span>
                 </>
               )}
             </button>
