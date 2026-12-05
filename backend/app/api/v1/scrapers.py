@@ -5,8 +5,8 @@ import re
 import asyncio
 import requests
 from bs4 import BeautifulSoup
-from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import select, func, or_, and_
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import select, func, update, or_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
@@ -203,31 +203,37 @@ async def ensure_name_free(db: AsyncSession, name: str, source_id: int | None = 
 
 @router.get("/sources", response_model=List[ScraperSourceResponse])
 async def list_scraper_sources(
-    category: Optional[str] = Query(None, description="Filter by opportunity category"),
-    source_type: Optional[str] = Query(None, description="Filter by source platform type"),
-    q: Optional[str] = Query(None, description="Search keyword"),
+    category: Optional[str] = None,
+    source_type: Optional[str] = None,
+    q: Optional[str] = None,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(require_role([UserRole.ADMIN])),
 ):
     query = select(ScraperSource)
-    conditions = []
     if category and category != "all":
-        conditions.append(ScraperSource.category == category)
+        query = query.where(ScraperSource.category == category)
     if source_type and source_type != "all":
-        conditions.append(ScraperSource.source_type == source_type)
+        query = query.where(ScraperSource.source_type == source_type)
     if q:
-        conditions.append(
-            or_(
-                ScraperSource.name.ilike(f"%{q}%"),
-                ScraperSource.target_url.ilike(f"%{q}%"),
-                ScraperSource.platform_name.ilike(f"%{q}%"),
-            )
-        )
-    if conditions:
-        query = query.where(and_(*conditions))
-    query = query.order_by(ScraperSource.id.asc())
-    res = await db.execute(query)
-    return res.scalars().all()
+        query = query.where(ScraperSource.name.ilike(f"%{q}%"))
+    res = await db.execute(query.order_by(ScraperSource.id.asc()))
+    sources = res.scalars().all()
+    # Counted by source id, so renaming a source keeps its history.
+    runs = dict((await db.execute(
+        select(ScraperLog.scraper_source_id, func.count(ScraperLog.id)).group_by(ScraperLog.scraper_source_id)
+    )).all())
+    ok = dict((await db.execute(
+        select(ScraperLog.scraper_source_id, func.count(ScraperLog.id))
+        .where(ScraperLog.status == "SUCCESS")
+        .group_by(ScraperLog.scraper_source_id)
+    )).all())
+    out = []
+    for src in sources:
+        resp = ScraperSourceResponse.model_validate(src)
+        resp.runs = runs.get(src.id, 0)
+        resp.success_rate = round(100 * ok.get(src.id, 0) / resp.runs, 1) if resp.runs else None
+        out.append(resp)
+    return out
 
 
 @router.post("/sources", response_model=ScraperSourceResponse)
@@ -236,18 +242,23 @@ async def create_scraper_source(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(require_role([UserRole.ADMIN])),
 ):
-    inferred_type, inferred_platform = _infer_platform(
-        source_in.target_url, source_in.source_type, source_in.platform_name
-    )
+    try:
+        validate_source_settings(source_in.target_url, source_in.parser, source_in.detail_link_pattern, source_in.max_items)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    await ensure_name_free(db, source_in.name)
     source = ScraperSource(
         name=source_in.name,
         target_url=source_in.target_url,
-        source_type=source_in.source_type or inferred_type,
-        platform_name=source_in.platform_name or inferred_platform,
+        source_type=source_in.source_type,
+        platform_name=source_in.platform_name,
+        description=source_in.description,
         category=source_in.category,
         location_type=source_in.location_type,
         schedule_interval=source_in.schedule_interval,
-        description=source_in.description,
+        parser=source_in.parser,
+        detail_link_pattern=source_in.detail_link_pattern or None,
+        max_items=source_in.max_items,
         status=ScraperStatus.ACTIVE,
         items_scraped_total=0,
     )
@@ -257,20 +268,28 @@ async def create_scraper_source(
     return source
 
 
-@router.patch("/sources/{source_id}", response_model=ScraperSourceResponse)
+@router.put("/sources/{source_id}", response_model=ScraperSourceResponse)
 async def update_scraper_source(
     source_id: int,
     source_in: ScraperSourceUpdate,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(require_role([UserRole.ADMIN])),
 ):
-    res = await db.execute(select(ScraperSource).where(ScraperSource.id == source_id))
-    source = res.scalars().first()
+    source = await db.get(ScraperSource, source_id)
     if not source:
         raise HTTPException(status_code=404, detail="Scraper source not found")
-
-    for field, val in source_in.dict(exclude_unset=True).items():
-        setattr(source, field, val)
+    changes = source_in.model_dump(exclude_unset=True)
+    merged = {k: changes.get(k, getattr(source, k)) for k in ("target_url", "parser", "detail_link_pattern", "max_items")}
+    try:
+        validate_source_settings(merged["target_url"], merged["parser"], merged["detail_link_pattern"], merged["max_items"])
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    if "name" in changes:
+        await ensure_name_free(db, changes["name"], source.id)
+    if "detail_link_pattern" in changes:
+        changes["detail_link_pattern"] = changes["detail_link_pattern"] or None  # "" clears it
+    for key, value in changes.items():
+        setattr(source, key, value)
     await db.commit()
     await db.refresh(source)
     return source
@@ -366,6 +385,8 @@ async def retrieve_source_manually(
     )
 
 
+
+
 @router.post("/sources/{source_id}/run", response_model=ScraperLogResponse)
 async def trigger_scraper(
     source_id: int,
@@ -378,57 +399,7 @@ async def trigger_scraper(
     source = res.scalars().first()
     if not source:
         raise HTTPException(status_code=404, detail="Scraper source not found")
-
-    now = datetime.utcnow()
-    meta = await asyncio.to_thread(_fetch_html_metadata, source.target_url)
-
-    req_stub = ManualRetrieveRequest(
-        target_url=source.target_url,
-        source_type=source.source_type,
-        platform_name=source.platform_name,
-        category=source.category if source.category != "all" else None,
-        location_type=source.location_type,
-        raw_content=source.description,
-    )
-    extracted = _build_extracted_item(req_stub, meta)
-    existing = await _check_duplicate(db, extracted.title, extracted.source_url)
-
-    new_items = 0
-    duplicates = 1 if existing else 0
-    if not existing:
-        new_opp = Opportunity(
-            title=extracted.title,
-            organization=source.platform_name or extracted.organization,
-            category=OpportunityCategory(source.category if source.category in CATEGORY_KEYWORDS else extracted.category),
-            location_type=LocationType(source.location_type if source.location_type in ("local", "international") else "local"),
-            country=extracted.country,
-            province_city=extracted.province_city,
-            work_format=WorkFormat(extracted.work_format),
-            description=source.description or extracted.description,
-            skills=extracted.skills,
-            deadline=now + timedelta(days=30),
-            source_url=source.target_url,
-            source_name=f"{source.platform_name} ({source.name})",
-            is_verified=False,
-        )
-        db.add(new_opp)
-        new_items = 1
-
-    log = ScraperLog(
-        source_name=f"{source.name} [{source.platform_name}]",
-        started_at=now,
-        finished_at=now,
-        status="SUCCESS",
-        items_found=1,
-        new_items=new_items,
-        duplicates=duplicates,
-    )
-    db.add(log)
-    source.last_run_at = now
-    source.items_scraped_total += new_items
-    await db.commit()
-    await db.refresh(log)
-    return log
+    return await run_source(db, source, fetcher)
 
 
 @router.get("/logs", response_model=List[ScraperLogResponse])
@@ -436,7 +407,7 @@ async def list_scraper_logs(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(require_role([UserRole.ADMIN])),
 ):
-    res = await db.execute(select(ScraperLog).order_by(ScraperLog.started_at.desc()).limit(30))
+    res = await db.execute(select(ScraperLog).order_by(ScraperLog.started_at.desc()).limit(20))
     return res.scalars().all()
 
 

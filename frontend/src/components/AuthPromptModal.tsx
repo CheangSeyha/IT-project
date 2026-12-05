@@ -4,6 +4,7 @@ import React from 'react';
 import Link from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Opportunity } from '@/types';
+import { categoryLabel, useLanguage } from '@/lib/i18n';
 import {
   X,
   GraduationCap,

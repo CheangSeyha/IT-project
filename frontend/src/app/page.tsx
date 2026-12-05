@@ -10,6 +10,7 @@ import {
   fetchOpportunities,
   fetchCategoryCounts,
   getStoredUser,
+  getStoredLanguage,
   fetchTrackedApplications,
   fetchBookmarks,
   updateApplicationTracker,
@@ -134,9 +135,9 @@ export default function HomePage() {
     }
 
     fetchCategoryCounts().then(counts => {
-      if (counts) setDbCategoryCounts(counts);
+      if (counts) setCategoryCounts(counts);
     });
-  }, []);
+  }, [setLanguage]);
 
   // Fetch the signed-in user's applications and bookmarks (all of them, not just this page's)
   useEffect(() => {

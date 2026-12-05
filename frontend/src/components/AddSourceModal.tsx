@@ -32,210 +32,171 @@ const inputClass = 'w-full bg-white border border-gray-200 rounded-xl px-3 py-2 
 export const AddSourceModal: React.FC<AddSourceModalProps> = ({ isOpen, onClose, onAddSource }) => {
   const [name, setName] = useState('');
   const [targetUrl, setTargetUrl] = useState('');
-  const [sourceType, setSourceType] = useState('social_media');
-  const [platformName, setPlatformName] = useState('Facebook');
-  const [category, setCategory] = useState('internship');
+  const [category, setCategory] = useState('job');
   const [locationType, setLocationType] = useState('local');
   const [scheduleInterval, setScheduleInterval] = useState('Every 6 hours');
-  const [description, setDescription] = useState('');
-  const [success, setSuccess] = useState(false);
+  const [parser, setParser] = useState<ScraperParser>('auto');
+  const [detailLinkPattern, setDetailLinkPattern] = useState('');
+  const [maxItems, setMaxItems] = useState(20);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const { t, language } = useLanguage();
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setName('');
+    setTargetUrl('');
+    setCategory('job');
+    setLocationType('local');
+    setScheduleInterval('Every 6 hours');
+    setParser('auto');
+    setDetailLinkPattern('');
+    setMaxItems(20);
+    setError('');
+    setSaving(false);
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
-  const handleSourceTypeChange = (val: string) => {
-    setSourceType(val);
-    if (val === 'social_media') setPlatformName('Facebook');
-    else if (val === 'job_platform') setPlatformName('CamHR');
-    else if (val === 'scholarship_portal') setPlatformName('Chevening UK');
-    else if (val === 'university') setPlatformName('CADT');
-    else if (val === 'government') setPlatformName('MoEYS Cambodia');
-    else setPlatformName('Web Portal');
-  };
-
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const newSrc: ScraperSource = {
-      id: Date.now(),
-      name,
-      target_url: targetUrl,
-      source_type: sourceType,
-      platform_name: platformName,
-      category,
-      location_type: locationType,
-      schedule_interval: scheduleInterval,
-      description: description || undefined,
-      last_run_at: undefined,
-      status: 'active',
-      items_scraped_total: 0,
-      successRate: 100.0,
-    };
-
-    onAddSource(newSrc);
-    setSuccess(true);
-    setTimeout(() => {
-      setSuccess(false);
-      setName('');
-      setTargetUrl('');
-      setDescription('');
+    setSaving(true);
+    setError('');
+    try {
+      await onAddSource({
+        name,
+        target_url: targetUrl,
+        category,
+        location_type: locationType,
+        schedule_interval: scheduleInterval,
+        parser,
+        detail_link_pattern: parser === 'rss' ? null : detailLinkPattern.trim() || null,
+        max_items: maxItems,
+      });
       onClose();
-    }, 600);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('Could not save this source.', 'មិនអាចរក្សាទុកប្រភពនេះបានទេ។'));
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
-      <div className="bg-white rounded-3xl max-w-lg w-full shadow-2xl border border-slate-200/80 overflow-hidden max-h-[90vh] overflow-y-auto">
-        <div className="p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/80 sticky top-0 z-10">
-          <div className="flex items-center space-x-2.5">
-            <div className="p-2 rounded-xl bg-blue-100 text-blue-700">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150">
+      <div className="bg-white rounded-3xl max-w-md w-full max-h-[90vh] overflow-y-auto shadow-2xl border border-gray-100">
+        <div className="p-5 border-b border-gray-100 flex items-center justify-between bg-purple-50/50">
+          <div className="flex items-center space-x-2">
+            <div className="p-2 rounded-xl bg-purple-100 text-purple-700">
               <Server className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-sm font-bold text-slate-900">Register Centralized Source</h3>
-              <p className="text-[11px] text-slate-500">
-                Add a social media channel, job platform, scholarship gateway, or university feed
-              </p>
+              <h3 className="text-sm font-bold text-gray-900">{t('Add New Crawler Source', 'បន្ថែមប្រភពប្រមូលទិន្នន័យថ្មី')}</h3>
+              <p className="text-[0.75rem] text-gray-500">{t('A feed or job page the crawler reads on a schedule', 'Feed ឬទំព័រការងារដែលម៉ាស៊ីនប្រមូលអានតាមកាលវិភាគ')}</p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
-          >
-            <X className="w-4 h-4" />
+          <button onClick={onClose} className="p-1 rounded-lg text-gray-400 hover:text-gray-700" aria-label={t('Close', 'បិទ')}>
+            <X className="w-5 h-5" />
           </button>
         </div>
 
         <form onSubmit={handleSubmit} className="p-5 space-y-4 text-xs">
           <div>
-            <label className="block font-bold text-slate-700 mb-1">Source / Channel Name *</label>
-            <input
-              type="text"
-              required
-              placeholder="e.g. Cambodia Tech Internships Telegram, Jobify Cambodia"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs focus:outline-none focus:bg-white focus:border-blue-500"
-            />
+            <label htmlFor="src-name" className="block font-bold text-gray-700 mb-1">{t('Source Name *', 'ឈ្មោះប្រភព *')}</label>
+            <input id="src-name" type="text" required placeholder={t('e.g. Ministry Scholarships Board', 'ឧ. ក្រុមប្រឹក្សាអាហារូបករណ៍ក្រសួង')}
+              value={name} onChange={(e) => setName(e.target.value)} className={inputClass} />
           </div>
 
           <div>
-            <label className="block font-bold text-slate-700 mb-1">Source URL / Page / Feed *</label>
-            <input
-              type="url"
-              required
-              placeholder="https://t.me/... or https://facebook.com/... or https://jobify.works/jobs"
-              value={targetUrl}
-              onChange={(e) => setTargetUrl(e.target.value)}
-              className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs focus:outline-none focus:bg-white focus:border-blue-500"
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block font-bold text-slate-700 mb-1">Source Type</label>
-              <select
-                value={sourceType}
-                onChange={(e) => handleSourceTypeChange(e.target.value)}
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:bg-white focus:border-blue-500"
-              >
-                <option value="social_media">Social Media (FB, TG, LinkedIn)</option>
-                <option value="job_platform">Job / Career Platform</option>
-                <option value="scholarship_portal">Scholarship Portal</option>
-                <option value="university">University / Center</option>
-                <option value="government">Government / Embassy</option>
-                <option value="web_rss">Web / RSS Feed</option>
-              </select>
-            </div>
-            <div>
-              <label className="block font-bold text-slate-700 mb-1">Platform Name</label>
-              <input
-                type="text"
-                required
-                placeholder="e.g. Facebook, Telegram, CamHR"
-                value={platformName}
-                onChange={(e) => setPlatformName(e.target.value)}
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:bg-white focus:border-blue-500"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block font-bold text-slate-700 mb-1">Primary Category</label>
-              <select
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:bg-white focus:border-blue-500"
-              >
-                <option value="job">Job / Career</option>
-                <option value="internship">Internship</option>
-                <option value="scholarship">Scholarship</option>
-                <option value="upskilling">Upskilling / Bootcamp</option>
-                <option value="school_work">School Work / Research</option>
-              </select>
-            </div>
-            <div>
-              <label className="block font-bold text-slate-700 mb-1">Geographic Scope</label>
-              <select
-                value={locationType}
-                onChange={(e) => setLocationType(e.target.value)}
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:bg-white focus:border-blue-500"
-              >
-                <option value="local">Local (Cambodia)</option>
-                <option value="international">International (Overseas)</option>
-              </select>
-            </div>
+            <label htmlFor="src-url" className="block font-bold text-gray-700 mb-1">{t('Feed or Listing Page URL *', 'URL នៃ Feed ឬទំព័របញ្ជី *')}</label>
+            <input id="src-url" type="url" required placeholder="https://example.org/feed/"
+              value={targetUrl} onChange={(e) => setTargetUrl(e.target.value)} className={inputClass} />
           </div>
 
           <div>
-            <label className="block font-bold text-slate-700 mb-1">Sync / Retrieval Schedule</label>
-            <select
-              value={scheduleInterval}
-              onChange={(e) => setScheduleInterval(e.target.value)}
-              className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:bg-white focus:border-blue-500"
-            >
-              <option value="Manual Only">Manual Retrieval Only</option>
-              <option value="Every 3 hours">Every 3 hours</option>
-              <option value="Every 6 hours">Every 6 hours</option>
-              <option value="Daily">Daily (Every 24 hours)</option>
-              <option value="Weekly">Weekly</option>
+            <label htmlFor="src-parser" className="block font-bold text-gray-700 mb-1">{t('How to read it', 'របៀបអាន')}</label>
+            <select id="src-parser" value={parser} onChange={(e) => setParser(e.target.value as ScraperParser)} className={inputClass}>
+              <option value="auto">{t('Detect automatically', 'រកឃើញដោយស្វ័យប្រវត្ត')}</option>
+              <option value="rss">{t('RSS / Atom feed', 'RSS / Atom feed')}</option>
+              <option value="jsonld">{t('Job pages (schema.org JobPosting)', 'ទំព័រការងារ (schema.org JobPosting)')}</option>
             </select>
+            <p className="text-[0.75rem] text-gray-500 mt-1">{PARSER_HELP[parser][language]}</p>
           </div>
 
-          <div>
-            <label className="block font-bold text-slate-700 mb-1">Research Notes / Description</label>
-            <textarea
-              rows={2}
-              placeholder="What opportunities does this source cover?"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs focus:outline-none focus:bg-white focus:border-blue-500"
-            />
+          {parser !== 'rss' && (
+            <div>
+              <label htmlFor="src-pattern" className="block font-bold text-gray-700 mb-1">{t('Detail link pattern (optional)', 'លំនាំតំណលម្អិត (ស្រេចចិត្ត)')}</label>
+              <input id="src-pattern" type="text" placeholder="^/job/[^/]+/\d+$" value={detailLinkPattern}
+                onChange={(e) => setDetailLinkPattern(e.target.value)} className={`${inputClass} font-mono`} />
+              <p className="text-[0.75rem] text-gray-500 mt-1">
+                {t('Regular expression for links on the listing page that lead to individual job pages.', 'Regular expression សម្រាប់តំណនៅលើទំព័របញ្ជីដែលនាំទៅកាន់ទំព័រការងារនីមួយៗ។')}
+              </p>
+            </div>
+          )}
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label htmlFor="src-category" className="block font-bold text-gray-700 mb-1">{t('Default category', 'ប្រភេទលំនាំដើម')}</label>
+              <select id="src-category" value={category} onChange={(e) => setCategory(e.target.value)} className={inputClass}>
+                <option value="job">{t('Jobs', 'ការងារ')}</option>
+                <option value="internship">{t('Internships', 'កម្មសិក្សា')}</option>
+                <option value="scholarship">{t('Scholarships', 'អាហារូបករណ៍')}</option>
+                <option value="upskilling">{t('Upskilling', 'វគ្គបណ្តុះបណ្តាល')}</option>
+                <option value="school_work">{t('School work', 'កិច្ចការសាលា')}</option>
+              </select>
+            </div>
+            <div>
+              <label htmlFor="src-scope" className="block font-bold text-gray-700 mb-1">{t('Default scope', 'វិសាលភាពលំនាំដើម')}</label>
+              <select id="src-scope" value={locationType} onChange={(e) => setLocationType(e.target.value)} className={inputClass}>
+                <option value="local">{t('Local (Cambodia)', 'ក្នុងស្រុក (កម្ពុជា)')}</option>
+                <option value="international">{t('International (Overseas)', 'អន្តរជាតិ (ក្រៅប្រទេស)')}</option>
+              </select>
+            </div>
           </div>
 
-          <div className="pt-4 border-t border-slate-100 flex items-center justify-between">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2 text-xs font-semibold rounded-xl text-slate-600 hover:bg-slate-100"
-            >
-              Cancel
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label htmlFor="src-schedule" className="block font-bold text-gray-700 mb-1">{t('Crawl frequency', 'ភាពញឹកញាប់នៃការប្រមូល')}</label>
+              <select id="src-schedule" value={scheduleInterval} onChange={(e) => setScheduleInterval(e.target.value)} className={inputClass}>
+                <option value="Every 3 hours">{t('Every 3 hours', 'រៀងរាល់ ៣ ម៉ោង')}</option>
+                <option value="Every 6 hours">{t('Every 6 hours', 'រៀងរាល់ ៦ ម៉ោង')}</option>
+                <option value="Daily">{t('Daily', 'ប្រចាំថ្ងៃ')}</option>
+                <option value="Weekly">{t('Weekly', 'ប្រចាំសប្តាហ៍')}</option>
+                <option value="Manual">{t('Manual only', 'ដោយដៃប៉ុណ្ណោះ')}</option>
+              </select>
+            </div>
+            <div>
+              <label htmlFor="src-max" className="block font-bold text-gray-700 mb-1">{t('Max items per run', 'ចំនួនអតិបរមាក្នុងមួយដំណើរការ')}</label>
+              <input id="src-max" type="number" min={1} max={100} value={maxItems}
+                onChange={(e) => setMaxItems(Number(e.target.value))} className={inputClass} />
+            </div>
+          </div>
+
+          <div className="p-3 bg-amber-50/70 border border-amber-200/70 rounded-xl text-[0.75rem] text-amber-900 leading-relaxed">
+            <strong>{t('Compliance:', 'ការអនុលោម៖')}</strong>{' '}
+            {t("the crawler checks the site's", 'ម៉ាស៊ីនប្រមូលពិនិត្យ')} <code>robots.txt</code>{' '}
+            {t(
+              "before every run and waits at least 2 seconds between requests to the same site. Check the site's terms of use allow reuse.",
+              'របស់គេហទំព័រមុនរាល់ដំណើរការ ហើយរង់ចាំយ៉ាងតិច ២ វិនាទីរវាងសំណើទៅគេហទំព័រដដែល។ សូមពិនិត្យថាលក្ខខណ្ឌប្រើប្រាស់របស់គេហទំព័រអនុញ្ញាតឱ្យប្រើឡើងវិញ។'
+            )}
+          </div>
+
+          {error && (
+            <p role="alert" className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 font-semibold">
+              {error}
+            </p>
+          )}
+
+          <div className="pt-4 border-t border-gray-100 flex items-center justify-between">
+            <button type="button" onClick={onClose} className="px-4 py-2 text-xs font-semibold rounded-xl text-gray-600 hover:bg-gray-100">
+              {t('Cancel', 'បោះបង់')}
             </button>
             <button
               type="submit"
-              className="px-5 py-2 text-xs font-bold rounded-xl bg-blue-600 text-white hover:bg-blue-700 flex items-center space-x-1.5 shadow-sm"
+              disabled={saving}
+              className="px-5 py-2 text-xs font-semibold rounded-xl bg-purple-600 text-white hover:bg-purple-700 flex items-center space-x-1.5 shadow-md shadow-purple-600/20 disabled:opacity-60"
             >
-              {success ? (
-                <>
-                  <Check className="w-4 h-4 text-white" />
-                  <span>Source Added!</span>
-                </>
-              ) : (
-                <>
-                  <Plus className="w-4 h-4 text-white" />
-                  <span>Save Centralized Source</span>
-                </>
-              )}
+              <Plus className="w-4 h-4 text-white" />
+              <span>{saving ? t('Saving…', 'កំពុងរក្សាទុក…') : t('Add Source', 'បន្ថែមប្រភព')}</span>
             </button>
           </div>
         </form>

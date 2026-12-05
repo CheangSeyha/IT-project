@@ -73,18 +73,9 @@ export const StaffAnalyticsView: React.FC = () => {
       .finally(() => setLoading(false));
   }, []);
 
-  const topKeywords = data?.top_keywords || [];
-  const oppViews = data?.opportunity_views ?? 0;
-  const bookmarks = data?.student_bookmarks ?? 0;
-  const appsStarted = data?.applications_started ?? 0;
-  const verifiedPostings = data?.verified_postings ?? 0;
-  const categoryDist = data?.category_distribution || {
-    scholarship: 0,
-    job: 0,
-    internship: 0,
-    upskilling: 0,
-    school_work: 0,
-  };
+  useEffect(() => {
+    load();
+  }, [load]);
 
   if (loading) {
     return (
@@ -205,55 +196,32 @@ export const StaffAnalyticsView: React.FC = () => {
 
         <Panel title={t('Engagement by Category', 'ការចូលរួមតាមប្រភេទ')} empty={data.engagement_events === 0 && t('No views, bookmarks or applications yet.', 'មិនទាន់មានការមើល ការរក្សាទុក ឬពាក្យស្នើសុំនៅឡើយទេ។')}>
           <div className="space-y-3 text-xs">
-            <div>
-              <div className="flex justify-between font-semibold text-gray-700 mb-1">
-                <span>International Scholarships</span>
-                <span>{categoryDist.scholarship ?? 0}%</span>
-              </div>
-              <div className="w-full bg-gray-100 h-2.5 rounded-full overflow-hidden">
-                <div className="bg-amber-500 h-full rounded-full" style={{ width: `${categoryDist.scholarship ?? 0}%` }}></div>
-              </div>
-            </div>
-
-            <div>
-              <div className="flex justify-between font-semibold text-gray-700 mb-1">
-                <span>Local Software & Tech Jobs</span>
-                <span>{categoryDist.job ?? 0}%</span>
-              </div>
-              <div className="w-full bg-gray-100 h-2.5 rounded-full overflow-hidden">
-                <div className="bg-blue-600 h-full rounded-full" style={{ width: `${categoryDist.job ?? 0}%` }}></div>
-              </div>
-            </div>
-
-            <div>
-              <div className="flex justify-between font-semibold text-gray-700 mb-1">
-                <span>Student Internships</span>
-                <span>{categoryDist.internship ?? 0}%</span>
-              </div>
-              <div className="w-full bg-gray-100 h-2.5 rounded-full overflow-hidden">
-                <div className="bg-purple-600 h-full rounded-full" style={{ width: `${categoryDist.internship ?? 0}%` }}></div>
-              </div>
-            </div>
-
-            <div>
-              <div className="flex justify-between font-semibold text-gray-700 mb-1">
-                <span>Upskilling & Bootcamps</span>
-                <span>{categoryDist.upskilling ?? 0}%</span>
-              </div>
-              <div className="w-full bg-gray-100 h-2.5 rounded-full overflow-hidden">
-                <div className="bg-emerald-600 h-full rounded-full" style={{ width: `${categoryDist.upskilling ?? 0}%` }}></div>
-              </div>
-            </div>
-
-            <div>
-              <div className="flex justify-between font-semibold text-gray-700 mb-1">
-                <span>School Work & Faculty Research</span>
-                <span>{categoryDist.school_work ?? 0}%</span>
-              </div>
-              <div className="w-full bg-gray-100 h-2.5 rounded-full overflow-hidden">
-                <div className="bg-indigo-600 h-full rounded-full" style={{ width: `${categoryDist.school_work ?? 0}%` }}></div>
-              </div>
-            </div>
+            {CATEGORY_ROWS.map(row => {
+              const pct = data.category_engagement[row.id] ?? 0;
+              return (
+                <div key={row.id}>
+                  <div className="flex justify-between font-semibold text-gray-700 mb-1">
+                    <span>{isKm ? row.km : row.label}</span>
+                    <span>{pct}%</span>
+                  </div>
+                  <div
+                    className="w-full bg-gray-100 h-2.5 rounded-full overflow-hidden"
+                    role="progressbar"
+                    aria-label={isKm ? `ការចូលរួម ${row.km}` : `${row.label} engagement`}
+                    aria-valuenow={pct}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                  >
+                    <div className={`${row.bar} h-full rounded-full`} style={{ width: `${pct}%` }} />
+                  </div>
+                </div>
+              );
+            })}
+            <p className="text-[0.75rem] text-gray-400 pt-1">
+              {isKm
+                ? `ផ្អែកលើសកម្មភាព ${data.engagement_events.toLocaleString()}៖ ការមើល ការរក្សាទុក និងពាក្យស្នើសុំដែលបានតាមដាន។`
+                : `Based on ${data.engagement_events.toLocaleString()} ${data.engagement_events === 1 ? 'action' : 'actions'}: views, bookmarks and tracked applications.`}
+            </p>
           </div>
         </Panel>
 

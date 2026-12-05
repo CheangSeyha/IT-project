@@ -14,7 +14,6 @@ import {
   ApplicationStatus,
   ApplicationTrackerItem,
   OpportunityPage,
-  ScraperSourceInput,
 } from '@/types';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
@@ -673,29 +672,12 @@ export async function createScraperSource(data: {
   return await res.json();
 }
 
-/** Change a source's settings, or pause/resume it with { status }. */
-export async function updateScraperSource(
-  sourceId: number,
-  changes: Partial<ScraperSourceInput> & { status?: ScraperSource['status'] }
-): Promise<ScraperSource> {
-  const res = await fetch(`${API_BASE_URL}/scrapers/sources/${sourceId}`, {
-    method: 'PUT',
-    headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
-    body: JSON.stringify(changes),
-  });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(errorDetail(err.detail) || 'Failed to update scraper source');
-  }
-  return await res.json();
-}
-
 export async function updateScraperSource(
   sourceId: number,
   data: Partial<ScraperSource>
 ): Promise<ScraperSource> {
   const res = await fetch(`${API_BASE_URL}/scrapers/sources/${sourceId}`, {
-    method: 'PATCH',
+    method: 'PUT',
     headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify(data),
   });

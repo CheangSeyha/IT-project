@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import { loginUser, registerUser, getStoredLanguage, saveStoredLanguage, getStoredUser } from '@/services/api';
 import { Language, UserRole } from '@/types';
+import { useLanguage } from '@/lib/i18n';
 
 function getRoleDestination(role: UserRole): string {
   switch (role) {
@@ -42,11 +43,16 @@ function getRoleDestination(role: UserRole): string {
   }
 }
 
+function safeNextPath(path: string | null): string | null {
+  if (!path || !path.startsWith('/') || path.startsWith('//')) return null;
+  return path;
+}
+
 function LoginContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   // Where to go after signing in, e.g. /login?next=/staff from a guarded page.
-  const nextPath = safeNextPath(searchParams.get('next'));
+  const nextPath = safeNextPath(searchParams.get('redirect') || searchParams.get('next'));
   const [authMode, setAuthMode] = useState<'signin' | 'register'>('signin');
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -135,17 +141,13 @@ function LoginContent() {
               : `Signed in as ${res.user.role.toUpperCase()}`,
         }
       );
-      const nextUrl = searchParams.get('redirect') || getRoleDestination(res.user.role);
+      const nextUrl = nextPath || getRoleDestination(res.user.role);
       router.push(nextUrl);
-    } catch (err) {
-      const message =
-        err instanceof Error && err.message
-          ? err.message
-          : language === 'km'
-          ? 'អ៊ីមែល ឬពាក្យសម្ងាត់មិនត្រឹមត្រូវទេ'
-          : 'Incorrect email or password';
+    } catch {
+      const message = language === 'km'
+        ? 'អ៊ីមែល ឬពាក្យសម្ងាត់មិនត្រឹមត្រូវទេ'
+        : 'Invalid email or password';
       setFormError(message);
-      toast.error(message);
     } finally {
       setLoading(false);
     }
@@ -198,7 +200,7 @@ function LoginContent() {
               : 'Your profile is ready. Redirecting to your workspace...',
         }
       );
-      router.push(getRoleDestination(newUser.role));
+      router.push(nextPath || getRoleDestination(newUser.role));
     } catch (err) {
       const message =
         err instanceof Error && err.message
