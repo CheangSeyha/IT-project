@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import localFont from "next/font/local";
 import { Toaster } from "sonner";
 import "./globals.css";
+import { SessionWatcher } from "@/components/SessionWatcher";
+import { LanguageProvider } from "@/lib/i18n";
 
 const geistSans = localFont({
   src: "./fonts/GeistVF.woff",
@@ -25,12 +27,15 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased selection:bg-blue-500/10 selection:text-blue-700`}
       >
-        {children}
-        <Toaster position="bottom-right" richColors closeButton />
+        <LanguageProvider>
+          {children}
+          <Toaster position="bottom-right" richColors closeButton />
+          <SessionWatcher />
+        </LanguageProvider>
       </body>
     </html>
   );

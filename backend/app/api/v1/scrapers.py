@@ -14,9 +14,12 @@ from app.api.v1.auth import require_role
 from app.models.user import User, UserRole
 from app.models.opportunity import Opportunity, OpportunityCategory, LocationType, WorkFormat
 from app.models.scraper import ScraperSource, ScraperLog, ScraperStatus
+from app.services.crawler import get_fetcher
+from app.services.crawler.fetcher import Fetcher
+from app.services.crawler.runner import run_source, validate_source_settings
 from app.schemas.scraper import (
-    ScraperSourceCreate,
     ScraperSourceUpdate,
+    ScraperSourceCreate,
     ScraperSourceResponse,
     ScraperLogResponse,
     ScraperHealthMetrics,
@@ -189,6 +192,15 @@ async def _check_duplicate(db: AsyncSession, title: str, source_url: str) -> Opt
     return res.scalars().first()
 
 
+async def ensure_name_free(db: AsyncSession, name: str, source_id: int | None = None) -> None:
+    """Source names are unique (uq_scraper_sources_name): say so clearly instead of failing on insert."""
+    query = select(ScraperSource.id).where(ScraperSource.name == name)
+    if source_id is not None:
+        query = query.where(ScraperSource.id != source_id)
+    if (await db.execute(query)).first():
+        raise HTTPException(status_code=409, detail=f"A scraper source named '{name}' already exists")
+
+
 @router.get("/sources", response_model=List[ScraperSourceResponse])
 async def list_scraper_sources(
     category: Optional[str] = Query(None, description="Filter by opportunity category"),
@@ -274,6 +286,10 @@ async def delete_scraper_source(
     source = res.scalars().first()
     if not source:
         raise HTTPException(status_code=404, detail="Scraper source not found")
+    # Keep its listings and logs, unlinked. PostgreSQL does this through ON DELETE SET NULL;
+    # SQLite does not apply it, and could give the next new source this id.
+    await db.execute(update(Opportunity).where(Opportunity.scraper_source_id == source.id).values(scraper_source_id=None))
+    await db.execute(update(ScraperLog).where(ScraperLog.scraper_source_id == source.id).values(scraper_source_id=None))
     await db.delete(source)
     await db.commit()
     return {"message": "Scraper source deleted"}
@@ -354,8 +370,10 @@ async def retrieve_source_manually(
 async def trigger_scraper(
     source_id: int,
     db: AsyncSession = Depends(get_db),
+    fetcher: Fetcher = Depends(get_fetcher),
     current_user: User = Depends(require_role([UserRole.ADMIN])),
 ):
+    """Crawl this source now. The log says what really happened, including errors."""
     res = await db.execute(select(ScraperSource).where(ScraperSource.id == source_id))
     source = res.scalars().first()
     if not source:

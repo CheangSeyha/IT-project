@@ -1,20 +1,35 @@
 'use client';
 
-import React, { useState } from 'react';
-import { ScraperSource } from '@/types';
-import { X, Server, Plus, Check } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { ScraperParser, ScraperSourceInput } from '@/types';
+import { X, Server, Plus } from 'lucide-react';
+import { useLanguage } from '@/lib/i18n';
 
 interface AddSourceModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onAddSource: (source: ScraperSource) => void;
+  /** Saves the source; throw to keep the modal open and show the reason. */
+  onAddSource: (source: ScraperSourceInput) => Promise<void>;
 }
 
-export const AddSourceModal: React.FC<AddSourceModalProps> = ({
-  isOpen,
-  onClose,
-  onAddSource,
-}) => {
+const PARSER_HELP: Record<ScraperParser, { en: string; km: string }> = {
+  auto: {
+    en: 'Reads an RSS/Atom feed if the URL is one, otherwise schema.org JobPosting data on the page.',
+    km: 'អាន RSS/Atom feed ប្រសិនបើ URL ជា feed បើមិនដូច្នោះទេ អានទិន្នន័យ schema.org JobPosting នៅលើទំព័រ។',
+  },
+  rss: {
+    en: 'The URL is an RSS or Atom feed (most WordPress sites have one at /feed/).',
+    km: 'URL ជា RSS ឬ Atom feed (គេហទំព័រ WordPress ភាគច្រើនមាននៅ /feed/)។',
+  },
+  jsonld: {
+    en: 'Pages carry schema.org JobPosting data (what Google Jobs reads). Add a link pattern to follow detail pages.',
+    km: 'ទំព័រមានទិន្នន័យ schema.org JobPosting (ដែល Google Jobs អាន)។ បន្ថែមលំនាំតំណដើម្បីតាមទំព័រលម្អិត។',
+  },
+};
+
+const inputClass = 'w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-purple-500';
+
+export const AddSourceModal: React.FC<AddSourceModalProps> = ({ isOpen, onClose, onAddSource }) => {
   const [name, setName] = useState('');
   const [targetUrl, setTargetUrl] = useState('');
   const [sourceType, setSourceType] = useState('social_media');

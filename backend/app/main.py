@@ -1,9 +1,13 @@
+import asyncio
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import settings
-from app.core.database import init_db
+from app.core.database import init_db, async_session_maker
+from app.services.crawler import get_fetcher
+from app.services.crawler.scheduler import scheduler_loop
+from app.services.search import get_search, rebuild_on_start
 from app.api.v1.api import api_router
 
 
@@ -11,7 +15,19 @@ from app.api.v1.api import api_router
 async def lifespan(app: FastAPI):
     # Initialize DB tables and seed initial data automatically
     await init_db()
+    tasks = []
+    if settings.CRAWLER_SCHEDULE_ENABLED and not settings.CRAWLER_OFFLINE:
+        tasks.append(asyncio.create_task(
+            scheduler_loop(async_session_maker, get_fetcher(), settings.CRAWLER_SCHEDULE_CHECK_MINUTES)
+        ))
+    if get_search() is not None:
+        # In the background: the API answers at once, keyword search uses the database until it is done.
+        tasks.append(asyncio.create_task(rebuild_on_start()))
     yield
+    for task in tasks:
+        task.cancel()
+    if (search := get_search()) is not None:
+        await search.close()
 
 
 app = FastAPI(
@@ -26,12 +42,7 @@ app = FastAPI(
 # Set CORS middleware
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:3000",
-        "http://127.0.0.1:3000",
-        "http://localhost:8000",
-        "http://127.0.0.1:8000",
-    ],
+    allow_origins=settings.CORS_ORIGINS,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

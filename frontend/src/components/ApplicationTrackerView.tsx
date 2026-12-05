@@ -5,9 +5,9 @@ import { motion } from 'framer-motion';
 import confetti from 'canvas-confetti';
 import { toast } from 'sonner';
 import { Opportunity, ApplicationStatus, Language } from '@/types';
+import { MatchBadge } from '@/components/MatchBadge';
 import {
   LayoutDashboard,
-  Sparkles,
   CheckCircle2,
   Send,
   Clock,
@@ -16,6 +16,7 @@ import {
   Building,
   MapPin,
   Globe,
+  Archive,
 } from 'lucide-react';
 
 interface ApplicationTrackerViewProps {
@@ -42,43 +43,72 @@ export const ApplicationTrackerView: React.FC<ApplicationTrackerViewProps> = ({
   }[] = [
     {
       id: 'saved',
-      title: language === 'km' ? 'បានរក្សាទុក' : 'Saved for Later',
+      title: language === 'km' ? 'បានរក្សាទុក' : 'Saved',
       color: 'border-slate-300 text-slate-700',
       badgeBg: 'bg-slate-100 text-slate-700',
       icon: Bookmark,
     },
     {
       id: 'preparing',
-      title: language === 'km' ? 'រៀបចំឯកសារ' : 'Preparing Documents',
+      title: language === 'km' ? 'រៀបចំឯកសារ' : 'Preparing',
       color: 'border-blue-300 text-blue-700',
       badgeBg: 'bg-blue-100 text-blue-800',
       icon: Clock,
     },
     {
       id: 'applied',
-      title: language === 'km' ? 'បានដាក់ពាក្យ' : 'Applied / Submitted',
+      title: language === 'km' ? 'បានដាក់ពាក្យ' : 'Applied',
       color: 'border-purple-300 text-purple-700',
       badgeBg: 'bg-purple-100 text-purple-800',
       icon: Send,
     },
     {
       id: 'interviewing',
-      title: language === 'km' ? 'កាលវិភាគសម្ភាសន៍' : 'Interview Scheduled',
+      title: language === 'km' ? 'សម្ភាសន៍' : 'Interviewing',
       color: 'border-amber-300 text-amber-700',
       badgeBg: 'bg-amber-100 text-amber-800',
       icon: CheckCircle2,
     },
     {
       id: 'offered',
-      title: language === 'km' ? 'ការផ្តល់ឱកាស' : 'Offers Received',
+      title: language === 'km' ? 'ទទួលបានការផ្តល់ជូន' : 'Offers',
       color: 'border-emerald-300 text-emerald-700',
       badgeBg: 'bg-emerald-100 text-emerald-800',
       icon: Award,
     },
+    {
+      id: 'rejected',
+      title: language === 'km' ? 'បណ្ណសារ' : 'Archived',
+      color: 'border-rose-300 text-rose-700',
+      badgeBg: 'bg-rose-100 text-rose-800',
+      icon: Archive,
+    },
+  ];
+
+  // Tracked applications whose listing is not in the loaded catalogue still need a card.
+  const knownIds = new Set(opportunities.map(o => o.id));
+  const placeholderFor = (id: number): Opportunity => ({
+    id,
+    title: language === 'km' ? `ឱកាស #${id}` : `Opportunity #${id}`,
+    organization: language === 'km' ? 'មិនមាននៅក្នុងបញ្ជីបច្ចុប្បន្ន' : 'Not in the current listing',
+    category: 'job',
+    location_type: 'local',
+    country: '',
+    work_format: 'on_site',
+    description: '',
+    visa_sponsorship: false,
+    source_url: '',
+    source_name: '',
+    is_verified: false,
+    created_at: '',
+  });
+  const trackedOpportunities: Opportunity[] = [
+    ...opportunities,
+    ...Object.keys(trackers).map(Number).filter(id => !knownIds.has(id)).map(placeholderFor),
   ];
 
   const getOpportunitiesByStatus = (status: ApplicationStatus) => {
-    return opportunities.filter(opp => trackers[opp.id] === status);
+    return trackedOpportunities.filter(opp => trackers[opp.id] === status);
   };
 
   const handleStageChange = (opportunity: Opportunity, newStatus: ApplicationStatus) => {
@@ -95,8 +125,10 @@ export const ApplicationTrackerView: React.FC<ApplicationTrackerViewProps> = ({
       } catch {
         // Fallback gracefully if confetti fails
       }
-      toast.success('Congratulations! Official Offer Received', {
-        description: `${opportunity.title} at ${opportunity.organization}`,
+      toast.success(language === 'km' ? 'សូមអបអរសាទរ! អ្នកទទួលបានការផ្តល់ជូនផ្លូវការ' : 'Congratulations! Official Offer Received', {
+        description: language === 'km'
+          ? `${opportunity.title} នៅ ${opportunity.organization}`
+          : `${opportunity.title} at ${opportunity.organization}`,
       });
     } else if (newStatus === 'applied') {
       try {
@@ -108,12 +140,12 @@ export const ApplicationTrackerView: React.FC<ApplicationTrackerViewProps> = ({
       } catch {
         // Fallback gracefully
       }
-      toast.success('Application marked as Submitted', {
-        description: `Good luck with ${opportunity.organization}!`,
+      toast.success(language === 'km' ? 'បានសម្គាល់ថាបានដាក់ពាក្យ' : 'Application marked as Submitted', {
+        description: language === 'km' ? `សូមសំណាងល្អជាមួយ ${opportunity.organization}!` : `Good luck with ${opportunity.organization}!`,
       });
     } else {
       const col = columns.find(c => c.id === newStatus);
-      toast.info(`Moved to ${col ? col.title : newStatus}`, {
+      toast.info(language === 'km' ? `បានផ្លាស់ទៅ ${col ? col.title : newStatus}` : `Moved to ${col ? col.title : newStatus}`, {
         description: opportunity.title,
       });
     }
@@ -166,24 +198,23 @@ export const ApplicationTrackerView: React.FC<ApplicationTrackerViewProps> = ({
       </div>
 
       {/* Kanban Board Columns */}
-      <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-4 items-start">
+      {/* Three wide columns per row; six only on very wide screens, so titles and cards never get squeezed. */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6 gap-5 items-start">
         {columns.map(col => {
           const items = getOpportunitiesByStatus(col.id);
           const ColIcon = col.icon;
           return (
             <div
               key={col.id}
-              className="bg-slate-100/70 backdrop-blur-sm rounded-3xl p-3 border border-slate-200/80 flex flex-col min-h-[520px] transition-all"
+              className="bg-slate-100/70 backdrop-blur-sm rounded-3xl p-4 border border-slate-200/80 flex flex-col min-h-[300px] transition-all"
             >
               {/* Column Header */}
-              <div className="flex items-center justify-between pb-2.5 mb-3 border-b border-slate-200/80">
-                <div className="flex items-center space-x-1.5">
-                  <ColIcon className="w-3.5 h-3.5 text-slate-600" />
-                  <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${col.badgeBg}`}>
-                    {col.title}
-                  </span>
-                </div>
-                <span className="text-xs font-bold text-slate-600 bg-white px-2 py-0.5 rounded-xl border border-slate-200/80 shadow-xs">
+              <div className="flex items-center justify-between gap-3 pb-3 mb-4 border-b border-slate-200/80">
+                <span className={`inline-flex items-center gap-2 min-w-0 text-xs font-bold px-3 py-1.5 rounded-xl leading-snug ${col.badgeBg}`}>
+                  <ColIcon className="w-4 h-4 shrink-0" />
+                  <span className="truncate">{col.title}</span>
+                </span>
+                <span className="shrink-0 min-w-[1.75rem] text-center text-xs font-bold text-slate-600 bg-white px-2 py-1 rounded-lg border border-slate-200/80 shadow-xs">
                   {items.length}
                 </span>
               </div>
@@ -193,7 +224,7 @@ export const ApplicationTrackerView: React.FC<ApplicationTrackerViewProps> = ({
                 {items.length === 0 ? (
                   <div className="h-32 flex flex-col items-center justify-center border-2 border-dashed border-slate-200 rounded-2xl text-center p-3 text-slate-400">
                     <span className="text-xs font-medium">{language === 'km' ? 'គ្មានទិន្នន័យ' : 'No items'}</span>
-                    <span className="text-[10px] text-slate-400">{language === 'km' ? 'ជ្រើសរើសដំណាក់កាល' : 'Select stage'}</span>
+                    <span className="text-[0.7rem] text-slate-400">{language === 'km' ? 'ជ្រើសរើសដំណាក់កាល' : 'Select stage'}</span>
                   </div>
                 ) : (
                   items.map(opp => (
@@ -205,7 +236,7 @@ export const ApplicationTrackerView: React.FC<ApplicationTrackerViewProps> = ({
                     >
                       <div>
                         <div className="flex items-center justify-between mb-1.5">
-                          <span className="text-[10px] font-extrabold uppercase tracking-wider text-blue-600">
+                          <span className="text-[0.7rem] font-extrabold uppercase tracking-wider text-blue-600">
                             {language === 'km'
                               ? opp.category === 'job'
                                 ? 'ការងារ'
@@ -218,35 +249,30 @@ export const ApplicationTrackerView: React.FC<ApplicationTrackerViewProps> = ({
                                 : 'កិច្ចការសាលា'
                               : opp.category}
                           </span>
-                          {opp.matchScore && (
-                            <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.2 rounded-full border border-emerald-100 flex items-center space-x-0.5">
-                              <Sparkles className="w-2.5 h-2.5 text-emerald-600" />
-                              <span>{opp.matchScore}%</span>
-                            </span>
-                          )}
+                          <MatchBadge score={opp.match_score} size="xs" language={language} />
                         </div>
 
                         <h4
-                          onClick={() => onSelect(opp)}
+                          onClick={() => knownIds.has(opp.id) && onSelect(opp)}
                           className="text-xs font-bold text-slate-900 group-hover:text-blue-600 cursor-pointer line-clamp-2 leading-snug"
                         >
                           {opp.title}
                         </h4>
 
-                        <div className="flex items-center space-x-1 text-[11px] text-slate-500 mt-1">
+                        <div className="flex items-center space-x-1 text-[0.75rem] text-slate-500 mt-1">
                           <Building className="w-3 h-3 text-slate-400 shrink-0" />
                           <span className="truncate">{opp.organization}</span>
                         </div>
 
-                        <div className="flex items-center space-x-1 text-[10px] text-slate-400 mt-1">
+                        <div className="flex items-center space-x-1 text-[0.7rem] text-slate-400 mt-1">
                           {opp.location_type === 'local' ? (
                             <>
-                              <MapPin className="w-2.5 h-2.5 text-blue-500 shrink-0" />
+                              <MapPin className="w-3 h-3 text-blue-500 shrink-0" />
                               <span className="truncate">{opp.province_city || (language === 'km' ? 'កម្ពុជា' : 'Cambodia')}</span>
                             </>
                           ) : (
                             <>
-                              <Globe className="w-2.5 h-2.5 text-indigo-500 shrink-0" />
+                              <Globe className="w-3 h-3 text-indigo-500 shrink-0" />
                               <span className="truncate">{opp.country}</span>
                             </>
                           )}
@@ -254,14 +280,14 @@ export const ApplicationTrackerView: React.FC<ApplicationTrackerViewProps> = ({
                       </div>
 
                       {/* Move Stage Selector */}
-                      <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[11px]">
-                        <span className="text-slate-400 font-semibold text-[10px]">
+                      <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[0.75rem]">
+                        <span className="text-slate-400 font-semibold text-[0.7rem]">
                           {language === 'km' ? 'ប្តូរ:' : 'Move:'}
                         </span>
                         <select
                           value={col.id}
                           onChange={(e) => handleStageChange(opp, e.target.value as ApplicationStatus)}
-                          className="bg-slate-50 border border-slate-200 rounded-xl px-2 py-0.5 text-[11px] text-slate-700 font-bold focus:outline-none focus:border-blue-500 cursor-pointer hover:bg-white transition-colors"
+                          className="bg-slate-50 border border-slate-200 rounded-xl px-2 py-0.5 text-[0.75rem] text-slate-700 font-bold focus:outline-none focus:border-blue-500 cursor-pointer hover:bg-white transition-colors"
                         >
                           <option value="saved">{language === 'km' ? 'រក្សាទុក' : 'Saved'}</option>
                           <option value="preparing">{language === 'km' ? 'រៀបចំ' : 'Preparing'}</option>

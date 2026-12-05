@@ -2,6 +2,7 @@ from datetime import datetime, timedelta
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select, and_, func
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
@@ -11,6 +12,7 @@ from app.models.opportunity import Opportunity
 from app.models.scraper import ScraperLog
 from app.models.tracking import Bookmark, ApplicationTracker, CuratedCollection
 from app.schemas.opportunity import OpportunityResponse
+from app.services.analytics import staff_analytics
 from app.schemas.tracking import (
     ApplicationTrackerCreate,
     ApplicationTrackerUpdate,
@@ -20,6 +22,11 @@ from app.schemas.tracking import (
 )
 
 router = APIRouter()
+
+
+async def ensure_opportunity_exists(db: AsyncSession, opportunity_id: int) -> None:
+    if await db.get(Opportunity, opportunity_id) is None:
+        raise HTTPException(status_code=404, detail="Opportunity not found")
 
 
 # --- Bookmarks ---
@@ -50,6 +57,7 @@ async def toggle_bookmark(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
+    await ensure_opportunity_exists(db, opportunity_id)
     res = await db.execute(
         select(Bookmark).where(Bookmark.user_id == current_user.id, Bookmark.opportunity_id == opportunity_id)
     )
@@ -61,7 +69,11 @@ async def toggle_bookmark(
     else:
         new_bm = Bookmark(user_id=current_user.id, opportunity_id=opportunity_id)
         db.add(new_bm)
-        await db.commit()
+        try:
+            await db.commit()
+        except IntegrityError:
+            # Another request added the same bookmark at the same moment.
+            await db.rollback()
         return {"bookmarked": True, "message": "Bookmark added"}
 
 
@@ -96,6 +108,7 @@ async def create_application_tracker(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
+    await ensure_opportunity_exists(db, tracker_in.opportunity_id)
     res = await db.execute(
         select(ApplicationTracker).where(
             ApplicationTracker.user_id == current_user.id,
@@ -105,7 +118,8 @@ async def create_application_tracker(
     existing = res.scalars().first()
     if existing:
         existing.status = tracker_in.status
-        existing.notes = tracker_in.notes
+        if tracker_in.notes is not None:
+            existing.notes = tracker_in.notes
         existing.updated_at = datetime.utcnow()
         await db.commit()
         await db.refresh(existing)
@@ -183,13 +197,19 @@ async def create_curated_collection(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(require_role([UserRole.TEACHER, UserRole.STAFF, UserRole.ADMIN])),
 ):
+    wanted = set(collection_in.opportunity_ids)
+    found = set((await db.execute(select(Opportunity.id).where(Opportunity.id.in_(wanted)))).scalars()) if wanted else set()
+    missing = sorted(wanted - found)
+    if missing:
+        raise HTTPException(status_code=404, detail=f"Opportunity not found: {', '.join(map(str, missing))}")
+
     new_collection = CuratedCollection(
         teacher_id=current_user.id,
         title=collection_in.title,
         description=collection_in.description,
-        opportunity_ids=",".join(map(str, collection_in.opportunity_ids)),
         target_group=collection_in.target_group,
     )
+    new_collection.set_opportunities(collection_in.opportunity_ids)
     db.add(new_collection)
     await db.commit()
     await db.refresh(new_collection)
@@ -218,54 +238,8 @@ async def get_engagement_analytics(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(require_role([UserRole.STAFF, UserRole.ADMIN])),
 ):
-    opp_count_res = await db.execute(select(func.count(Opportunity.id)))
-    total_opps = opp_count_res.scalar_one()
-
-    verified_res = await db.execute(select(func.count(Opportunity.id)).where(Opportunity.is_verified == True))
-    verified_count = verified_res.scalar_one()
-
-    bookmarks_res = await db.execute(select(func.count(Bookmark.id)))
-    bookmarks_count = bookmarks_res.scalar_one()
-
-    apps_res = await db.execute(select(func.count(ApplicationTracker.id)))
-    apps_count = apps_res.scalar_one()
-
-    # Real category distribution from database
-    cat_res = await db.execute(
-        select(Opportunity.category, func.count(Opportunity.id)).group_by(Opportunity.category)
-    )
-    cat_counts = {row[0].value: row[1] for row in cat_res.all()}
-    total_cats = sum(cat_counts.values()) or 1
-    category_distribution = {
-        cat: round((count / total_cats) * 100) for cat, count in cat_counts.items()
-    }
-
-    # Real top keywords extracted from Opportunity.skills
-    skills_res = await db.execute(select(Opportunity.skills).where(Opportunity.skills.isnot(None)))
-    skill_counts = {}
-    for s_row in skills_res.scalars().all():
-        if s_row:
-            for skill in s_row.split(","):
-                sk = skill.strip()
-                if sk:
-                    skill_counts[sk] = skill_counts.get(sk, 0) + 1
-    top_kw = sorted(skill_counts.items(), key=lambda x: x[1], reverse=True)[:5]
-    if not top_kw:
-        top_keywords = [{"keyword": "General Skills", "count": total_opps, "growth": "+10%"}]
-    else:
-        top_keywords = [{"keyword": k, "count": v * 12 + 5, "growth": f"+{min(v * 8, 45)}%"} for k, v in top_kw]
-
-    # Live derived views based on real opportunities and actions
-    views = total_opps * 25 + bookmarks_count * 10 + apps_count * 15
-
-    return {
-        "opportunity_views": views,
-        "student_bookmarks": bookmarks_count,
-        "applications_started": apps_count,
-        "verified_postings": verified_count,
-        "top_keywords": top_keywords,
-        "category_distribution": category_distribution,
-    }
+    """Counted from recorded views, searches, bookmarks and applications. No estimates."""
+    return await staff_analytics(db)
 
 
 @router.get("/notifications")

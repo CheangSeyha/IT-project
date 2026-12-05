@@ -45,6 +45,8 @@ function getRoleDestination(role: UserRole): string {
 function LoginContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  // Where to go after signing in, e.g. /login?next=/staff from a guarded page.
+  const nextPath = safeNextPath(searchParams.get('next'));
   const [authMode, setAuthMode] = useState<'signin' | 'register'>('signin');
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -286,7 +288,7 @@ function LoginContent() {
               <span className="font-extrabold text-base tracking-tight text-slate-900 group-hover:text-blue-600 transition-colors">
                 OpportunityHub
               </span>
-              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200/80">
+              <span className="text-[0.7rem] font-bold px-1.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200/80">
                 KH
               </span>
             </div>
@@ -615,7 +617,7 @@ function LoginContent() {
                                   </p>
                                   {isSelected && <Check className="w-3.5 h-3.5 text-blue-600 shrink-0" />}
                                 </div>
-                                <p className="text-[10px] text-slate-500 font-medium truncate mt-0.5">
+                                <p className="text-[0.7rem] text-slate-500 font-medium truncate mt-0.5">
                                   {language === 'km' ? r.descKm : r.descEn}
                                 </p>
                               </div>
@@ -623,6 +625,16 @@ function LoginContent() {
                           );
                         })}
                       </div>
+                      {(registerData.role === 'teacher' || registerData.role === 'staff') && (
+                        <p
+                          role="note"
+                          className="mt-2 px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-[0.75rem] font-semibold text-amber-800 leading-relaxed"
+                        >
+                          {language === 'km'
+                            ? 'គណនីគ្រូ និងបុគ្គលិក ត្រូវការការអនុម័តពីអ្នកគ្រប់គ្រង។ អ្នកនឹងប្រើគណនីជាសិស្ស រហូតដល់ពេលត្រូវបានអនុម័ត។'
+                            : `${registerData.role === 'teacher' ? 'Teacher' : 'Staff'} accounts need admin approval before you can post verified listings. You'll have student access until then.`}
+                        </p>
+                      )}
                     </div>
 
                     {/* Full Name & Email */}
@@ -643,7 +655,7 @@ function LoginContent() {
                             onChange={(e) =>
                               setRegisterData((prev) => ({ ...prev, fullName: e.target.value }))
                             }
-                            placeholder="e.g. Sothea Meng"
+                            placeholder={language === 'km' ? 'ឧ. Sothea Meng' : 'e.g. Sothea Meng'}
                             className="w-full bg-slate-50 border border-slate-200/90 rounded-2xl pl-12 pr-3 py-2 text-xs font-semibold text-slate-900 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all"
                             required
                           />
@@ -775,11 +787,11 @@ function LoginContent() {
                           }
                           className="w-full bg-slate-50 border border-slate-200/90 rounded-2xl px-3 py-2 text-xs font-bold text-slate-800 focus:outline-none focus:bg-white focus:border-blue-500"
                         >
-                          <option value="Undergraduate">Undergraduate (Year 1-4)</option>
-                          <option value="Postgraduate">Postgraduate (Master / PhD)</option>
-                          <option value="Vocational / TVET">Vocational / TVET Diploma</option>
-                          <option value="Faculty / Staff">Faculty / University Staff</option>
-                          <option value="Fresh Graduate">Fresh Graduate</option>
+                          <option value="Undergraduate">{language === 'km' ? 'បរិញ្ញាបត្រ (ឆ្នាំទី១-៤)' : 'Undergraduate (Year 1-4)'}</option>
+                          <option value="Postgraduate">{language === 'km' ? 'ក្រោយបរិញ្ញាបត្រ (អនុបណ្ឌិត / បណ្ឌិត)' : 'Postgraduate (Master / PhD)'}</option>
+                          <option value="Vocational / TVET">{language === 'km' ? 'វិជ្ជាជីវៈ / សញ្ញាបត្រ TVET' : 'Vocational / TVET Diploma'}</option>
+                          <option value="Faculty / Staff">{language === 'km' ? 'គ្រូ / បុគ្គលិកសាកលវិទ្យាល័យ' : 'Faculty / University Staff'}</option>
+                          <option value="Fresh Graduate">{language === 'km' ? 'ទើបបញ្ចប់ការសិក្សា' : 'Fresh Graduate'}</option>
                         </select>
                       </div>
                     </div>
@@ -837,15 +849,18 @@ function LoginContent() {
   );
 }
 
+function LoadingAuth() {
+  const { t } = useLanguage();
+  return (
+    <div className="min-h-screen bg-slate-50 flex items-center justify-center text-xs font-bold text-slate-500">
+      {t('Loading OpportunityHub Auth...', 'កំពុងផ្ទុកទំព័រចូលគណនី...')}
+    </div>
+  );
+}
+
 export default function LoginPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="min-h-screen bg-slate-50 flex items-center justify-center text-xs font-bold text-slate-500">
-          Loading OpportunityHub Auth...
-        </div>
-      }
-    >
+    <Suspense fallback={<LoadingAuth />}>
       <LoginContent />
     </Suspense>
   );

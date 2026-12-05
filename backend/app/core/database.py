@@ -1,7 +1,7 @@
+from pathlib import Path
 from typing import AsyncGenerator
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sessionmaker
 from sqlalchemy.orm import declarative_base
-from sqlalchemy import text
 from app.core.config import settings
 
 Base = declarative_base()
@@ -32,29 +32,38 @@ async def get_db() -> AsyncGenerator[AsyncSession, None]:
             await session.close()
 
 
-async def _ensure_sqlite_columns(conn):
-    """Safely add new columns to existing SQLite tables without dropping data."""
-    if "sqlite" not in settings.DATABASE_URL:
-        return
-    res = await conn.execute(text("PRAGMA table_info(scraper_sources)"))
-    existing_cols = {row[1] for row in res.fetchall()}
-    migrations = {
-        "source_type": "ALTER TABLE scraper_sources ADD COLUMN source_type VARCHAR NOT NULL DEFAULT 'job_platform'",
-        "platform_name": "ALTER TABLE scraper_sources ADD COLUMN platform_name VARCHAR NOT NULL DEFAULT 'Web Portal'",
-        "description": "ALTER TABLE scraper_sources ADD COLUMN description TEXT",
+BACKEND_DIR = Path(__file__).resolve().parents[2]
+
+
+def _alembic_config(connection=None):
+    from alembic.config import Config
+
+    cfg = Config(str(BACKEND_DIR / "alembic.ini"))
+    cfg.set_main_option("script_location", str(BACKEND_DIR / "alembic"))
+    if connection is not None:
+        cfg.attributes["connection"] = connection
+    return cfg
+
+
+def run_migrations(sync_conn) -> bool:
+    """Upgrade the database and report whether seeded opportunity owners need backfilling."""
+    from alembic import command
+    from sqlalchemy import inspect
+
+    inspector = inspect(sync_conn)
+    needs_owner_backfill = inspector.has_table("opportunities") and "created_by" not in {
+        column["name"] for column in inspector.get_columns("opportunities")
     }
-    for col_name, ddl in migrations.items():
-        if col_name not in existing_cols:
-            await conn.execute(text(ddl))
+    command.upgrade(_alembic_config(sync_conn), "head")
+    return needs_owner_backfill
 
 
 async def init_db():
-    from app.models import Base
     from app.services.seed_data import seed_initial_data
-    
+
     async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
-        await _ensure_sqlite_columns(conn)
-        
+        backfill_owners = await conn.run_sync(run_migrations)
+
     async with async_session_maker() as session:
-        await seed_initial_data(session)
+        # Old databases get owners for their seeded teacher/staff listings once, when the column appears.
+        await seed_initial_data(session, backfill_owners=backfill_owners)

@@ -34,7 +34,7 @@ export const RolePathwaysSection: React.FC<RolePathwaysSectionProps> = ({
     <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
       {/* Section Header */}
       <div className="text-center max-w-2xl mx-auto mb-8">
-        <div className="inline-flex items-center space-x-2 px-3.5 py-1 rounded-full bg-blue-50 border border-blue-200/80 text-[11px] font-bold text-blue-800 mb-3 shadow-2xs">
+        <div className="inline-flex items-center space-x-2 px-3.5 py-1 rounded-full bg-blue-50 border border-blue-200/80 text-[0.75rem] font-bold text-blue-800 mb-3 shadow-2xs">
           <Sparkles className="w-3.5 h-3.5 text-blue-600" />
           <span>{language === 'km' ? 'ប្រព័ន្ធតួនាទី OpportunityHub' : 'OpportunityHub Role Pathways'}</span>
         </div>
@@ -70,7 +70,7 @@ export const RolePathwaysSection: React.FC<RolePathwaysSectionProps> = ({
               <div className="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center font-bold shadow-xs group-hover:scale-105 transition-transform">
                 <GraduationCap className="w-6 h-6" />
               </div>
-              <span className="text-[10px] font-extrabold uppercase px-2.5 py-1 rounded-full bg-blue-100 text-blue-800 tracking-wider">
+              <span className="text-[0.7rem] font-extrabold uppercase px-2.5 py-1 rounded-full bg-blue-100 text-blue-800 tracking-wider">
                 {language === 'km' ? 'តួនាទីសិស្ស' : 'Student Role'}
               </span>
             </div>
@@ -133,7 +133,7 @@ export const RolePathwaysSection: React.FC<RolePathwaysSectionProps> = ({
               <div className="w-12 h-12 rounded-2xl bg-purple-50 text-purple-600 flex items-center justify-center font-bold shadow-xs group-hover:scale-105 transition-transform">
                 <Users className="w-6 h-6" />
               </div>
-              <span className="text-[10px] font-extrabold uppercase px-2.5 py-1 rounded-full bg-purple-100 text-purple-800 tracking-wider">
+              <span className="text-[0.7rem] font-extrabold uppercase px-2.5 py-1 rounded-full bg-purple-100 text-purple-800 tracking-wider">
                 {language === 'km' ? 'តួនាទីសាស្ត្រាចារ្យ' : 'Teacher Role'}
               </span>
             </div>
@@ -192,7 +192,7 @@ export const RolePathwaysSection: React.FC<RolePathwaysSectionProps> = ({
               <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-700 flex items-center justify-center font-bold shadow-xs group-hover:scale-105 transition-transform">
                 <ShieldCheck className="w-6 h-6" />
               </div>
-              <span className="text-[10px] font-extrabold uppercase px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 tracking-wider">
+              <span className="text-[0.7rem] font-extrabold uppercase px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 tracking-wider">
                 {language === 'km' ? 'តួនាទីបុគ្គលិក' : 'Staff Role'}
               </span>
             </div>

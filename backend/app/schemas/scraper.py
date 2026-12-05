@@ -13,6 +13,9 @@ class ScraperSourceCreate(BaseModel):
     location_type: str = "local"
     schedule_interval: str = "Every 6 hours"
     description: Optional[str] = None
+    parser: str = "auto"  # auto | rss | jsonld
+    detail_link_pattern: Optional[str] = None
+    max_items: int = 20
 
 
 class ScraperSourceUpdate(BaseModel):
@@ -24,6 +27,9 @@ class ScraperSourceUpdate(BaseModel):
     location_type: Optional[str] = None
     schedule_interval: Optional[str] = None
     description: Optional[str] = None
+    parser: Optional[str] = None
+    detail_link_pattern: Optional[str] = None
+    max_items: Optional[int] = None
     status: Optional[ScraperStatus] = None
 
 
@@ -40,6 +46,11 @@ class ScraperSourceResponse(BaseModel):
     last_run_at: Optional[datetime] = None
     status: ScraperStatus
     items_scraped_total: int
+    parser: str = "auto"
+    detail_link_pattern: Optional[str] = None
+    max_items: int = 20
+    runs: int = 0
+    success_rate: Optional[float] = None  # % of logged runs that succeeded; None before the first run
 
     class Config:
         from_attributes = True

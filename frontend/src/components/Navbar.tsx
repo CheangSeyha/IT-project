@@ -4,7 +4,8 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { UserRole, LocationType, Language, User } from '@/types';
-import { getStoredUser, logoutUser, getStoredLanguage, saveStoredLanguage } from '@/services/api';
+import { getStoredUser, logoutUser } from '@/services/api';
+import { useLanguage, roleLabel } from '@/lib/i18n';
 import {
   Globe,
   Languages,
@@ -32,31 +33,14 @@ export const Navbar: React.FC<NavbarProps> = ({
   currentView = 'opportunities',
   setCurrentView,
   bookmarkCount = 0,
-  language,
-  setLanguage,
 }) => {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
-  const [internalLang, setInternalLang] = useState<Language>('en');
+  // The language is app-wide (LanguageProvider), so the toggle works the same on every page.
+  const { language: activeLang, toggleLanguage: handleToggleLanguage, t } = useLanguage();
 
   useEffect(() => {
     setCurrentUser(getStoredUser());
-    setInternalLang(getStoredLanguage());
   }, []);
-
-  const activeLang = language || internalLang;
-
-  const handleToggleLanguage = () => {
-    const next = activeLang === 'en' ? 'km' : 'en';
-    saveStoredLanguage(next);
-    if (setLanguage) {
-      setLanguage(next);
-    } else {
-      setInternalLang(next);
-      if (typeof document !== 'undefined') {
-        document.documentElement.lang = next;
-      }
-    }
-  };
 
   const handleLogout = () => {
     logoutUser();
@@ -106,11 +90,11 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <span className="font-extrabold text-sm sm:text-base tracking-tight text-slate-900 group-hover:text-blue-600 transition-colors">
                   OpportunityHub
                 </span>
-                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200/80">
+                <span className="text-[0.7rem] font-bold px-1.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200/80">
                   KH
                 </span>
               </div>
-              <p className="text-[11px] text-slate-500 font-medium hidden sm:block">
+              <p className="text-[0.75rem] text-slate-500 font-medium hidden sm:block">
                 {activeLang === 'km' ? 'ការងារ កម្មសិក្សា & អាហារូបករណ៍' : 'Cambodia & Overseas Pipeline'}
               </p>
             </div>
@@ -140,7 +124,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     <Icon className={`w-3.5 h-3.5 ${item.color}`} />
                     <span>{item.label}</span>
                     {item.badge !== null && item.badge !== undefined && (
-                      <span className="w-4 h-4 rounded-full bg-blue-600 text-white text-[10px] flex items-center justify-center font-bold ml-0.5 shadow-xs">
+                      <span className="w-4 h-4 rounded-full bg-blue-600 text-white text-[0.7rem] flex items-center justify-center font-bold ml-0.5 shadow-xs">
                         {item.badge}
                       </span>
                     )}
@@ -166,6 +150,8 @@ export const Navbar: React.FC<NavbarProps> = ({
             {/* Language Switcher */}
             <button
               onClick={handleToggleLanguage}
+              title={t('Switch to Khmer', 'ប្តូរទៅភាសាអង់គ្លេស')}
+              aria-label={t('Switch to Khmer', 'ប្តូរទៅភាសាអង់គ្លេស')}
               className="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition-colors inline-flex items-center space-x-1.5 border border-slate-200/60"
             >
               <Languages className="w-3.5 h-3.5 text-slate-500" />
@@ -181,17 +167,28 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <Link
                   href="/profile"
                   className="flex items-center space-x-1.5 hover:opacity-80 transition-opacity"
-                  title="View Skill Profile & Alerts"
+                  title={t('View Skill Profile & Alerts', 'មើលប្រវត្តិរូបជំនាញ & ការជូនដំណឹង')}
                 >
-                  <div className="w-5 h-5 rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 text-white flex items-center justify-center text-[10px] font-bold shadow-2xs">
+                  <div className="w-5 h-5 rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 text-white flex items-center justify-center text-[0.7rem] font-bold shadow-2xs">
                     {currentUser.full_name.charAt(0)}
                   </div>
                   <span className="font-bold text-slate-800 max-w-[90px] truncate hidden sm:inline">
                     {currentUser.full_name}
                   </span>
-                  <span className="text-[9px] px-1.5 py-0.2 rounded-full bg-blue-100 text-blue-800 font-bold uppercase">
-                    {currentUser.role}
+                  <span className="text-[0.65rem] px-1.5 py-0.2 rounded-full bg-blue-100 text-blue-800 font-bold uppercase">
+                    {roleLabel(currentUser.role, activeLang)}
                   </span>
+                  {currentUser.requested_role && (
+                    <span
+                      className="text-[0.65rem] px-1.5 py-0.2 rounded-full bg-amber-100 text-amber-800 font-bold uppercase hidden sm:inline"
+                      title={t(
+                        `Your ${currentUser.requested_role} access is waiting for admin approval`,
+                        `សិទ្ធិ${roleLabel(currentUser.requested_role, 'km')}របស់អ្នកកំពុងរង់ចាំការអនុម័តពីអ្នកគ្រប់គ្រង`
+                      )}
+                    >
+                      {t(`${currentUser.requested_role} pending`, `${roleLabel(currentUser.requested_role, 'km')} កំពុងរង់ចាំ`)}
+                    </span>
+                  )}
                 </Link>
 
                 {currentUser.role === 'admin' && (
@@ -237,7 +234,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <button
                   onClick={handleLogout}
                   className="p-1 text-slate-400 hover:text-rose-600 hover:bg-white rounded-lg transition-colors ml-1"
-                  title="Sign Out"
+                  title={t('Sign Out', 'ចាកចេញ')}
                 >
                   <LogOut className="w-3.5 h-3.5" />
                 </button>

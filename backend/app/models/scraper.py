@@ -1,6 +1,6 @@
 import enum
 from datetime import datetime
-from sqlalchemy import Column, Integer, String, Text, DateTime, Enum
+from sqlalchemy import Column, Integer, String, Text, DateTime, Enum, CheckConstraint, ForeignKey, UniqueConstraint
 from app.core.database import Base
 
 
@@ -12,8 +12,15 @@ class ScraperStatus(str, enum.Enum):
 
 class ScraperSource(Base):
     __tablename__ = "scraper_sources"
+    __table_args__ = (
+        CheckConstraint("parser IN ('auto', 'rss', 'jsonld')", name="ck_scraper_sources_parser"),
+        CheckConstraint("max_items >= 1", name="ck_scraper_sources_max_items"),
+        CheckConstraint("items_scraped_total >= 0", name="ck_scraper_sources_items_scraped_total"),
+        # Listings and logs show the source by name, so two sources must not share one.
+        UniqueConstraint("name", name="uq_scraper_sources_name"),
+    )
 
-    id = Column(Integer, primary_key=True, index=True)
+    id = Column(Integer, primary_key=True)
     name = Column(String, nullable=False)
     target_url = Column(String, nullable=False)
     source_type = Column(String, default="job_platform", nullable=False)  # social_media, job_platform, scholarship_portal, university, government, web_rss
@@ -25,13 +32,30 @@ class ScraperSource(Base):
     last_run_at = Column(DateTime, nullable=True)
     status = Column(Enum(ScraperStatus), default=ScraperStatus.ACTIVE, nullable=False)
     items_scraped_total = Column(Integer, default=0)
+    # How to read the target URL: "rss" (RSS/Atom feed), "jsonld" (schema.org JobPosting data),
+    # or "auto" (feed if it looks like one, else JobPosting data).
+    parser = Column(String, default="auto", nullable=False)
+    # Optional regex for links on a listing page that lead to detail pages with JobPosting data.
+    detail_link_pattern = Column(String, nullable=True)
+    max_items = Column(Integer, default=20, nullable=False)
 
 
 class ScraperLog(Base):
     __tablename__ = "scraper_logs"
+    __table_args__ = (
+        CheckConstraint("status IN ('SUCCESS', 'PARTIAL', 'ERROR')", name="ck_scraper_logs_status"),
+        CheckConstraint("items_found >= 0 AND new_items >= 0 AND duplicates >= 0", name="ck_scraper_logs_counts"),
+    )
 
-    id = Column(Integer, primary_key=True, index=True)
-    source_name = Column(String, nullable=False)
+    id = Column(Integer, primary_key=True)
+    source_name = Column(String, nullable=False)  # the name at the time of the run, for display
+    # NULL when the source was deleted later.
+    scraper_source_id = Column(
+        Integer,
+        ForeignKey("scraper_sources.id", ondelete="SET NULL", name="fk_scraper_logs_scraper_source_id"),
+        nullable=True,
+        index=True,
+    )
     started_at = Column(DateTime, default=datetime.utcnow)
     finished_at = Column(DateTime, nullable=True)
     status = Column(String, default="SUCCESS")

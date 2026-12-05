@@ -8,11 +8,6 @@ import {
   BarChart3,
   Plus,
   ArrowLeft,
-  Building,
-  Calendar,
-  MapPin,
-  ExternalLink,
-  Trash2,
   FileCheck2,
   Search,
   Lock,
@@ -24,6 +19,10 @@ import { fetchOpportunities, deleteOpportunity, getStoredUser } from '@/services
 import { Navbar } from '@/components/Navbar';
 import { StaffAnalyticsView } from '@/components/StaffAnalyticsView';
 import { StaffPostModal } from '@/components/StaffPostModal';
+import { MyPostingsList, LoadState } from '@/components/MyPostingsList';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { RoleGuard } from '@/components/RoleGuard';
+import { useLanguage } from '@/lib/i18n';
 
 export default function StaffPage() {
   const [authChecked, setAuthChecked] = useState(false);
@@ -152,11 +151,11 @@ export default function StaffPage() {
           </div>
 
           <button
-            onClick={() => setShowPostModal(true)}
+            onClick={openCreate}
             className="px-4 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white rounded-xl text-xs font-bold shadow-md shadow-emerald-600/20 flex items-center space-x-2 transition-all self-start sm:self-auto"
           >
             <Plus className="w-4 h-4" />
-            <span>Post Verified Opportunity</span>
+            <span>{t('Post Verified Opportunity', 'បង្ហោះឱកាសដែលបានផ្ទៀងផ្ទាត់')}</span>
           </button>
         </div>
 
@@ -205,7 +204,7 @@ export default function StaffPage() {
             }`}
           >
             <BarChart3 className="w-3.5 h-3.5 text-blue-600" />
-            <span>Engagement Analytics</span>
+            <span>{t('Engagement Analytics', 'ការវិភាគការចូលរួម')}</span>
           </button>
 
           <button
@@ -217,7 +216,7 @@ export default function StaffPage() {
             }`}
           >
             <FileCheck2 className="w-3.5 h-3.5 text-emerald-600" />
-            <span>Verified Postings ({institutionalOpps.length})</span>
+            <span>{t('My Postings', 'ការបង្ហោះរបស់ខ្ញុំ')}{loadState === 'ready' ? ` (${myPostings.length})` : ''}</span>
           </button>
         </div>
 
@@ -345,7 +344,32 @@ export default function StaffPage() {
         isOpen={showPostModal}
         onClose={() => setShowPostModal(false)}
         onAddOpportunity={handleAddOpportunity}
+        editing={editing}
+        onUpdateOpportunity={handleUpdateOpportunity}
+      />
+
+      <ConfirmDialog
+        isOpen={!!toDelete}
+        title={t('Delete this listing?', 'លុបឱកាសនេះ?')}
+        message={
+          <>
+            &lsquo;{toDelete?.title}&rsquo;{' '}
+            {t("will be removed for everyone. This can't be undone.", 'នឹងត្រូវបានលុបសម្រាប់អ្នកទាំងអស់គ្នា។ មិនអាចត្រឡប់វិញបានទេ។')}
+          </>
+        }
+        busy={deleting}
+        onConfirm={confirmDelete}
+        onCancel={() => setToDelete(null)}
       />
     </div>
+  );
+}
+
+// Career staff, plus admins. The API enforces the same rule; this keeps others off a page that can't load for them.
+export default function StaffPage() {
+  return (
+    <RoleGuard allow={['staff', 'admin']}>
+      <StaffPortal />
+    </RoleGuard>
   );
 }

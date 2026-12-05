@@ -1,10 +1,10 @@
 from datetime import datetime, timedelta
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.security import get_password_hash
 from app.models.user import User, UserRole
 from app.models.opportunity import Opportunity, OpportunityCategory, LocationType, WorkFormat
-from app.models.scraper import ScraperSource, ScraperLog, ScraperStatus
+from app.models.scraper import ScraperSource, ScraperStatus
 from app.models.tracking import CuratedCollection
 
 
@@ -208,10 +208,8 @@ async def _sync_researched_sources(db: AsyncSession):
     await db.commit()
 
 
-async def seed_initial_data(db: AsyncSession):
-    await _sync_researched_sources(db)
-
-    # Check if curated collections exist; if not, seed them even if users already exist
+async def _seed_curated_collections(db: AsyncSession):
+    # Seed curated collections once a teacher exists (works on first and later starts).
     cur_res = await db.execute(select(CuratedCollection).limit(1))
     if not cur_res.scalars().first():
         teacher_res = await db.execute(select(User).where(User.role == UserRole.TEACHER))
@@ -223,22 +221,53 @@ async def seed_initial_data(db: AsyncSession):
                     title="Top 2027 International Scholarships for IT Graduates",
                     target_group="Year 4 Undergraduate Students",
                     description="Curated list of fully funded Master's fellowships (Chevening, MEXT, Australia Awards) with visa sponsorship and English proficiency criteria.",
-                    opportunity_ids="6,7,8",
                 ),
                 CuratedCollection(
                     teacher_id=teacher.id,
                     title="High-Priority Software & AI Summer Internships (Cambodia)",
                     target_group="Year 2 & 3 Computer Science Cohort",
                     description="Verified tech internships in Phnom Penh with established engineering mentors and competitive stipends.",
-                    opportunity_ids="1,3,5",
                 ),
             ]
+            # Only listings that still exist (a later start may run after some were deleted).
+            existing = set((await db.execute(select(Opportunity.id))).scalars())
+            for collection, ids in zip(initial_collections, [(6, 7, 8), (1, 3, 5)]):
+                collection.set_opportunities([i for i in ids if i in existing])
             db.add_all(initial_collections)
             await db.commit()
 
+
+# Seeded listings that were "posted" by a demo account rather than crawled.
+SEED_OWNERS = {
+    "Faculty Academic Bulletin": UserRole.TEACHER,
+    "University Career Board": UserRole.STAFF,
+}
+
+
+async def _assign_seed_owners(db: AsyncSession):
+    """Give seeded teacher/staff listings an owner so "My Postings" has data.
+
+    Runs on a fresh seed, and once on an older database when created_by is first added.
+    """
+    for source_name, role in SEED_OWNERS.items():
+        owner = (await db.execute(select(User).where(User.role == role).order_by(User.id))).scalars().first()
+        if owner:
+            await db.execute(
+                update(Opportunity)
+                .where(Opportunity.source_name == source_name, Opportunity.created_by.is_(None))
+                .values(created_by=owner.id)
+            )
+    await db.commit()
+
+
+async def seed_initial_data(db: AsyncSession, backfill_owners: bool = False):
+    await _sync_researched_sources(db)
     # Check if data already exists
     res = await db.execute(select(User).limit(1))
     if res.scalars().first():
+        if backfill_owners:
+            await _assign_seed_owners(db)
+        await _seed_curated_collections(db)
         return  # Database already seeded
 
     # 1. Seed Users
@@ -577,27 +606,7 @@ async def seed_initial_data(db: AsyncSession):
 
     # 3. Scraper Sources are synced by _sync_researched_sources(db) above
 
-    # 4. Seed Scraper Logs
-    logs = [
-        ScraperLog(
-            source_name="CamHR Career Portal",
-            started_at=now - timedelta(hours=2, minutes=10),
-            finished_at=now - timedelta(hours=2),
-            status="SUCCESS",
-            items_found=24,
-            new_items=5,
-            duplicates=19,
-        ),
-        ScraperLog(
-            source_name="BongThom Classifieds",
-            started_at=now - timedelta(hours=3, minutes=15),
-            finished_at=now - timedelta(hours=3),
-            status="SUCCESS",
-            items_found=18,
-            new_items=4,
-            duplicates=14,
-        ),
-    ]
-    db.add_all(logs)
-
     await db.commit()
+
+    await _assign_seed_owners(db)
+    await _seed_curated_collections(db)

@@ -107,8 +107,8 @@ async def test_staff_analytics():
         assert res.status_code == 200
         data = res.json()
         assert "opportunity_views" in data
-        assert "top_keywords" in data
-        assert len(data["top_keywords"]) > 0
+        assert "top_listing_skills" in data
+        assert len(data["top_listing_skills"]) > 0
 
 
 @pytest.mark.asyncio

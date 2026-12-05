@@ -1,15 +1,21 @@
+from dataclasses import dataclass
 from datetime import datetime, timedelta
-from typing import Optional
+from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import select, func, or_, and_
+from sqlalchemy import delete, select, func, or_, and_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.api.v1.auth import get_current_user, require_role
 from app.models.user import User, UserRole
 from app.models.opportunity import Opportunity, OpportunityCategory, LocationType, WorkFormat
-from app.models.tracking import Bookmark
+from app.models.tracking import Bookmark, CollectionItem
+from app.models.analytics import OpportunityView
+from app.services.analytics import record_search, VIEW_DEDUPE_MINUTES
+from app.services.search import keyword_ids
+from app.services.matching import HIGH_MATCH_THRESHOLD, can_score, education_levels, score_opportunity, user_level
 from app.schemas.opportunity import (
+    MatchDetails,
     OpportunityCreate,
     OpportunityUpdate,
     OpportunityResponse,
@@ -17,11 +23,107 @@ from app.schemas.opportunity import (
 )
 
 router = APIRouter()
+POSTER_ROLES = [UserRole.TEACHER, UserRole.STAFF, UserRole.ADMIN]
 
 
-@router.get("", response_model=OpportunityListResponse)
-async def list_opportunities(
-    q: Optional[str] = Query(None, description="Search keyword in title, company, description, or skills"),
+def to_response(opp: Opportunity, scorer: Optional[User] = None, bookmarked: bool = False) -> OpportunityResponse:
+    resp = OpportunityResponse.from_orm(opp)
+    resp.is_bookmarked = bookmarked
+    if scorer:
+        match = score_opportunity(scorer, opp)
+        resp.match_score = match.score
+        resp.match_details = MatchDetails(**match.details())
+    return resp
+
+
+async def get_manageable_opportunity(db: AsyncSession, opportunity_id: int, user: User) -> Opportunity:
+    """Load a listing the user may edit or delete: admins any, others only their own."""
+    opp = await db.get(Opportunity, opportunity_id)
+    if not opp:
+        raise HTTPException(status_code=404, detail="Opportunity not found")
+    if user.role != UserRole.ADMIN and opp.created_by != user.id:
+        raise HTTPException(status_code=403, detail="You can only change listings you posted")
+    return opp
+
+
+@dataclass
+class ListingFilters:
+    """Catalogue filters shared by the list and the category counts, so both always agree."""
+    q: Optional[str] = None
+    category: Optional[OpportunityCategory] = None
+    location_type: Optional[LocationType] = None
+    province_city: Optional[str] = None
+    country: Optional[str] = None
+    work_format: Optional[WorkFormat] = None
+    visa_sponsorship: Optional[bool] = None
+    is_verified: Optional[bool] = None
+    closing_soon: Optional[bool] = None
+    field_of_study: Optional[str] = None
+    education_level: Optional[int] = None  # parsed rank, see app.services.matching
+    min_match: Optional[int] = None
+    # Listing ids matching `q`, best first, from Meilisearch (typo-tolerant). None: match `q` in SQL instead.
+    keyword_ranking: Optional[List[int]] = None
+
+    @property
+    def search_engine(self) -> Optional[str]:
+        if not self.q:
+            return None
+        return "meilisearch" if self.keyword_ranking is not None else "database"
+
+    def conditions(self, include_category: bool = True) -> list:
+        c = []
+        if self.q and self.keyword_ranking is not None:
+            c.append(Opportunity.id.in_(self.keyword_ranking))
+        elif self.q:
+            c.append(or_(
+                Opportunity.title.ilike(f"%{self.q}%"),
+                Opportunity.organization.ilike(f"%{self.q}%"),
+                Opportunity.description.ilike(f"%{self.q}%"),
+                Opportunity.skills.ilike(f"%{self.q}%"),
+            ))
+        if include_category and self.category:
+            c.append(Opportunity.category == self.category)
+        if self.location_type:
+            c.append(Opportunity.location_type == self.location_type)
+        if self.province_city:
+            c.append(Opportunity.province_city.ilike(f"%{self.province_city}%"))
+        if self.country:
+            c.append(Opportunity.country.ilike(f"%{self.country}%"))
+        if self.work_format:
+            c.append(Opportunity.work_format == self.work_format)
+        if self.visa_sponsorship is not None:
+            c.append(Opportunity.visa_sponsorship == self.visa_sponsorship)
+        if self.is_verified is not None:
+            c.append(Opportunity.is_verified == self.is_verified)
+        if self.field_of_study:
+            c.append(Opportunity.field_of_study.ilike(f"%{self.field_of_study}%"))
+        if self.closing_soon:
+            now = datetime.utcnow()
+            c.append(and_(Opportunity.deadline.isnot(None), Opportunity.deadline >= now,
+                          Opportunity.deadline <= now + timedelta(days=14)))
+        return c
+
+    @property
+    def needs_python(self) -> bool:
+        """Education text and match scores are worked out in Python, not SQL."""
+        return self.education_level is not None or self.min_match is not None
+
+    def python_filter(self, rows, scorer: Optional[User]) -> list:
+        """(opportunity, match) pairs that pass the Python-side filters."""
+        if self.education_level is not None:
+            rows = [o for o in rows
+                    if (lvls := education_levels(o.education_level)) is None or self.education_level in lvls]
+        pairs = [(o, score_opportunity(scorer, o) if scorer else None) for o in rows]
+        if self.min_match is not None:
+            pairs = [(o, m) for o, m in pairs if m is not None and m.score >= self.min_match]
+        return pairs
+
+
+async def listing_filters(
+    q: Optional[str] = Query(
+        None, description="Search keyword in title, company, description, or skills. Typo-tolerant when "
+                          "Meilisearch is on; then results are sorted by relevance instead of by date."
+    ),
     category: Optional[OpportunityCategory] = Query(None, description="Category filter"),
     location_type: Optional[LocationType] = Query(None, description="Local (Cambodia) vs International"),
     province_city: Optional[str] = Query(None, description="Province/City (e.g. Phnom Penh, Siem Reap)"),
@@ -30,55 +132,75 @@ async def list_opportunities(
     visa_sponsorship: Optional[bool] = Query(None, description="Requires visa sponsorship"),
     is_verified: Optional[bool] = Query(None, description="Verified institutional listing"),
     closing_soon: Optional[bool] = Query(None, description="Deadline within next 14 days"),
+    field_of_study: Optional[str] = Query(None, description="Field of study (e.g. Information Technology)"),
+    education_level: Optional[str] = Query(
+        None, description="Listings open to this level: High School, Undergraduate, Bachelor's Degree or Postgraduate"
+    ),
+    min_match: Optional[int] = Query(
+        None, ge=0, le=100,
+        description=f"Only listings matching the signed-in student's profile by at least this much "
+                    f"(the 'High profile match' filter uses {HIGH_MATCH_THRESHOLD}). Without a scorable profile nothing matches.",
+    ),
+) -> ListingFilters:
+    level = None
+    if education_level:
+        level = user_level(education_level)
+        if level is None:
+            raise HTTPException(status_code=422, detail=f"Unknown education level: {education_level}")
+    q = q.strip() if q and q.strip() else None
+    return ListingFilters(
+        q=q, category=category, location_type=location_type,
+        province_city=province_city, country=country, work_format=work_format,
+        visa_sponsorship=visa_sponsorship, is_verified=is_verified, closing_soon=closing_soon,
+        field_of_study=field_of_study, education_level=level, min_match=min_match,
+        keyword_ranking=await keyword_ids(q) if q else None,
+    )
+
+
+@router.get("", response_model=OpportunityListResponse)
+async def list_opportunities(
+    filters: ListingFilters = Depends(listing_filters),
     page: int = Query(1, ge=1),
     page_size: int = Query(10, ge=1, le=100),
+    log_search: bool = Query(False, description="Record `q` for search analytics (the catalogue sets this)"),
     db: AsyncSession = Depends(get_db),
     current_user: Optional[User] = Depends(get_current_user),
 ):
+    scorer = current_user if can_score(current_user) else None
     query = select(Opportunity)
-    conditions = []
+    if conds := filters.conditions():
+        query = query.where(and_(*conds))
+    query = query.order_by(Opportunity.created_at.desc(), Opportunity.id.desc())
+    page_slice = slice((page - 1) * page_size, page * page_size)
 
-    if q:
-        search_filter = or_(
-            Opportunity.title.ilike(f"%{q}%"),
-            Opportunity.organization.ilike(f"%{q}%"),
-            Opportunity.description.ilike(f"%{q}%"),
-            Opportunity.skills.ilike(f"%{q}%"),
-        )
-        conditions.append(search_filter)
+    if filters.keyword_ranking is not None:
+        # Meilisearch decided the order (best match first); SQL decides which listings pass the filters.
+        rank = {oid: n for n, oid in enumerate(filters.keyword_ranking)}
+        if filters.needs_python:
+            rows = sorted((await db.execute(query)).scalars().all(), key=lambda o: rank[o.id])
+            pairs = filters.python_filter(rows, scorer)
+            total = len(pairs)
+            opportunities = [o for o, _ in pairs[page_slice]]
+        else:
+            ids = sorted((await db.execute(select(Opportunity.id).where(and_(*conds)))).scalars().all(), key=rank.get)
+            total = len(ids)
+            page_ids = ids[page_slice]
+            loaded = {o.id: o for o in (await db.execute(
+                select(Opportunity).where(Opportunity.id.in_(page_ids))
+            )).scalars().all()}
+            opportunities = [loaded[i] for i in page_ids]
+    elif filters.needs_python:
+        # Filter everything first, then paginate, so `total` and the pages stay correct.
+        pairs = filters.python_filter((await db.execute(query)).scalars().all(), scorer)
+        total = len(pairs)
+        opportunities = [o for o, _ in pairs[page_slice]]
+    else:
+        total = (await db.execute(select(func.count()).select_from(query.subquery()))).scalar_one()
+        res = await db.execute(query.offset(page_slice.start).limit(page_size))
+        opportunities = res.scalars().all()
 
-    if category:
-        conditions.append(Opportunity.category == category)
-    if location_type:
-        conditions.append(Opportunity.location_type == location_type)
-    if province_city:
-        conditions.append(Opportunity.province_city.ilike(f"%{province_city}%"))
-    if country:
-        conditions.append(Opportunity.country.ilike(f"%{country}%"))
-    if work_format:
-        conditions.append(Opportunity.work_format == work_format)
-    if visa_sponsorship is not None:
-        conditions.append(Opportunity.visa_sponsorship == visa_sponsorship)
-    if is_verified is not None:
-        conditions.append(Opportunity.is_verified == is_verified)
-    if closing_soon:
-        now = datetime.utcnow()
-        conditions.append(
-            and_(Opportunity.deadline.isnot(None), Opportunity.deadline >= now, Opportunity.deadline <= now + timedelta(days=14))
-        )
-
-    if conditions:
-        query = query.where(and_(*conditions))
-
-    # Count total
-    count_query = select(func.count()).select_from(query.subquery())
-    total_res = await db.execute(count_query)
-    total = total_res.scalar_one()
-
-    # Pagination & Ordering (latest first)
-    query = query.order_by(Opportunity.created_at.desc()).offset((page - 1) * page_size).limit(page_size)
-    res = await db.execute(query)
-    opportunities = res.scalars().all()
+    if log_search and filters.q and page == 1:
+        await record_search(db, filters.q, current_user, total)
 
     # Determine user bookmarks if logged in
     bookmarked_ids = set()
@@ -86,29 +208,52 @@ async def list_opportunities(
         bm_res = await db.execute(select(Bookmark.opportunity_id).where(Bookmark.user_id == current_user.id))
         bookmarked_ids = set(bm_res.scalars().all())
 
-    items = []
-    for opp in opportunities:
-        opp_dict = OpportunityResponse.from_orm(opp)
-        opp_dict.is_bookmarked = opp.id in bookmarked_ids
-        items.append(opp_dict)
+    items = [to_response(opp, scorer, opp.id in bookmarked_ids) for opp in opportunities]
 
     return OpportunityListResponse(
         total=total,
         page=page,
         page_size=page_size,
         items=items,
+        search_engine=filters.search_engine,
     )
 
 
 @router.get("/counts")
 async def get_opportunity_counts(
+    filters: ListingFilters = Depends(listing_filters),
     db: AsyncSession = Depends(get_db),
+    current_user: Optional[User] = Depends(get_current_user),
 ):
-    res = await db.execute(select(Opportunity.category, func.count(Opportunity.id)).group_by(Opportunity.category))
-    counts = {row[0].value: row[1] for row in res.all()}
-    total = sum(counts.values())
-    counts["all"] = total
+    """Listings per category under the current filters (the category filter itself is ignored)."""
+    counts = {c.value: 0 for c in OpportunityCategory}
+    conds = filters.conditions(include_category=False)
+    if filters.needs_python:
+        query = select(Opportunity).where(and_(*conds)) if conds else select(Opportunity)
+        scorer = current_user if can_score(current_user) else None
+        for opp, _ in filters.python_filter((await db.execute(query)).scalars().all(), scorer):
+            counts[opp.category.value] += 1
+    else:
+        query = select(Opportunity.category, func.count(Opportunity.id))
+        if conds:
+            query = query.where(and_(*conds))
+        for cat, n in (await db.execute(query.group_by(Opportunity.category))).all():
+            counts[cat.value] = n
+    counts["all"] = sum(counts.values())
     return counts
+
+
+@router.get("/mine", response_model=List[OpportunityResponse])
+async def list_my_opportunities(
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_role(POSTER_ROLES)),
+):
+    res = await db.execute(
+        select(Opportunity)
+        .where(Opportunity.created_by == current_user.id)
+        .order_by(Opportunity.created_at.desc(), Opportunity.id.desc())
+    )
+    return [OpportunityResponse.from_orm(o) for o in res.scalars().all()]
 
 
 @router.get("/{opportunity_id}", response_model=OpportunityResponse)
@@ -122,25 +267,50 @@ async def get_opportunity(
     if not opp:
         raise HTTPException(status_code=404, detail="Opportunity not found")
 
-    opp_dict = OpportunityResponse.from_orm(opp)
+    bookmarked = False
     if current_user:
         bm_res = await db.execute(
             select(Bookmark).where(Bookmark.user_id == current_user.id, Bookmark.opportunity_id == opportunity_id)
         )
-        opp_dict.is_bookmarked = bm_res.scalars().first() is not None
+        bookmarked = bm_res.scalars().first() is not None
 
-    return opp_dict
+    return to_response(opp, current_user if can_score(current_user) else None, bookmarked)
+
+
+@router.post("/{opportunity_id}/view")
+async def record_view(
+    opportunity_id: int,
+    db: AsyncSession = Depends(get_db),
+    current_user: Optional[User] = Depends(get_current_user),
+):
+    """Count that someone opened this listing. A signed-in user counts once per 30 minutes."""
+    if await db.get(Opportunity, opportunity_id) is None:
+        raise HTTPException(status_code=404, detail="Opportunity not found")
+    now = datetime.utcnow()
+    if current_user:
+        recent = await db.execute(
+            select(OpportunityView.id).where(
+                OpportunityView.opportunity_id == opportunity_id,
+                OpportunityView.user_id == current_user.id,
+                OpportunityView.viewed_at >= now - timedelta(minutes=VIEW_DEDUPE_MINUTES),
+            ).limit(1)
+        )
+        if recent.first():
+            return {"recorded": False}
+    db.add(OpportunityView(opportunity_id=opportunity_id, user_id=current_user.id if current_user else None, viewed_at=now))
+    await db.commit()
+    return {"recorded": True}
 
 
 @router.post("", response_model=OpportunityResponse)
 async def create_opportunity(
     opp_in: OpportunityCreate,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(require_role([UserRole.TEACHER, UserRole.STAFF, UserRole.ADMIN])),
+    current_user: User = Depends(require_role(POSTER_ROLES)),
 ):
-    new_opp = Opportunity(**opp_in.dict())
-    if current_user.role in [UserRole.TEACHER, UserRole.STAFF, UserRole.ADMIN]:
-        new_opp.is_verified = True
+    # Only trusted roles can post, so their listings are verified by default.
+    new_opp = Opportunity(**opp_in.dict(), created_by=current_user.id)
+    new_opp.is_verified = True
     db.add(new_opp)
     await db.commit()
     await db.refresh(new_opp)
@@ -152,14 +322,14 @@ async def update_opportunity(
     opportunity_id: int,
     opp_in: OpportunityUpdate,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(require_role([UserRole.TEACHER, UserRole.STAFF, UserRole.ADMIN])),
+    current_user: User = Depends(require_role(POSTER_ROLES)),
 ):
-    res = await db.execute(select(Opportunity).where(Opportunity.id == opportunity_id))
-    opp = res.scalars().first()
-    if not opp:
-        raise HTTPException(status_code=404, detail="Opportunity not found")
+    opp = await get_manageable_opportunity(db, opportunity_id, current_user)
 
     update_data = opp_in.dict(exclude_unset=True)
+    if current_user.role != UserRole.ADMIN:
+        # Verification is an admin moderation decision.
+        update_data.pop("is_verified", None)
     for field, val in update_data.items():
         setattr(opp, field, val)
     opp.updated_at = datetime.utcnow()
@@ -173,13 +343,12 @@ async def update_opportunity(
 async def delete_opportunity(
     opportunity_id: int,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(require_role([UserRole.TEACHER, UserRole.STAFF, UserRole.ADMIN])),
+    current_user: User = Depends(require_role(POSTER_ROLES)),
 ):
-    res = await db.execute(select(Opportunity).where(Opportunity.id == opportunity_id))
-    opp = res.scalars().first()
-    if not opp:
-        raise HTTPException(status_code=404, detail="Opportunity not found")
+    opp = await get_manageable_opportunity(db, opportunity_id, current_user)
 
+    # PostgreSQL does this through ON DELETE CASCADE; SQLite does not apply it, so do it here too.
+    await db.execute(delete(CollectionItem).where(CollectionItem.opportunity_id == opp.id))
     await db.delete(opp)
     await db.commit()
     return {"message": "Opportunity deleted successfully"}

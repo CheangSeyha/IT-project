@@ -51,7 +51,7 @@ import {
   logoutUser,
   fetchScraperSources,
   fetchScraperLogs,
-  fetchOpportunities,
+  fetchAllOpportunities,
   fetchNotifications,
   fetchAdminUsers,
   updateUserRole,
@@ -69,6 +69,9 @@ import { ManualRetrieveModal } from '@/components/ManualRetrieveModal';
 import { AdminAddUserModal } from '@/components/AdminAddUserModal';
 import { NotificationDropdown } from '@/components/NotificationDropdown';
 import { StaffAnalyticsView } from '@/components/StaffAnalyticsView';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { RoleGuard } from '@/components/RoleGuard';
+import { useLanguage, roleLabel, categoryLabel } from '@/lib/i18n';
 
 type AdminTab = 'overview' | 'data' | 'sources' | 'users' | 'analytics' | 'logs';
 
@@ -155,6 +158,9 @@ export default function AdminPage() {
   // Filters: Users tab
   const [searchUser, setSearchUser] = useState('');
   const [roleFilter, setRoleFilter] = useState<'all' | UserRole>('all');
+  const [toDelete, setToDelete] = useState<Opportunity | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const { t, language, isKm } = useLanguage();
 
   const loadData = async () => {
     setLoadingData(true);
@@ -162,7 +168,7 @@ export default function AdminPage() {
       const [srcs, lgs, opps, notifs, usrs] = await Promise.allSettled([
         fetchScraperSources(),
         fetchScraperLogs(),
-        fetchOpportunities(),
+        fetchAllOpportunities(),
         fetchNotifications(),
         fetchAdminUsers(),
       ]);
@@ -253,7 +259,17 @@ export default function AdminPage() {
     }
   };
 
-  const handleAddSource = async (newSource: ScraperSource) => {
+  // Throws on failure so the modal stays open and shows the server's reason.
+  const handleAddSource = async (input: ScraperSourceInput) => {
+    const created = await createScraperSource(input);
+    setSources(prev => [...prev, created]);
+    toast.success(t('Crawler source added', 'បានបន្ថែមប្រភពប្រមូល'), {
+      description: t('Use "Run" to crawl it now.', 'ចុច "ដំណើរការ" ដើម្បីប្រមូលឥឡូវនេះ។'),
+    });
+  };
+
+  const handleTogglePause = async (source: ScraperSource) => {
+    const next = source.status === 'paused' ? 'active' : 'paused';
     try {
       const created = await createScraperSource({
         name: newSource.name,
@@ -952,7 +968,7 @@ export default function AdminPage() {
                         {opp.is_verified ? (
                           <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 inline-flex items-center space-x-1">
                             <ShieldCheck className="w-3 h-3" />
-                            <span>Verified</span>
+                            <span>{t('Verified', 'បានផ្ទៀងផ្ទាត់')}</span>
                           </span>
                         ) : (
                           <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-amber-50 text-amber-700">
@@ -1246,6 +1262,56 @@ export default function AdminPage() {
           )}
 
           {/* TAB 4: USERS & RBAC ROLES */}
+          {activeTab === 'users' && pendingUsers.length > 0 && (
+            <section
+              aria-labelledby="pending-requests-title"
+              className="bg-amber-50/70 rounded-2xl border border-amber-200 shadow-sm overflow-hidden mb-4"
+            >
+              <div className="px-4 py-3 border-b border-amber-200/80">
+                <h3 id="pending-requests-title" className="text-sm font-bold text-amber-900">
+                  {t('Pending approvals', 'សំណើរង់ចាំការអនុម័ត')} ({pendingUsers.length})
+                </h3>
+                <p className="text-[0.75rem] text-amber-800/80">
+                  {t('These people asked for teacher or staff access at sign-up. They have student access until you decide.', 'អ្នកទាំងនេះបានស្នើសិទ្ធិគ្រូ ឬបុគ្គលិកពេលចុះឈ្មោះ។ ពួកគេមានសិទ្ធិសិស្សរហូតដល់អ្នកសម្រេច។')}
+                </p>
+              </div>
+              <ul className="divide-y divide-amber-200/70 text-xs">
+                {pendingUsers.map(user => (
+                  <li key={user.id} className="px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="font-bold text-slate-900">
+                        {user.full_name}{' '}
+                        <span className="font-semibold text-slate-500">{t('wants', 'ស្នើសុំសិទ្ធិ')}</span>{' '}
+                        <span className="uppercase text-amber-800">{roleLabel(user.requested_role ?? '', language)}</span>
+                      </p>
+                      <p className="text-[0.75rem] text-slate-500 truncate">
+                        {user.email}
+                        {user.field_of_study ? ` · ${user.field_of_study}` : ''}
+                      </p>
+                    </div>
+                    <div className="flex items-center space-x-2 shrink-0">
+                      <button
+                        onClick={() => handleDecideRequest(user, false)}
+                        disabled={decidingId === user.id}
+                        className="px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold disabled:opacity-50"
+                      >
+                        {t('Decline', 'បដិសេធ')}
+                      </button>
+                      <button
+                        onClick={() => handleDecideRequest(user, true)}
+                        disabled={decidingId === user.id}
+                        className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold flex items-center space-x-1 disabled:opacity-50"
+                      >
+                        <Check className="w-3.5 h-3.5" />
+                        <span>{t(`Approve as ${user.requested_role}`, `អនុម័តជា${roleLabel(user.requested_role ?? '', 'km')}`)}</span>
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
           {activeTab === 'users' && (
             <div className="space-y-4">
               {/* Role Breakdown Cards */}
@@ -1427,9 +1493,9 @@ export default function AdminPage() {
                     key={log.id}
                     className="flex flex-col sm:flex-row sm:items-center sm:justify-between p-3.5 rounded-xl bg-slate-50 border border-slate-100 text-xs"
                   >
-                    <div className="flex items-center space-x-2.5">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                      <div>
+                    <div className="flex items-start space-x-2.5 min-w-0">
+                      <RunStatusIcon status={log.status} />
+                      <div className="min-w-0">
                         <span className="font-bold text-slate-900">{log.source_name}</span>
                         <span className="text-slate-400 block text-[11px]">
                           {new Date(log.started_at).toLocaleString()}
@@ -1492,6 +1558,68 @@ export default function AdminPage() {
         onClose={() => setShowAddUserModal(false)}
         onCreated={(u) => setUsersList((prev) => [...prev, u])}
       />
+      <ConfirmDialog
+        isOpen={!!toDelete}
+        title={t('Delete this listing?', 'លុបឱកាសនេះ?')}
+        message={
+          <>
+            &lsquo;{toDelete?.title}&rsquo;{' '}
+            {t("will be removed for everyone. This can't be undone.", 'នឹងត្រូវបានលុបសម្រាប់អ្នកទាំងអស់គ្នា។ មិនអាចត្រឡប់វិញបានទេ។')}
+          </>
+        }
+        busy={deleting}
+        onConfirm={confirmDeleteOpportunity}
+        onCancel={() => setToDelete(null)}
+      />
     </div>
+  );
+}
+
+// Admins only. The API enforces the same rule; this keeps others off a page that can't load for them.
+export default function AdminPage() {
+  return (
+    <RoleGuard allow={['admin']}>
+      <AdminPortal />
+    </RoleGuard>
+  );
+}
+
+function announceRun(log: ScraperLog, km = false) {
+  const counts = km
+    ? `រកឃើញ ${log.items_found}, ថ្មី ${log.new_items}, រំលងស្ទួន ${log.duplicates}។`
+    : `Found ${log.items_found}, ${log.new_items} new, ${log.duplicates} duplicate${log.duplicates === 1 ? '' : 's'} skipped.`;
+  if (log.status === 'SUCCESS') {
+    toast.success(km ? `${log.source_name}៖ ប្រមូលរួចរាល់` : `${log.source_name}: crawl finished`, { description: counts });
+  } else if (log.status === 'PARTIAL') {
+    toast.warning(km ? `${log.source_name}៖ ទំព័រខ្លះបរាជ័យ` : `${log.source_name}: some pages failed`, {
+      description: `${counts} ${log.error_message ?? ''}`,
+    });
+  } else {
+    toast.error(km ? `${log.source_name}៖ ការប្រមូលបរាជ័យ` : `${log.source_name}: crawl failed`, {
+      description: log.error_message ?? (km ? 'កំហុសមិនស្គាល់' : 'Unknown error'),
+    });
+  }
+}
+
+const RUN_STATUS_KM: Record<string, string> = { SUCCESS: 'ជោគជ័យ', PARTIAL: 'ជោគជ័យខ្លះ', ERROR: 'បរាជ័យ' };
+
+function RunStatusIcon({ status }: { status: string }) {
+  const { t } = useLanguage();
+  if (status === 'SUCCESS') return <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" aria-label={t('Succeeded', 'ជោគជ័យ')} />;
+  if (status === 'PARTIAL') return <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" aria-label={t('Partly failed', 'បរាជ័យខ្លះ')} />;
+  return <XCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" aria-label={t('Failed', 'បរាជ័យ')} />;
+}
+
+function SourceStatus({ status }: { status: ScraperSource['status'] }) {
+  const { t, isKm } = useLanguage();
+  const style = {
+    active: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    paused: 'bg-slate-100 text-slate-600 border-slate-200',
+    error: 'bg-rose-50 text-rose-700 border-rose-200',
+  }[status];
+  return (
+    <span className={`px-1.5 py-0.5 rounded-full border text-[0.65rem] font-bold uppercase ${style}`}>
+      {status === 'error' ? t('last run failed', 'ដំណើរការចុងក្រោយបរាជ័យ') : isKm ? SOURCE_STATUS_KM[status] : status}
+    </span>
   );
 }

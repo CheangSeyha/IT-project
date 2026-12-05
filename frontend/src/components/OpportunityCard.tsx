@@ -4,12 +4,13 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { toast } from 'sonner';
 import { Opportunity, Language } from '@/types';
+import { MatchBadge } from '@/components/MatchBadge';
+import { categoryLabel, workFormatLabel, dateLocale } from '@/lib/i18n';
 import {
   Calendar,
   DollarSign,
   Bookmark,
   ShieldCheck,
-  Sparkles,
   Share2,
   Check,
   MapPin,
@@ -37,6 +38,7 @@ export const OpportunityCard: React.FC<OpportunityCardProps> = ({
   language = 'en',
 }) => {
   const [copied, setCopied] = useState(false);
+  const km = language === 'km';
 
   // Category styling
   const getCategoryTheme = (cat: string) => {
@@ -89,7 +91,7 @@ export const OpportunityCard: React.FC<OpportunityCardProps> = ({
     e.stopPropagation();
     navigator.clipboard?.writeText(opportunity.source_url);
     setCopied(true);
-    toast.success('Application link copied to clipboard', {
+    toast.success(km ? 'បានចម្លងតំណដាក់ពាក្យ' : 'Application link copied to clipboard', {
       description: opportunity.title,
     });
     setTimeout(() => setCopied(false), 2000);
@@ -99,11 +101,11 @@ export const OpportunityCard: React.FC<OpportunityCardProps> = ({
     e.stopPropagation();
     onToggleBookmark(opportunity.id);
     if (!opportunity.is_bookmarked) {
-      toast.success('Saved to your bookmarks', {
+      toast.success(km ? 'បានរក្សាទុកក្នុងចំណាំរបស់អ្នក' : 'Saved to your bookmarks', {
         description: opportunity.title,
       });
     } else {
-      toast.info('Removed from bookmarks');
+      toast.info(km ? 'បានដកចេញពីចំណាំ' : 'Removed from bookmarks');
     }
   };
 
@@ -131,26 +133,16 @@ export const OpportunityCard: React.FC<OpportunityCardProps> = ({
               <div className="flex items-center space-x-1.5 text-xs text-slate-500 font-medium">
                 <span className="text-slate-900 font-bold">{opportunity.organization}</span>
                 {opportunity.is_verified && (
-                  <span title="Verified Institutional Listing">
+                  <span title={km ? 'ឱកាសដែលបានផ្ទៀងផ្ទាត់ដោយស្ថាប័ន' : 'Verified Institutional Listing'}>
                     <ShieldCheck className="w-3.5 h-3.5 text-blue-600" />
                   </span>
                 )}
               </div>
               <div className="flex items-center space-x-1.5 mt-0.5">
-                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border uppercase tracking-wider ${theme.badge}`}>
-                  {language === 'km'
-                    ? opportunity.category === 'job'
-                      ? 'ការងារ'
-                      : opportunity.category === 'internship'
-                      ? 'កម្មសិក្សា'
-                      : opportunity.category === 'scholarship'
-                      ? 'អាហារូបករណ៍'
-                      : opportunity.category === 'upskilling'
-                      ? 'វគ្គបណ្តុះបណ្តាល'
-                      : 'កិច្ចការសាលា'
-                    : opportunity.category.replace('_', ' ')}
+                <span className={`text-[0.7rem] font-bold px-2 py-0.5 rounded-full border uppercase tracking-wider ${theme.badge}`}>
+                  {categoryLabel(opportunity.category, language)}
                 </span>
-                <span className="text-[11px] text-slate-500 font-medium inline-flex items-center space-x-1">
+                <span className="text-[0.75rem] text-slate-500 font-medium inline-flex items-center space-x-1">
                   {opportunity.location_type === 'local' ? (
                     <>
                       <MapPin className="w-3 h-3 text-blue-500 shrink-0" />
@@ -169,17 +161,12 @@ export const OpportunityCard: React.FC<OpportunityCardProps> = ({
 
           {/* Right Action Icons: Match Score + Share + Bookmark */}
           <div className="flex items-center space-x-1">
-            {opportunity.matchScore && (
-              <span className="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center space-x-1">
-                <Sparkles className="w-3 h-3 text-emerald-600" />
-                <span>{opportunity.matchScore}%</span>
-              </span>
-            )}
+            <MatchBadge score={opportunity.match_score} language={language} />
 
             <button
               onClick={handleShare}
               className="p-1.5 rounded-xl border border-slate-200 text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
-              title="Copy Application Link"
+              title={km ? 'ចម្លងតំណដាក់ពាក្យ' : 'Copy Application Link'}
             >
               {copied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Share2 className="w-3.5 h-3.5" />}
             </button>
@@ -191,7 +178,11 @@ export const OpportunityCard: React.FC<OpportunityCardProps> = ({
                   ? 'bg-blue-50 border-blue-200 text-blue-600'
                   : 'border-slate-200 text-slate-400 hover:text-slate-700 hover:bg-slate-100'
               }`}
-              title={opportunity.is_bookmarked ? "Remove Bookmark" : "Save Bookmark"}
+              title={
+                opportunity.is_bookmarked
+                  ? km ? 'ដកចំណាំចេញ' : 'Remove Bookmark'
+                  : km ? 'រក្សាទុកចំណាំ' : 'Save Bookmark'
+              }
             >
               <Bookmark className={`w-3.5 h-3.5 ${opportunity.is_bookmarked ? 'fill-blue-600' : ''}`} />
             </button>
@@ -215,6 +206,12 @@ export const OpportunityCard: React.FC<OpportunityCardProps> = ({
 
         {/* Highlights: Salary / Funding & Visa / Format */}
         <div className="flex flex-wrap items-center gap-1.5 mb-3.5">
+          {/* Shown here rather than next to the date, so the footer fits on one line on every card. */}
+          {isClosingSoon && (
+            <span className="whitespace-nowrap text-[0.7rem] font-bold px-2 py-0.5 rounded-lg bg-amber-50 text-amber-700 border border-amber-200/80">
+              {km ? 'ជិតផុតកំណត់' : 'Closing soon'}
+            </span>
+          )}
           {opportunity.salary_or_funding && (
             <span className="inline-flex items-center text-xs font-semibold text-slate-800 bg-slate-100/90 border border-slate-200/60 px-2 py-0.5 rounded-lg">
               <DollarSign className="w-3 h-3 text-emerald-600 mr-1 shrink-0" />
@@ -223,19 +220,13 @@ export const OpportunityCard: React.FC<OpportunityCardProps> = ({
           )}
 
           {opportunity.visa_sponsorship && (
-            <span className="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200/70">
+            <span className="text-[0.7rem] font-bold px-2 py-0.5 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200/70">
               {language === 'km' ? 'រាប់បញ្ចូលទិដ្ឋាការ' : 'Visa Included'}
             </span>
           )}
 
-          <span className="text-[10px] font-medium px-2 py-0.5 rounded-lg bg-slate-100 text-slate-600 capitalize">
-            {language === 'km'
-              ? opportunity.work_format === 'on_site'
-                ? 'នៅកន្លែងផ្ទាល់'
-                : opportunity.work_format === 'hybrid'
-                ? 'ចម្រុះ'
-                : 'ពីចម្ងាយ'
-              : opportunity.work_format.replace('_', '-')}
+          <span className="text-[0.7rem] font-medium px-2 py-0.5 rounded-lg bg-slate-100 text-slate-600 capitalize">
+            {workFormatLabel(opportunity.work_format, language)}
           </span>
         </div>
 
@@ -243,7 +234,7 @@ export const OpportunityCard: React.FC<OpportunityCardProps> = ({
         {opportunity.skills && (
           <div className="flex flex-wrap gap-1 mb-4">
             {opportunity.skills.split(',').slice(0, 3).map((skill, idx) => (
-              <span key={idx} className="text-[10px] font-medium px-2 py-0.5 rounded-md bg-slate-100/80 text-slate-600 border border-slate-200/50">
+              <span key={idx} className="text-[0.7rem] font-medium px-2 py-0.5 rounded-md bg-slate-100/80 text-slate-600 border border-slate-200/50">
                 {skill.trim()}
               </span>
             ))}
@@ -252,20 +243,22 @@ export const OpportunityCard: React.FC<OpportunityCardProps> = ({
       </div>
 
       {/* Card Footer: Deadline & Action Buttons */}
-      <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
-        <div className="flex items-center space-x-1.5 text-slate-500">
-          <Calendar className="w-3.5 h-3.5 text-slate-400" />
+      {/* Wraps instead of squeezing: the buttons keep the same size on every card, whatever the date says. */}
+      <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 text-xs">
+        <div className="flex items-center gap-1.5 text-slate-500 min-w-0">
+          <Calendar className="w-3.5 h-3.5 text-slate-400 shrink-0" />
           {opportunity.deadline ? (
-            <span className={isClosingSoon ? 'text-amber-700 font-bold' : 'font-medium'}>
-              {new Date(opportunity.deadline).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
-              {isClosingSoon && (language === 'km' ? ' (ជិតផុតកំណត់)' : ' (Closing Soon)')}
-            </span>
+            <>
+              <span className={`whitespace-nowrap ${isClosingSoon ? 'text-amber-700 font-bold' : 'font-medium'}`}>
+                {new Date(opportunity.deadline).toLocaleDateString(dateLocale(language), { month: 'short', day: 'numeric' })}
+              </span>
+            </>
           ) : (
-            <span className="font-medium">{language === 'km' ? 'គ្មានថ្ងៃកំណត់' : 'Rolling'}</span>
+            <span className="font-medium whitespace-nowrap">{km ? 'គ្មានថ្ងៃកំណត់' : 'Rolling'}</span>
           )}
         </div>
 
-        <div className="flex items-center space-x-2">
+        <div className="flex items-center gap-2 shrink-0 ml-auto">
           {onTrack && (
             <button
               onClick={(e) => {
@@ -273,15 +266,15 @@ export const OpportunityCard: React.FC<OpportunityCardProps> = ({
                 onTrack(opportunity);
                 toast.success(language === 'km' ? 'បានបន្ថែមចូលកម្មវិធីតាមដាន' : 'Opportunity tracked in pipeline');
               }}
-              className="px-2 py-1 text-[11px] font-semibold rounded-xl text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors"
-              title="Track in Pipeline"
+              className="px-2 py-1 text-[0.75rem] font-semibold rounded-xl whitespace-nowrap text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors"
+              title={km ? 'តាមដានក្នុងបំពង់ពាក្យស្នើសុំ' : 'Track in Pipeline'}
             >
               {language === 'km' ? 'តាមដាន' : 'Track'}
             </button>
           )}
 
           {isApplied ? (
-            <span className="px-2.5 py-1 text-xs font-extrabold rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center space-x-1">
+            <span className="px-2.5 py-1 text-xs font-extrabold rounded-xl whitespace-nowrap bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center space-x-1">
               <Check className="w-3.5 h-3.5" />
               <span>{language === 'km' ? 'បានដាក់ពាក្យ' : 'Applied'}</span>
             </span>
@@ -291,7 +284,7 @@ export const OpportunityCard: React.FC<OpportunityCardProps> = ({
                 e.stopPropagation();
                 if (onApply) onApply(opportunity);
               }}
-              className="px-2.5 py-1 text-xs font-bold rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white shadow-xs hover:shadow transition-all"
+              className="px-2.5 py-1 text-xs font-bold rounded-xl whitespace-nowrap bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white shadow-xs hover:shadow transition-all"
             >
               {language === 'km' ? 'ដាក់ពាក្យស្នើសុំ' : 'Apply as Student'}
             </button>
@@ -299,7 +292,7 @@ export const OpportunityCard: React.FC<OpportunityCardProps> = ({
 
           <button
             onClick={() => onSelect(opportunity)}
-            className="px-3 py-1 text-xs font-semibold rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition-all inline-flex items-center space-x-1"
+            className="px-3 py-1 text-xs font-semibold rounded-xl whitespace-nowrap bg-slate-100 hover:bg-slate-200 text-slate-700 transition-all inline-flex items-center space-x-1"
           >
             <span>{language === 'km' ? 'ព័ត៌មានលម្អិត' : 'Details'}</span>
             <ArrowUpRight className="w-3.5 h-3.5" />

@@ -54,11 +54,24 @@ class OpportunityUpdate(BaseModel):
     is_verified: Optional[bool] = None
 
 
+class MatchDetails(BaseModel):
+    matched_skills: List[str] = []
+    related_skills: List[str] = []
+    missing_skills: List[str] = []
+    field_match: Optional[str] = None  # strong | related | none
+    education_match: Optional[str] = None  # meets | close | no
+    tips: List[str] = []
+
+
 class OpportunityResponse(OpportunityBase):
     id: int
+    created_by: Optional[int] = None
     created_at: datetime
     updated_at: datetime
     is_bookmarked: bool = False
+    # Only for a signed-in student/applicant with a profile; null for everyone else.
+    match_score: Optional[int] = None
+    match_details: Optional[MatchDetails] = None
 
     class Config:
         from_attributes = True
@@ -69,3 +82,6 @@ class OpportunityListResponse(BaseModel):
     page: int
     page_size: int
     items: List[OpportunityResponse]
+    # Who matched the keyword `q`: "meilisearch" (typo-tolerant, sorted by relevance) or "database"
+    # (exact text, sorted by date). None when there is no keyword.
+    search_engine: Optional[str] = None
