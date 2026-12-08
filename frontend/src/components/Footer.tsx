@@ -99,9 +99,15 @@ export const Footer: React.FC<FooterProps> = ({
             </h4>
             <ul className="space-y-2 text-slate-400">
               <li>
-                <Link href="/login?role=student" className="hover:text-white transition-colors flex items-center space-x-1.5">
+                <Link href="/applications" className="hover:text-white transition-colors flex items-center space-x-1.5">
                   <GraduationCap className="w-3.5 h-3.5 text-blue-400" />
-                  <span>{language === 'km' ? 'គណនីសិស្ស & កម្មវិធីតាមដាន' : 'Student Portal & Application Tracker'}</span>
+                  <span>{language === 'km' ? 'កម្មវិធីតាមដានការដាក់ពាក្យ' : 'Student Portal & Application Tracker'}</span>
+                </Link>
+              </li>
+              <li>
+                <Link href="/curated" className="hover:text-white transition-colors flex items-center space-x-1.5">
+                  <Users className="w-3.5 h-3.5 text-emerald-400" />
+                  <span>{language === 'km' ? 'កម្រងឱកាសពីសាស្ត្រាចារ្យ' : 'Curated Lists & Faculty Collections'}</span>
                 </Link>
               </li>
               <li>

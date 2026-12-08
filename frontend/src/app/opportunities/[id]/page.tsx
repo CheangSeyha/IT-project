@@ -149,7 +149,7 @@ export default function OpportunityDetailPage() {
             </Link>
           </div>
 
-          <div className="flex items-center space-x-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               onClick={handleShare}
               className="px-3 py-1.5 bg-white hover:bg-slate-50 border border-slate-200/80 rounded-xl text-xs font-bold text-slate-700 flex items-center space-x-1.5 shadow-2xs transition-colors"
@@ -175,7 +175,7 @@ export default function OpportunityDetailPage() {
         {/* Opportunity Card Container */}
         <div className="bg-white rounded-3xl border border-slate-200/90 shadow-xs overflow-hidden">
           {/* Header Banner */}
-          <div className="p-6 sm:p-8 bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-950 text-white relative space-y-3">
+          <div className="p-5 sm:p-8 bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-950 text-white relative space-y-3">
             <div className="flex flex-wrap items-center gap-2">
               <span className="px-2.5 py-0.5 rounded-full bg-blue-500/20 text-blue-200 border border-blue-400/30 text-[0.7rem] font-extrabold uppercase tracking-wider">
                 {categoryLabel(opp.category, language)}
@@ -189,28 +189,28 @@ export default function OpportunityDetailPage() {
               </span>
             </div>
 
-            <h1 className="text-xl sm:text-2xl font-black tracking-tight text-white">{opp.title}</h1>
+            <h1 className="text-xl sm:text-2xl font-black tracking-tight text-white break-words">{opp.title}</h1>
 
             <div className="flex flex-wrap items-center gap-4 text-xs text-slate-300 font-medium pt-1">
-              <span className="flex items-center space-x-1">
-                <Building className="w-4 h-4 text-blue-400" />
-                <span className="text-white font-bold">{opp.organization}</span>
+              <span className="flex items-center space-x-1 min-w-0">
+                <Building className="w-4 h-4 text-blue-400 shrink-0" />
+                <span className="text-white font-bold break-words">{opp.organization}</span>
               </span>
               <span className="flex items-center space-x-1">
-                <MapPin className="w-4 h-4 text-emerald-400" />
+                <MapPin className="w-4 h-4 text-emerald-400 shrink-0" />
                 <span>{opp.province_city || opp.country}</span>
               </span>
               <span className="flex items-center space-x-1">
-                <Briefcase className="w-4 h-4 text-purple-400" />
+                <Briefcase className="w-4 h-4 text-purple-400 shrink-0" />
                 <span className="capitalize">{workFormatLabel(opp.work_format, language)}</span>
               </span>
             </div>
           </div>
 
           {/* Body Content */}
-          <div className="p-6 sm:p-8 space-y-6 text-xs text-slate-700 leading-relaxed">
+          <div className="p-5 sm:p-8 space-y-6 text-xs text-slate-700 leading-relaxed">
             {/* Quick Metrics */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-4 rounded-2xl bg-slate-50 border border-slate-100">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 p-4 rounded-2xl bg-slate-50 border border-slate-100">
               <div>
                 <span className="text-slate-400 block font-medium">{t('Salary / Funding', 'ប្រាក់បៀវត្ស / មូលនិធិ')}</span>
                 <span className="font-bold text-slate-900 mt-0.5 block">{opp.salary_or_funding || t('Standard / Unspecified', 'ស្តង់ដារ / មិនបានបញ្ជាក់')}</span>

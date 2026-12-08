@@ -104,7 +104,7 @@ export const AdminAddUserModal: React.FC<AdminAddUserModalProps> = ({
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block font-bold text-slate-700 mb-1">Role *</label>
               <select
@@ -133,7 +133,7 @@ export const AdminAddUserModal: React.FC<AdminAddUserModalProps> = ({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block font-bold text-slate-700 mb-1">Department / Field</label>
               <input

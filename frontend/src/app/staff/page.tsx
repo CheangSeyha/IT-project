@@ -102,7 +102,7 @@ function StaffPortal() {
                 ? `Signed in as ${currentUser.full_name} (${currentUser.role.toUpperCase()}). This portal is restricted to Career Staff and Administrators.`
                 : 'Please sign in with a Career Staff account to post verified opportunities and view engagement analytics.'}
             </p>
-            <div className="flex gap-2 pt-2">
+            <div className="flex flex-col sm:flex-row gap-2 pt-2">
               <Link
                 href="/login?redirect=/staff"
                 className="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold"
@@ -132,17 +132,17 @@ function StaffPortal() {
           <div className="flex items-center space-x-3">
             <Link
               href="/"
-              className="p-2 rounded-xl bg-white border border-slate-200 text-slate-500 hover:text-slate-900 shadow-2xs hover:bg-slate-50 transition-colors"
+              className="p-2 rounded-xl bg-white border border-slate-200 text-slate-500 hover:text-slate-900 shadow-2xs hover:bg-slate-50 transition-colors shrink-0"
             >
               <ArrowLeft className="w-4 h-4" />
             </Link>
-            <div>
-              <div className="flex items-center space-x-2">
-                <div className="p-1.5 rounded-lg bg-emerald-100 text-emerald-700">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="p-1.5 rounded-lg bg-emerald-100 text-emerald-700 shrink-0">
                   <ShieldCheck className="w-4 h-4" />
                 </div>
                 <h1 className="text-xl font-black text-slate-900 tracking-tight">Career Officer Portal</h1>
-                <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold uppercase">
+                <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold uppercase shrink-0">
                   {currentUser.role}
                 </span>
               </div>
@@ -154,7 +154,7 @@ function StaffPortal() {
 
           <button
             onClick={() => setShowPostModal(true)}
-            className="px-4 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white rounded-xl text-xs font-bold shadow-md shadow-emerald-600/20 flex items-center space-x-2 transition-all self-start sm:self-auto"
+            className="w-full sm:w-auto px-4 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white rounded-xl text-xs font-bold shadow-md shadow-emerald-600/20 flex items-center justify-center space-x-2 transition-all self-start sm:self-auto"
           >
             <Plus className="w-4 h-4" />
             <span>Post Verified Opportunity</span>
@@ -196,10 +196,10 @@ function StaffPortal() {
         </div>
 
         {/* Tab Navigation */}
-        <div className="flex items-center space-x-2 bg-slate-200/70 p-1 rounded-2xl w-fit text-xs font-bold">
+        <div className="flex items-center space-x-2 bg-slate-200/70 p-1 rounded-2xl w-full sm:w-fit max-w-full overflow-x-auto text-xs font-bold">
           <button
             onClick={() => setActiveTab('analytics')}
-            className={`px-4 py-2 rounded-xl flex items-center space-x-2 transition-all ${
+            className={`px-4 py-2 rounded-xl flex items-center space-x-2 whitespace-nowrap shrink-0 transition-all ${
               activeTab === 'analytics'
                 ? 'bg-white text-slate-900 shadow-xs'
                 : 'text-slate-600 hover:text-slate-900'
@@ -211,7 +211,7 @@ function StaffPortal() {
 
           <button
             onClick={() => setActiveTab('postings')}
-            className={`px-4 py-2 rounded-xl flex items-center space-x-2 transition-all ${
+            className={`px-4 py-2 rounded-xl flex items-center space-x-2 whitespace-nowrap shrink-0 transition-all ${
               activeTab === 'postings'
                 ? 'bg-white text-slate-900 shadow-xs'
                 : 'text-slate-600 hover:text-slate-900'
@@ -281,7 +281,7 @@ function StaffPortal() {
                     className="p-4 hover:bg-slate-50/80 transition-colors flex flex-col md:flex-row md:items-center justify-between gap-3"
                   >
                     <div className="space-y-1">
-                      <div className="flex items-center space-x-2">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-md bg-blue-50 text-blue-700">
                           {opp.category.replace('_', ' ')}
                         </span>
@@ -312,7 +312,7 @@ function StaffPortal() {
                       </div>
                     </div>
 
-                    <div className="flex items-center space-x-2 self-end md:self-auto shrink-0">
+                    <div className="flex items-center space-x-2 self-start md:self-auto shrink-0">
                       <Link
                         href={`/opportunities/${opp.id}`}
                         className="px-3 py-1.5 rounded-xl border border-slate-200 hover:bg-white text-slate-700 font-semibold flex items-center space-x-1 transition-colors"

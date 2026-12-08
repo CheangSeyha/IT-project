@@ -21,6 +21,7 @@ import {
   fetchOpportunities,
 } from '@/services/api';
 import { Navbar } from '@/components/Navbar';
+import { CustomSelect } from '@/components/CustomSelect';
 import { AlertSettingsModal } from '@/components/AlertSettingsModal';
 import { RoleGuard } from '@/components/RoleGuard';
 
@@ -121,7 +122,7 @@ function ProfileContent() {
             <p className="text-xs text-slate-500 leading-relaxed">
               Sign in or register an account to manage your skills, academic focus, and personalized opportunity match alerts.
             </p>
-            <div className="flex gap-2 pt-2">
+            <div className="flex flex-col sm:flex-row gap-2 pt-2">
               <Link
                 href="/login?redirect=/profile"
                 className="flex-1 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold"
@@ -151,14 +152,14 @@ function ProfileContent() {
           <div className="flex items-center space-x-3">
             <Link
               href="/"
-              className="p-2 rounded-xl bg-white border border-slate-200 text-slate-500 hover:text-slate-900 shadow-2xs hover:bg-slate-50 transition-colors"
+              className="p-2 rounded-xl bg-white border border-slate-200 text-slate-500 hover:text-slate-900 shadow-2xs hover:bg-slate-50 transition-colors shrink-0"
             >
               <ArrowLeft className="w-4 h-4" />
             </Link>
-            <div>
-              <div className="flex items-center space-x-2">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
                 <h1 className="text-xl font-black text-slate-900 tracking-tight">Student Skill Profile & Preferences</h1>
-                <span className="px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 text-[10px] font-bold uppercase">
+                <span className="px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 text-[10px] font-bold uppercase shrink-0">
                   {currentUser?.role || 'Student'}
                 </span>
               </div>
@@ -170,7 +171,7 @@ function ProfileContent() {
 
           <button
             onClick={() => setShowAlertModal(true)}
-            className="px-4 py-2 bg-white hover:bg-slate-50 text-slate-800 rounded-xl text-xs font-bold border border-slate-200 shadow-2xs flex items-center space-x-2 transition-colors self-start sm:self-auto"
+            className="w-full sm:w-auto px-4 py-2 bg-white hover:bg-slate-50 text-slate-800 rounded-xl text-xs font-bold border border-slate-200 shadow-2xs flex items-center justify-center space-x-2 transition-colors self-start sm:self-auto"
           >
             <Bell className="w-3.5 h-3.5 text-blue-600" />
             <span>Configure Match Alerts</span>
@@ -181,7 +182,7 @@ function ProfileContent() {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Left Column: Skill Configuration */}
           <div className="lg:col-span-2 space-y-6">
-            <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-5">
+            <div className="bg-white rounded-3xl border border-slate-200/90 p-4 sm:p-6 shadow-2xs space-y-5">
               <div className="flex items-center space-x-2 border-b border-slate-100 pb-3">
                 <Sparkles className="w-4 h-4 text-blue-600" />
                 <h2 className="text-sm font-bold text-slate-900">Academic & Skill Attributes</h2>
@@ -201,34 +202,36 @@ function ProfileContent() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block font-bold text-slate-700 mb-1">Field of Study</label>
-                    <select
+                    <CustomSelect
                       value={fieldOfStudy}
-                      onChange={(e) => setFieldOfStudy(e.target.value)}
-                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-blue-500 focus:bg-white transition-colors"
-                    >
-                      <option value="Computer Science & Engineering">Computer Science & Engineering</option>
-                      <option value="Information Technology">Information Technology</option>
-                      <option value="Software Engineering">Software Engineering</option>
-                      <option value="Data Science & AI">Data Science & AI</option>
-                      <option value="Telecommunication & Networking">Telecommunication & Networking</option>
-                      <option value="Business Information Systems">Business Information Systems</option>
-                    </select>
+                      onChange={setFieldOfStudy}
+                      ariaLabel="Field of Study"
+                      options={[
+                        { value: 'Computer Science & Engineering', label: 'Computer Science & Engineering' },
+                        { value: 'Information Technology', label: 'Information Technology' },
+                        { value: 'Software Engineering', label: 'Software Engineering' },
+                        { value: 'Data Science & AI', label: 'Data Science & AI' },
+                        { value: 'Telecommunication & Networking', label: 'Telecommunication & Networking' },
+                        { value: 'Business Information Systems', label: 'Business Information Systems' },
+                      ]}
+                    />
                   </div>
 
                   <div>
                     <label className="block font-bold text-slate-700 mb-1">Education Level</label>
-                    <select
+                    <CustomSelect
                       value={educationLevel}
-                      onChange={(e) => setEducationLevel(e.target.value)}
-                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-blue-500 focus:bg-white transition-colors"
-                    >
-                      <option value="Bachelor Year 1">Bachelor Year 1</option>
-                      <option value="Bachelor Year 2">Bachelor Year 2</option>
-                      <option value="Bachelor Year 3">Bachelor Year 3</option>
-                      <option value="Bachelor Year 4">Bachelor Year 4 (Graduating)</option>
-                      <option value="Master's Candidate">Master&apos;s Candidate</option>
-                      <option value="Doctorate">Doctorate / Ph.D.</option>
-                    </select>
+                      onChange={setEducationLevel}
+                      ariaLabel="Education Level"
+                      options={[
+                        { value: 'Bachelor Year 1', label: 'Bachelor Year 1' },
+                        { value: 'Bachelor Year 2', label: 'Bachelor Year 2' },
+                        { value: 'Bachelor Year 3', label: 'Bachelor Year 3' },
+                        { value: 'Bachelor Year 4', label: 'Bachelor Year 4 (Graduating)' },
+                        { value: "Master's Candidate", label: "Master's Candidate" },
+                        { value: 'Doctorate', label: 'Doctorate / Ph.D.' },
+                      ]}
+                    />
                   </div>
                 </div>
 
@@ -237,17 +240,17 @@ function ProfileContent() {
                   <label className="block font-bold text-slate-700 mb-1.5">
                     Technical Skills & Keywords (used for automatic matching)
                   </label>
-                  <form onSubmit={handleAddSkill} className="flex gap-2 mb-3">
+                  <form onSubmit={handleAddSkill} className="flex flex-col sm:flex-row gap-2 mb-3">
                     <input
                       type="text"
                       placeholder="e.g. Docker, Next.js, Figma, CyberSecurity..."
                       value={newSkillInput}
                       onChange={(e) => setNewSkillInput(e.target.value)}
-                      className="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs focus:outline-none focus:border-blue-500 focus:bg-white transition-colors"
+                      className="flex-1 min-w-0 bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs focus:outline-none focus:border-blue-500 focus:bg-white transition-colors"
                     />
                     <button
                       type="submit"
-                      className="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold flex items-center space-x-1 shadow-2xs transition-colors"
+                      className="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold flex items-center justify-center space-x-1 shadow-2xs transition-colors shrink-0"
                     >
                       <Plus className="w-3.5 h-3.5" />
                       <span>Add</span>
@@ -280,7 +283,7 @@ function ProfileContent() {
                   <button
                     onClick={handleSaveProfile}
                     disabled={saving}
-                    className="px-5 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-xl text-xs font-bold shadow-md shadow-blue-500/20 flex items-center space-x-1.5 transition-all"
+                    className="w-full sm:w-auto px-5 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-xl text-xs font-bold shadow-md shadow-blue-500/20 flex items-center justify-center space-x-1.5 transition-all"
                   >
                     <Save className="w-3.5 h-3.5" />
                     <span>{saving ? 'Saving...' : 'Save Profile Changes'}</span>

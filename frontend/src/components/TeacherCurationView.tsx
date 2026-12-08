@@ -73,7 +73,7 @@ export const TeacherCurationView: React.FC<TeacherCurationViewProps> = ({
 
         <button
           onClick={() => setShowCreateModal(true)}
-          className="px-4 py-2 text-xs font-bold rounded-2xl bg-purple-600 text-white hover:bg-purple-700 shadow-sm flex items-center space-x-1.5 transition-all w-fit"
+          className="px-4 py-2 text-xs font-bold rounded-2xl bg-purple-600 text-white hover:bg-purple-700 shadow-sm flex items-center justify-center space-x-1.5 transition-all w-full sm:w-fit"
         >
           <Plus className="w-4 h-4" />
           <span>{t('Create New Collection', 'បង្កើតកម្រងថ្មី')}</span>
@@ -89,11 +89,11 @@ export const TeacherCurationView: React.FC<TeacherCurationViewProps> = ({
               key={col.id}
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
-              className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-xs space-y-4"
+              className="bg-white rounded-3xl border border-slate-200/90 p-4 sm:p-6 shadow-xs space-y-4"
             >
               <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2 pb-3.5 border-b border-slate-100">
                 <div>
-                  <div className="flex items-center space-x-2 mb-1.5">
+                  <div className="flex flex-wrap items-center gap-2 mb-1.5">
                     <span className="text-[0.75rem] font-bold px-2.5 py-0.5 rounded-full bg-purple-50 text-purple-700 border border-purple-200/80 flex items-center space-x-1">
                       <Users className="w-3 h-3" />
                       <span>{col.targetGroup}</span>
@@ -127,7 +127,7 @@ export const TeacherCurationView: React.FC<TeacherCurationViewProps> = ({
                 <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider mb-2.5">
                   {t('Included Listings', 'ឱកាសដែលមានក្នុងកម្រង')} ({matchedOpps.length})
                 </h4>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                   {matchedOpps.map(opp => (
                     <motion.div
                       key={opp.id}

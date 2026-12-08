@@ -156,7 +156,7 @@ export const StaffPostModal: React.FC<StaffPostModalProps> = ({
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block font-bold text-gray-700 mb-1">{t('Organization / Employer *', 'ស្ថាប័ន / និយោជក *')}</label>
               <input
@@ -184,7 +184,7 @@ export const StaffPostModal: React.FC<StaffPostModalProps> = ({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block font-bold text-gray-700 mb-1">{t('Scope', 'វិសាលភាព')}</label>
               <select
@@ -219,7 +219,7 @@ export const StaffPostModal: React.FC<StaffPostModalProps> = ({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label className="block font-bold text-gray-700 mb-1">{t('Compensation / Funding', 'ប្រាក់បៀវត្ស / មូលនិធិ')}</label>
               <input
@@ -290,7 +290,7 @@ export const StaffPostModal: React.FC<StaffPostModalProps> = ({
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block font-bold text-gray-700 mb-1">{t('Application URL', 'តំណដាក់ពាក្យ')}</label>
               <input

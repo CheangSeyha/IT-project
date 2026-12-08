@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { FilterState, WorkFormat, Language } from '@/types';
 import { HIGH_MATCH_THRESHOLD } from '@/services/api';
+import { CustomSelect, SelectOption } from '@/components/CustomSelect';
 import {
   Filter,
   RotateCcw,
@@ -13,6 +14,14 @@ import {
   ShieldCheck,
   Sparkles,
   ChevronDown,
+  Layers,
+  Cpu,
+  Code2,
+  BrainCircuit,
+  Shield,
+  Briefcase,
+  Megaphone,
+  GraduationCap,
 } from 'lucide-react';
 
 interface FilterSidebarProps {
@@ -53,6 +62,42 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
     filters.verifiedOnly,
     filters.highMatchOnly,
   ].filter(Boolean).length;
+
+  const fieldOptions: SelectOption[] = [
+    { value: '', label: language === 'km' ? 'គ្រប់ជំនាញទាំងអស់' : 'All Fields & Disciplines', icon: <Layers className="w-3.5 h-3.5" /> },
+    { value: 'Information Technology', label: language === 'km' ? 'បច្ចេកវិទ្យាព័ត៌មាន & CS' : 'Information Technology & CS', icon: <Cpu className="w-3.5 h-3.5" /> },
+    { value: 'Software Engineering', label: language === 'km' ? 'វិស្វកម្មសូហ្វវែរ' : 'Software Engineering', icon: <Code2 className="w-3.5 h-3.5" /> },
+    { value: 'Data Science', label: language === 'km' ? 'វិទ្យាសាស្ត្រទិន្នន័យ & AI' : 'Data Science & AI', icon: <BrainCircuit className="w-3.5 h-3.5" /> },
+    { value: 'Cybersecurity', label: language === 'km' ? 'សន្តិសុខសាយប័រ & បណ្តាញ' : 'Cybersecurity & Networking', icon: <Shield className="w-3.5 h-3.5" /> },
+    { value: 'Business', label: language === 'km' ? 'ពាណិជ្ជកម្ម & ការគ្រប់គ្រង' : 'Business & Management', icon: <Briefcase className="w-3.5 h-3.5" /> },
+    { value: 'Communications', label: language === 'km' ? 'ប្រព័ន្ធផ្សព្វផ្សាយ & ទំនាក់ទំនង' : 'Media & Communications', icon: <Megaphone className="w-3.5 h-3.5" /> },
+  ];
+
+  const educationOptions: SelectOption[] = [
+    { value: '', label: language === 'km' ? 'គ្រប់កម្រិតសិក្សា' : 'Any Education Level', icon: <GraduationCap className="w-3.5 h-3.5" /> },
+    { value: 'Undergraduate', label: language === 'km' ? 'និស្សិតថ្នាក់បរិញ្ញាបត្រ' : 'Undergraduate Student', icon: <GraduationCap className="w-3.5 h-3.5" /> },
+    { value: "Bachelor's Degree", label: language === 'km' ? 'បញ្ចប់ថ្នាក់បរិញ្ញាបត្រ' : "Bachelor's Degree Holder", icon: <GraduationCap className="w-3.5 h-3.5" /> },
+    { value: 'Postgraduate', label: language === 'km' ? 'ថ្នាក់ក្រោយឧត្តម / អនុបណ្ឌិត / បណ្ឌិត' : "Postgraduate / Master's / PhD", icon: <GraduationCap className="w-3.5 h-3.5" /> },
+    { value: 'High School', label: language === 'km' ? 'មធ្យមសិក្សា / វិជ្ជាជីវៈ' : 'High School / Vocational', icon: <GraduationCap className="w-3.5 h-3.5" /> },
+  ];
+
+  const provinceOptions: SelectOption[] = [
+    { value: '', label: language === 'km' ? 'គ្រប់ខេត្ត-រាជធានី / ទូទាំងប្រទេស' : 'All Provinces / Nationwide', icon: <MapPin className="w-3.5 h-3.5" /> },
+    { value: 'Phnom Penh', label: language === 'km' ? 'រាជធានីភ្នំពេញ' : 'Phnom Penh', icon: <MapPin className="w-3.5 h-3.5" /> },
+    { value: 'Siem Reap', label: language === 'km' ? 'ខេត្តសៀមរាប' : 'Siem Reap', icon: <MapPin className="w-3.5 h-3.5" /> },
+    { value: 'Battambang', label: language === 'km' ? 'ខេត្តបាត់ដំបង' : 'Battambang', icon: <MapPin className="w-3.5 h-3.5" /> },
+    { value: 'Sihanoukville', label: language === 'km' ? 'ខេត្តព្រះសីហនុ' : 'Preah Sihanouk', icon: <MapPin className="w-3.5 h-3.5" /> },
+    { value: 'Kampot', label: language === 'km' ? 'ខេត្តកំពត' : 'Kampot', icon: <MapPin className="w-3.5 h-3.5" /> },
+  ];
+
+  const countryOptions: SelectOption[] = [
+    { value: '', label: language === 'km' ? 'គ្រប់ប្រទេសទាំងអស់' : 'Any Country', icon: <Globe className="w-3.5 h-3.5" /> },
+    { value: 'United Kingdom', label: language === 'km' ? 'ចក្រភពអង់គ្លេស (Chevening)' : 'United Kingdom (Chevening)', icon: <Plane className="w-3.5 h-3.5" /> },
+    { value: 'Japan', label: language === 'km' ? 'ប្រទេសជប៉ុន (MEXT)' : 'Japan (MEXT)', icon: <Plane className="w-3.5 h-3.5" /> },
+    { value: 'Australia', label: language === 'km' ? 'ប្រទេសអូស្ត្រាលី (Awards)' : 'Australia (Awards)', icon: <Plane className="w-3.5 h-3.5" /> },
+    { value: 'Singapore', label: language === 'km' ? 'ប្រទេសសិង្ហបុរី (Grab / Tech)' : 'Singapore (Grab / Tech)', icon: <Plane className="w-3.5 h-3.5" /> },
+    { value: 'Remote', label: language === 'km' ? 'ពីចម្ងាយ / តំបន់អន្តរជាតិ' : 'Remote / Global Regional', icon: <Globe className="w-3.5 h-3.5" /> },
+  ];
 
   return (
     <aside className="w-full lg:w-80 bg-white/95 backdrop-blur-md rounded-3xl border border-slate-200/90 p-6 shadow-xs space-y-7 shrink-0">
@@ -165,40 +210,42 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
 
       {/* Field of Study Filter */}
       <div>
-        <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2.5">
+        <label
+          htmlFor="filter-field-of-study"
+          className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2.5"
+        >
           {language === 'km' ? 'ជំនាញសិក្សា / វិស័យ' : 'Field of Study / Domain'}
         </label>
-        <select
+        <CustomSelect
+          id="filter-field-of-study"
           value={filters.fieldOfStudy}
-          onChange={(e) => setFilters(prev => ({ ...prev, fieldOfStudy: e.target.value }))}
-          className="w-full bg-slate-50/80 hover:bg-white border border-slate-200 rounded-xl text-xs py-2.5 px-3.5 text-slate-800 font-medium focus:outline-none focus:border-blue-500 focus:bg-white transition-all cursor-pointer"
-        >
-          <option value="">{language === 'km' ? 'គ្រប់ជំនាញទាំងអស់' : 'All Fields & Disciplines'}</option>
-          <option value="Information Technology">{language === 'km' ? 'បច្ចេកវិទ្យាព័ត៌មាន & CS' : 'Information Technology & CS'}</option>
-          <option value="Software Engineering">{language === 'km' ? 'វិស្វកម្មសូហ្វវែរ' : 'Software Engineering'}</option>
-          <option value="Data Science">{language === 'km' ? 'វិទ្យាសាស្ត្រទិន្នន័យ & AI' : 'Data Science & AI'}</option>
-          <option value="Cybersecurity">{language === 'km' ? 'សន្តិសុខសាយប័រ & បណ្តាញ' : 'Cybersecurity & Networking'}</option>
-          <option value="Business">{language === 'km' ? 'ពាណិជ្ជកម្ម & ការគ្រប់គ្រង' : 'Business & Management'}</option>
-          <option value="Communications">{language === 'km' ? 'ប្រព័ន្ធផ្សព្វផ្សាយ & ទំនាក់ទំនង' : 'Media & Communications'}</option>
-        </select>
+          onChange={(val) => setFilters(prev => ({ ...prev, fieldOfStudy: val }))}
+          options={fieldOptions}
+          variant="default"
+          clearable
+          clearLabel={language === 'km' ? 'សម្អាតជំនាញសិក្សា' : 'Clear field of study'}
+          ariaLabel={language === 'km' ? 'ជំនាញសិក្សា / វិស័យ' : 'Field of Study / Domain'}
+        />
       </div>
 
       {/* Education Level */}
       <div>
-        <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2.5">
+        <label
+          htmlFor="filter-education-level"
+          className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2.5"
+        >
           {language === 'km' ? 'កម្រិតសិក្សាគោលដៅ' : 'Target Education Level'}
         </label>
-        <select
+        <CustomSelect
+          id="filter-education-level"
           value={filters.educationLevel}
-          onChange={(e) => setFilters(prev => ({ ...prev, educationLevel: e.target.value }))}
-          className="w-full bg-slate-50/80 hover:bg-white border border-slate-200 rounded-xl text-xs py-2.5 px-3.5 text-slate-800 font-medium focus:outline-none focus:border-blue-500 focus:bg-white transition-all cursor-pointer"
-        >
-          <option value="">{language === 'km' ? 'គ្រប់កម្រិតសិក្សា' : 'Any Education Level'}</option>
-          <option value="Undergraduate">{language === 'km' ? 'និស្សិតថ្នាក់បរិញ្ញាបត្រ' : 'Undergraduate Student'}</option>
-          <option value="Bachelor's Degree">{language === 'km' ? 'បញ្ចប់ថ្នាក់បរិញ្ញាបត្រ' : "Bachelor's Degree Holder"}</option>
-          <option value="Postgraduate">{language === 'km' ? 'ថ្នាក់ក្រោយឧត្តម / អនុបណ្ឌិត / បណ្ឌិត' : "Postgraduate / Master's / PhD"}</option>
-          <option value="High School">{language === 'km' ? 'មធ្យមសិក្សា / វិជ្ជាជីវៈ' : 'High School / Vocational'}</option>
-        </select>
+          onChange={(val) => setFilters(prev => ({ ...prev, educationLevel: val }))}
+          options={educationOptions}
+          variant="default"
+          clearable
+          clearLabel={language === 'km' ? 'សម្អាតកម្រិតសិក្សា' : 'Clear education level'}
+          ariaLabel={language === 'km' ? 'កម្រិតសិក្សាគោលដៅ' : 'Target Education Level'}
+        />
       </div>
 
       {/* Local Cambodia Filters (If local or all) */}
@@ -209,18 +256,16 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
             <span>{language === 'km' ? 'ខេត្ត / រាជធានីនៅកម្ពុជា' : 'Cambodia Province / City'}</span>
           </div>
 
-          <select
+          <CustomSelect
+            id="filter-province-city"
             value={filters.provinceCity}
-            onChange={(e) => setFilters(prev => ({ ...prev, provinceCity: e.target.value }))}
-            className="w-full bg-white border border-blue-200/80 rounded-xl text-xs py-2.5 px-3.5 text-slate-800 font-medium focus:outline-none focus:border-blue-500 cursor-pointer"
-          >
-            <option value="">{language === 'km' ? 'គ្រប់ខេត្ត-រាជធានី / ទូទាំងប្រទេស' : 'All Provinces / Nationwide'}</option>
-            <option value="Phnom Penh">{language === 'km' ? 'រាជធានីភ្នំពេញ' : 'Phnom Penh'}</option>
-            <option value="Siem Reap">{language === 'km' ? 'ខេត្តសៀមរាប' : 'Siem Reap'}</option>
-            <option value="Battambang">{language === 'km' ? 'ខេត្តបាត់ដំបង' : 'Battambang'}</option>
-            <option value="Sihanoukville">{language === 'km' ? 'ខេត្តព្រះសីហនុ' : 'Preah Sihanouk'}</option>
-            <option value="Kampot">{language === 'km' ? 'ខេត្តកំពត' : 'Kampot'}</option>
-          </select>
+            onChange={(val) => setFilters(prev => ({ ...prev, provinceCity: val }))}
+            options={provinceOptions}
+            variant="blue"
+            clearable
+            clearLabel={language === 'km' ? 'សម្អាតខេត្ត-រាជធានី' : 'Clear province'}
+            ariaLabel={language === 'km' ? 'ខេត្ត / រាជធានីនៅកម្ពុជា' : 'Cambodia Province / City'}
+          />
         </div>
       )}
 
@@ -232,18 +277,16 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
             <span>{language === 'km' ? 'ប្រទេសម្ចាស់ផ្ទះ & ទិដ្ឋាការ' : 'Overseas Host & Visa'}</span>
           </div>
 
-          <select
+          <CustomSelect
+            id="filter-country"
             value={filters.country}
-            onChange={(e) => setFilters(prev => ({ ...prev, country: e.target.value }))}
-            className="w-full bg-white border border-indigo-200/80 rounded-xl text-xs py-2.5 px-3.5 text-slate-800 font-medium focus:outline-none focus:border-indigo-500 cursor-pointer"
-          >
-            <option value="">{language === 'km' ? 'គ្រប់ប្រទេសទាំងអស់' : 'Any Country'}</option>
-            <option value="United Kingdom">{language === 'km' ? 'ចក្រភពអង់គ្លេស (Chevening)' : 'United Kingdom (Chevening)'}</option>
-            <option value="Japan">{language === 'km' ? 'ប្រទេសជប៉ុន (MEXT)' : 'Japan (MEXT)'}</option>
-            <option value="Australia">{language === 'km' ? 'ប្រទេសអូស្ត្រាលី (Awards)' : 'Australia (Awards)'}</option>
-            <option value="Singapore">{language === 'km' ? 'ប្រទេសសិង្ហបុរី (Grab / Tech)' : 'Singapore (Grab / Tech)'}</option>
-            <option value="Remote">{language === 'km' ? 'ពីចម្ងាយ / តំបន់អន្តរជាតិ' : 'Remote / Global Regional'}</option>
-          </select>
+            onChange={(val) => setFilters(prev => ({ ...prev, country: val }))}
+            options={countryOptions}
+            variant="indigo"
+            clearable
+            clearLabel={language === 'km' ? 'សម្អាតប្រទេសម្ចាស់ផ្ទះ' : 'Clear country'}
+            ariaLabel={language === 'km' ? 'ប្រទេសម្ចាស់ផ្ទះ & ទិដ្ឋាការ' : 'Overseas Host & Visa'}
+          />
 
           <label className="flex items-center gap-2.5 cursor-pointer pt-0.5 select-none">
             <input

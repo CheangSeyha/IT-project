@@ -555,7 +555,7 @@ function AdminPortal() {
             className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs"
             onClick={() => setMobileMenuOpen(false)}
           />
-          <aside className="relative w-68 max-w-[80vw] bg-slate-900 text-slate-300 flex flex-col h-full z-10 shadow-2xl">
+          <aside className="relative w-72 max-w-[85vw] bg-slate-900 text-slate-300 flex flex-col h-full z-10 shadow-2xl">
             {renderSidebarContent()}
           </aside>
         </div>
@@ -564,7 +564,7 @@ function AdminPortal() {
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Rebuilt Sticky Header */}
-        <header className="sticky top-0 z-30 bg-white/90 backdrop-blur-xl border-b border-slate-200/80 px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+        <header className="sticky top-0 z-30 bg-white/90 backdrop-blur-xl border-b border-slate-200/80 px-3 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-3">
           <div className="flex items-center space-x-3 min-w-0">
             <button
               type="button"
@@ -587,7 +587,7 @@ function AdminPortal() {
             </div>
           </div>
 
-          <div className="flex items-center space-x-2 shrink-0">
+          <div className="flex items-center space-x-1.5 sm:space-x-2 shrink-0">
             {/* Active Sources Indicator */}
             <div className="hidden xl:flex items-center space-x-1.5 px-2.5 py-1.5 bg-emerald-50 text-emerald-700 border border-emerald-200/80 rounded-xl text-[11px] font-bold">
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
@@ -660,7 +660,7 @@ function AdminPortal() {
         <div className="px-4 sm:px-6 py-2.5 bg-white/60 border-b border-slate-200/60 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
           <span>{TAB_META[activeTab].subtitle}</span>
           {activeTab === 'sources' && (
-            <div className="flex items-center space-x-2">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={() => setShowAddSourceModal(true)}
@@ -796,7 +796,7 @@ function AdminPortal() {
 
               {/* Centralized Sources Matrix */}
               <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-5 space-y-4">
-                <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
                   <div>
                     <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
                       Centralized Multi-Platform Sources
@@ -920,7 +920,7 @@ function AdminPortal() {
                       {cat.label}
                     </button>
                   ))}
-                  <span className="ml-auto text-[11px] font-semibold text-slate-400">
+                  <span className="w-full sm:w-auto sm:ml-auto text-[11px] font-semibold text-slate-400">
                     {filteredOpportunities.length} listings shown
                   </span>
                 </div>
@@ -960,7 +960,7 @@ function AdminPortal() {
                       </p>
                     </div>
 
-                    <div className="flex items-center space-x-2 shrink-0">
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
                       <button
                         type="button"
                         onClick={() => {
@@ -1091,7 +1091,7 @@ function AdminPortal() {
                       {cat.label}
                     </button>
                   ))}
-                  <span className="ml-auto text-[11px] font-semibold text-slate-400">
+                  <span className="w-full sm:w-auto sm:ml-auto text-[11px] font-semibold text-slate-400">
                     {filteredSources.length} sources
                   </span>
                 </div>
@@ -1100,7 +1100,7 @@ function AdminPortal() {
               {/* Sources Table */}
               <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs overflow-hidden">
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs text-slate-700">
+                  <table className="w-full min-w-[720px] text-left text-xs text-slate-700">
                     <thead className="bg-slate-50 text-slate-500 font-bold border-b border-slate-100">
                       <tr>
                         <th className="py-3 px-4">Source & Platform</th>
@@ -1162,7 +1162,7 @@ function AdminPortal() {
                               </span>
                             </td>
                             <td className="py-3.5 px-4">
-                              <div className="flex items-center space-x-2">
+                              <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
                                 <span
                                   className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase ${
                                     source.status === 'active'
@@ -1238,7 +1238,7 @@ function AdminPortal() {
           {activeTab === 'users' && (
             <div className="space-y-4">
               {/* Role Breakdown Cards */}
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
                 {[
                   { key: 'all' as const, label: 'All Users', count: userCounts.all, cls: 'text-slate-900' },
                   { key: 'student' as const, label: 'Students', count: userCounts.student, cls: 'text-blue-600' },
@@ -1275,7 +1275,7 @@ function AdminPortal() {
                     />
                   </div>
 
-                  <div className="flex items-center space-x-2">
+                  <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
                     <select
                       value={roleFilter}
                       onChange={(e) => setRoleFilter(e.target.value as 'all' | UserRole)}
@@ -1302,7 +1302,7 @@ function AdminPortal() {
 
                 {/* Users Table */}
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
+                  <table className="w-full min-w-[680px] text-left text-xs">
                     <thead className="bg-slate-50 text-slate-500 uppercase tracking-wider font-bold border-b border-slate-100">
                       <tr>
                         <th className="p-4">User</th>
@@ -1403,7 +1403,7 @@ function AdminPortal() {
           {/* TAB 6: AUDIT LOGS */}
           {activeTab === 'logs' && (
             <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-5 space-y-3">
-              <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
                 <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
                   Centralized Source Retrieval & Deduplication Logs
                 </h3>
@@ -1425,7 +1425,7 @@ function AdminPortal() {
                         </span>
                       </div>
                     </div>
-                    <div className="flex items-center space-x-4 text-slate-600 mt-2 sm:mt-0 font-medium">
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-slate-600 mt-2 sm:mt-0 font-medium">
                       <span>
                         Found: <strong className="text-slate-800">{log.items_found}</strong>
                       </span>

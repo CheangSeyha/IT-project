@@ -281,22 +281,22 @@ function LoginContent() {
     >
       {/* Top Minimal Header */}
       <header className="sticky top-0 z-40 bg-white/85 backdrop-blur-xl border-b border-slate-200/80">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-          <Link href="/" className="flex items-center space-x-2.5 group select-none">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-blue-600 via-indigo-600 to-violet-600 flex items-center justify-center text-white shadow-md shadow-blue-500/20 group-hover:scale-105 transition-transform">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2">
+          <Link href="/" className="flex items-center space-x-2 sm:space-x-2.5 group select-none min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-blue-600 via-indigo-600 to-violet-600 flex items-center justify-center text-white shrink-0 shadow-md shadow-blue-500/20 group-hover:scale-105 transition-transform">
               <Globe className="w-4 h-4" />
             </div>
-            <div className="flex items-center space-x-1.5">
-              <span className="font-extrabold text-base tracking-tight text-slate-900 group-hover:text-blue-600 transition-colors">
+            <div className="flex items-center space-x-1.5 min-w-0">
+              <span className="font-extrabold text-sm sm:text-base tracking-tight text-slate-900 group-hover:text-blue-600 transition-colors truncate">
                 OpportunityHub
               </span>
-              <span className="text-[0.7rem] font-bold px-1.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200/80">
+              <span className="hidden sm:inline-flex text-[0.7rem] font-bold px-1.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200/80">
                 KH
               </span>
             </div>
           </Link>
 
-          <div className="flex items-center space-x-2.5">
+          <div className="flex items-center space-x-2 sm:space-x-2.5 shrink-0">
             <button
               type="button"
               onClick={toggleLanguage}
@@ -308,7 +308,7 @@ function LoginContent() {
 
             <Link
               href="/"
-              className="inline-flex items-center space-x-1.5 text-xs font-bold text-slate-700 hover:text-slate-950 bg-white hover:bg-slate-50 border border-slate-200/80 px-3.5 py-1.5 rounded-xl transition-all shadow-2xs"
+              className="inline-flex items-center space-x-1.5 text-xs font-bold text-slate-700 hover:text-slate-950 bg-white hover:bg-slate-50 border border-slate-200/80 px-2.5 sm:px-3.5 py-1.5 rounded-xl transition-all shadow-2xs whitespace-nowrap"
             >
               <ArrowLeft className="w-3.5 h-3.5 text-slate-500" />
               <span>{language === 'km' ? 'ត្រឡប់ទៅកាតាឡុក' : 'Explore Catalog'}</span>
@@ -402,7 +402,7 @@ function LoginContent() {
           </div>
 
           {/* Right Form Panel */}
-          <div className="col-span-1 lg:col-span-7 p-6 sm:p-8 lg:p-10 flex flex-col justify-between">
+          <div className="col-span-1 lg:col-span-7 p-5 sm:p-8 lg:p-10 flex flex-col justify-between">
             <div>
               {/* Mode Switcher */}
               <div className="grid grid-cols-2 p-1 bg-slate-100 rounded-2xl border border-slate-200/80 mb-6">
@@ -539,7 +539,7 @@ function LoginContent() {
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between text-xs text-slate-600 pt-1">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 pt-1">
                       <label className="flex items-center space-x-2 cursor-pointer select-none">
                         <input
                           type="checkbox"
@@ -592,7 +592,7 @@ function LoginContent() {
                       <label className="block text-xs font-bold text-slate-700 mb-2">
                         {language === 'km' ? 'ជ្រើសរើសតួនាទី *' : 'Account Role *'}
                       </label>
-                      <div className="grid grid-cols-2 gap-2">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         {rolesConfig.map((r) => {
                           const Icon = r.icon;
                           const isSelected = registerData.role === r.id;

@@ -133,7 +133,7 @@ export const AddSourceModal: React.FC<AddSourceModalProps> = ({ isOpen, onClose,
             </div>
           )}
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label htmlFor="src-category" className="block font-bold text-gray-700 mb-1">{t('Default category', 'ប្រភេទលំនាំដើម')}</label>
               <select id="src-category" value={category} onChange={(e) => setCategory(e.target.value)} className={inputClass}>
@@ -153,7 +153,7 @@ export const AddSourceModal: React.FC<AddSourceModalProps> = ({ isOpen, onClose,
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label htmlFor="src-schedule" className="block font-bold text-gray-700 mb-1">{t('Crawl frequency', 'ភាពញឹកញាប់នៃការប្រមូល')}</label>
               <select id="src-schedule" value={scheduleInterval} onChange={(e) => setScheduleInterval(e.target.value)} className={inputClass}>

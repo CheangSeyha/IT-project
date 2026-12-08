@@ -169,7 +169,7 @@ function TeacherPortal() {
                 ? `Signed in as ${currentUser.full_name} (${currentUser.role.toUpperCase()}). This portal is reserved for Teachers, Faculty, and Administrators.`
                 : 'Please sign in with a Teacher or Faculty account to manage school work cards, cohort collections, and academic seminars.'}
             </p>
-            <div className="flex gap-2 pt-2">
+            <div className="flex flex-col sm:flex-row gap-2 pt-2">
               <Link
                 href="/login?redirect=/teacher"
                 className="flex-1 py-2.5 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-bold"
@@ -199,17 +199,17 @@ function TeacherPortal() {
           <div className="flex items-center space-x-3">
             <Link
               href="/"
-              className="p-2 rounded-xl bg-white border border-slate-200 text-slate-500 hover:text-slate-900 shadow-2xs hover:bg-slate-50 transition-colors"
+              className="p-2 rounded-xl bg-white border border-slate-200 text-slate-500 hover:text-slate-900 shadow-2xs hover:bg-slate-50 transition-colors shrink-0"
             >
               <ArrowLeft className="w-4 h-4" />
             </Link>
-            <div>
-              <div className="flex items-center space-x-2">
-                <div className="p-1.5 rounded-lg bg-purple-100 text-purple-700">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="p-1.5 rounded-lg bg-purple-100 text-purple-700 shrink-0">
                   <GraduationCap className="w-4 h-4" />
                 </div>
                 <h1 className="text-xl font-black text-slate-900 tracking-tight">Teacher & Professor Portal</h1>
-                <span className="px-2 py-0.5 rounded-full bg-purple-100 text-purple-800 text-[10px] font-bold uppercase">
+                <span className="px-2 py-0.5 rounded-full bg-purple-100 text-purple-800 text-[10px] font-bold uppercase shrink-0">
                   Teacher Role
                 </span>
               </div>
@@ -219,7 +219,7 @@ function TeacherPortal() {
             </div>
           </div>
 
-          <div className="flex items-center space-x-2 self-start sm:self-auto">
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto self-start sm:self-auto">
             <button
               onClick={() => setShowCardModal(true)}
               className="px-4 py-2 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white rounded-xl text-xs font-bold shadow-md shadow-purple-600/20 flex items-center space-x-2 transition-all"
@@ -239,10 +239,10 @@ function TeacherPortal() {
         </div>
 
         {/* Tab Navigation */}
-        <div className="flex items-center space-x-2 bg-slate-200/70 p-1 rounded-2xl w-fit text-xs font-bold">
+        <div className="flex items-center space-x-2 bg-slate-200/70 p-1 rounded-2xl w-full lg:w-fit max-w-full overflow-x-auto text-xs font-bold">
           <button
             onClick={() => setActiveTab('cards')}
-            className={`px-4 py-2 rounded-xl flex items-center space-x-2 transition-all ${
+            className={`px-4 py-2 rounded-xl flex items-center space-x-2 whitespace-nowrap shrink-0 transition-all ${
               activeTab === 'cards'
                 ? 'bg-white text-slate-900 shadow-xs'
                 : 'text-slate-600 hover:text-slate-900'
@@ -254,7 +254,7 @@ function TeacherPortal() {
 
           <button
             onClick={() => setActiveTab('collections')}
-            className={`px-4 py-2 rounded-xl flex items-center space-x-2 transition-all ${
+            className={`px-4 py-2 rounded-xl flex items-center space-x-2 whitespace-nowrap shrink-0 transition-all ${
               activeTab === 'collections'
                 ? 'bg-white text-slate-900 shadow-xs'
                 : 'text-slate-600 hover:text-slate-900'
@@ -266,7 +266,7 @@ function TeacherPortal() {
 
           <button
             onClick={() => setActiveTab('events')}
-            className={`px-4 py-2 rounded-xl flex items-center space-x-2 transition-all ${
+            className={`px-4 py-2 rounded-xl flex items-center space-x-2 whitespace-nowrap shrink-0 transition-all ${
               activeTab === 'events'
                 ? 'bg-white text-slate-900 shadow-xs'
                 : 'text-slate-600 hover:text-slate-900'
@@ -287,20 +287,20 @@ function TeacherPortal() {
                     <h3 className="text-sm font-bold text-slate-900">Faculty-Posted School Work & Opportunities</h3>
                     <p className="text-[11px] text-slate-500">Live cards visible to students in the public catalog</p>
                   </div>
-                  <div className="flex items-center space-x-2">
-                    <div className="flex items-center space-x-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs">
-                      <Search className="w-3.5 h-3.5 text-slate-400" />
+                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto">
+                    <div className="flex items-center space-x-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs flex-1">
+                      <Search className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                       <input
                         type="text"
                         placeholder="Search faculty cards..."
                         value={cardSearch}
                         onChange={(e) => setCardSearch(e.target.value)}
-                        className="bg-transparent text-slate-800 focus:outline-none w-40 sm:w-48"
+                        className="bg-transparent text-slate-800 focus:outline-none w-full sm:w-48"
                       />
                     </div>
                     <button
                       onClick={() => setShowCardModal(true)}
-                      className="text-xs font-bold text-purple-700 bg-purple-50 hover:bg-purple-100 px-3 py-1.5 rounded-xl border border-purple-200 flex items-center space-x-1 shrink-0"
+                      className="text-xs font-bold text-purple-700 bg-purple-50 hover:bg-purple-100 px-3 py-1.5 rounded-xl border border-purple-200 flex items-center justify-center space-x-1 shrink-0"
                     >
                       <Plus className="w-3.5 h-3.5" />
                       <span>Create New Card</span>
@@ -339,7 +339,7 @@ function TeacherPortal() {
                     className="p-4 hover:bg-slate-50/80 transition-colors flex flex-col md:flex-row md:items-center justify-between gap-3"
                   >
                     <div className="space-y-1">
-                      <div className="flex items-center space-x-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-md bg-purple-50 text-purple-700">
                           {opp.category.replace('_', ' ')}
                         </span>
@@ -368,7 +368,7 @@ function TeacherPortal() {
                       </div>
                     </div>
 
-                    <div className="flex items-center space-x-2 self-end md:self-auto shrink-0">
+                    <div className="flex items-center space-x-2 self-start md:self-auto shrink-0">
                       <Link
                         href={`/opportunities/${opp.id}`}
                         className="px-3 py-1.5 rounded-xl border border-slate-200 hover:bg-white text-slate-700 font-semibold flex items-center space-x-1 transition-colors"
@@ -405,7 +405,7 @@ function TeacherPortal() {
         ) : (
           <div className="space-y-4">
             <div className="bg-white rounded-3xl border border-slate-200/90 shadow-2xs overflow-hidden">
-              <div className="p-5 border-b border-slate-100 flex items-center justify-between">
+              <div className="p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div>
                   <h3 className="text-sm font-bold text-slate-900">Department Seminars & Academic Events</h3>
                   <p className="text-[11px] text-slate-500">Live academic seminars, guest lectures, and bootcamps</p>
@@ -422,7 +422,7 @@ function TeacherPortal() {
                     className="p-5 hover:bg-slate-50/80 transition-colors flex flex-col md:flex-row md:items-center justify-between gap-4"
                   >
                     <div className="space-y-1.5">
-                      <div className="flex items-center space-x-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-md bg-purple-100 text-purple-800">
                           Academic Seminar
                         </span>
@@ -494,7 +494,7 @@ function TeacherPortal() {
               </button>
             </div>
 
-            <form onSubmit={handlePostEvent} className="p-6 space-y-4 text-xs">
+            <form onSubmit={handlePostEvent} className="p-4 sm:p-6 space-y-4 text-xs">
               <div>
                 <label className="block font-bold text-slate-700 mb-1">Seminar / Event Title *</label>
                 <input
@@ -507,7 +507,7 @@ function TeacherPortal() {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">Organizer / Host *</label>
                   <input
@@ -529,7 +529,7 @@ function TeacherPortal() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">Date & Time</label>
                   <input
