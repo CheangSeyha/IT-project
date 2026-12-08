@@ -10,6 +10,7 @@ import {
   fetchOpportunities,
   fetchCategoryCounts,
   getStoredUser,
+  getStoredLanguage,
   fetchTrackedApplications,
   fetchBookmarks,
   updateApplicationTracker,
@@ -122,7 +123,21 @@ export default function HomePage() {
     if (user) {
       setActiveRole(user.role);
     }
-  }, []);
+    const savedLang = getStoredLanguage();
+    setLanguage(savedLang);
+    if (typeof document !== 'undefined') {
+      document.documentElement.lang = savedLang;
+      const params = new URLSearchParams(window.location.search);
+      const view = params.get('view');
+      if (view === 'tracker' || view === 'curation') {
+        setCurrentView(view);
+      }
+    }
+
+    fetchCategoryCounts().then(counts => {
+      if (counts) setCategoryCounts(counts);
+    });
+  }, [setLanguage]);
 
   // Fetch the signed-in user's applications and bookmarks (all of them, not just this page's)
   useEffect(() => {
@@ -466,12 +481,13 @@ export default function HomePage() {
                       <div>
                         <p className="font-extrabold text-slate-900 text-sm">
                           {currentUser.role === 'student' && (language === 'km' ? `គណនីសិស្ស៖ ${currentUser.full_name}` : `Logged in as Student: ${currentUser.full_name}`)}
+                          {currentUser.role === 'public' && (language === 'km' ? `គណនីបេក្ខជន៖ ${currentUser.full_name}` : `Logged in as Applicant: ${currentUser.full_name}`)}
                           {currentUser.role === 'teacher' && (language === 'km' ? `សិទ្ធិគ្រូបង្រៀន៖ ${currentUser.full_name}` : `Teacher Privileges: ${currentUser.full_name}`)}
                           {currentUser.role === 'staff' && (language === 'km' ? `សិទ្ធិមន្ត្រីការងារ៖ ${currentUser.full_name}` : `Career Staff Privileges: ${currentUser.full_name}`)}
                           {currentUser.role === 'admin' && (language === 'km' ? `អ្នកគ្រប់គ្រងប្រព័ន្ធ៖ ${currentUser.full_name}` : `System Administrator: ${currentUser.full_name}`)}
                         </p>
-                        <p className="text-[0.75rem] text-slate-600">
-                          {currentUser.role === 'student' &&
+                        <p className="text-[11px] text-slate-600">
+                          {(currentUser.role === 'student' || currentUser.role === 'public') &&
                             (language === 'km'
                               ? 'ស្វែងរកឱកាសខាងក្រោម ជ្រើសរើសកាតដើម្បីដាក់ពាក្យស្នើសុំ និងតាមដានដំណាក់កាលនៅក្នុងទំព័រពាក្យស្នើសុំ។'
                               : 'Browse below, select any card to apply directly, and monitor your milestones in My Applications.')}
@@ -556,16 +572,12 @@ export default function HomePage() {
                         <UserCheck className="w-3.5 h-3.5" />
                         <span>{language === 'km' ? 'ចុះឈ្មោះជាសិស្ស' : 'Register as Student'}</span>
                       </Link>
-                      <button
-                        onClick={() => {
-                          const opp = opportunities[0];
-                          setTargetApplyOpportunity(opp);
-                          setShowAuthPrompt(true);
-                        }}
-                        className="px-3 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-2xl text-xs font-bold transition-colors"
+                      <Link
+                        href="/login?mode=signin"
+                        className="px-3.5 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-2xl text-xs font-bold transition-colors"
                       >
-                        {language === 'km' ? 'សាកល្បងសាកសិស្ស' : '1-Click Student Demo'}
-                      </button>
+                        {language === 'km' ? 'ចូលគណនី' : 'Sign In'}
+                      </Link>
                     </>
                   )}
                 </div>
@@ -773,13 +785,6 @@ export default function HomePage() {
         isOpen={showAuthPrompt}
         onClose={() => setShowAuthPrompt(false)}
         opportunity={targetApplyOpportunity}
-        onLoggedIn={(user) => {
-          setCurrentUser(user);
-          setActiveRole(user.role);
-          if (targetApplyOpportunity) {
-            setShowApplyModal(true);
-          }
-        }}
       />
 
       {/* Student Direct Application Modal */}

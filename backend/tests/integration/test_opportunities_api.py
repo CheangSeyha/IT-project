@@ -13,7 +13,8 @@ async def all_items(client, query=""):
 
 async def test_list_shape(client):
     body = (await client.get(API)).json()
-    assert set(body) == {"total", "page", "page_size", "items"}
+    assert set(body) == {"total", "page", "page_size", "items", "search_engine"}
+    assert body["search_engine"] is None  # no keyword
     assert body["page"] == 1 and body["page_size"] == 10
     assert body["total"] >= len(body["items"]) > 0
 

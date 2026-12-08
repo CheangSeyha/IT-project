@@ -75,13 +75,24 @@ export interface ApplicationTrackerItem {
   opportunity?: Opportunity;
 }
 
+export type SourcePlatformType =
+  | 'social_media'
+  | 'job_platform'
+  | 'scholarship_portal'
+  | 'university'
+  | 'government'
+  | 'web_rss';
+
 export interface ScraperSource {
   id: number;
   name: string;
   target_url: string;
+  source_type: SourcePlatformType | string;
+  platform_name: string;
   category: string;
   location_type: string;
   schedule_interval: string;
+  description?: string;
   last_run_at?: string;
   status: 'active' | 'paused' | 'error';
   items_scraped_total: number;
@@ -104,6 +115,28 @@ export interface ScraperSourceInput {
   parser: ScraperParser;
   detail_link_pattern: string | null;
   max_items: number;
+}
+
+export interface ManualRetrieveResponse {
+  fetch_status: string;
+  message: string;
+  extracted: {
+    title: string;
+    organization: string;
+    category: OpportunityCategory;
+    location_type: LocationType;
+    country: string;
+    province_city?: string;
+    work_format: WorkFormat;
+    description: string;
+    skills?: string;
+    salary_or_funding?: string;
+    source_url: string;
+    source_name: string;
+    is_verified: boolean;
+  };
+  published_opportunity_id?: number | null;
+  is_duplicate: boolean;
 }
 
 export interface ScraperLog {

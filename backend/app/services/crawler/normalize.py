@@ -39,6 +39,7 @@ class Listing:
     source_url: str
     source_name: str
     description: str
+    scraper_source_id: Optional[int] = None
     country: str = "Cambodia"
     province_city: Optional[str] = None
     work_format: WorkFormat = WorkFormat.ON_SITE
@@ -229,6 +230,7 @@ def from_job_posting(job: dict, page_url: str, source: SourceConfig) -> Optional
         education_level=education,
         source_url=url,
         source_name=source.name,
+        scraper_source_id=source.id,
         extra={"date_posted": parse_date(job.get("dateposted"))},
     )
 
@@ -249,5 +251,6 @@ def from_feed_item(item: dict, source: SourceConfig) -> Optional[Listing]:
         deadline=deadline_from_text(description),
         source_url=urljoin(source.target_url, link),
         source_name=source.name,
+        scraper_source_id=source.id,
         extra={"date_posted": parse_date(item.get("published"))},
     )

@@ -109,6 +109,28 @@ async def test_teacher_creates_and_deletes_collection(client, teacher_headers):
     assert (await client.delete(f"{API}/curated/{col['id']}", headers=teacher_headers)).status_code == 404
 
 
+
+async def test_collection_keeps_order_and_drops_repeated_ids(client, teacher_headers):
+    res = await client.post(f"{API}/curated", json={"title": "Order", "opportunity_ids": [3, 1, 3, 2]},
+                            headers=teacher_headers)
+    assert res.status_code == 200 and res.json()["opportunity_ids"] == "3,1,2"
+    listed = next(c for c in (await client.get(f"{API}/curated")).json() if c["id"] == res.json()["id"])
+    assert listed["opportunity_ids"] == "3,1,2"
+
+
+async def test_collection_with_unknown_listing_is_refused(client, teacher_headers):
+    res = await client.post(f"{API}/curated", json={"title": "Bad", "opportunity_ids": [1, 999999, 888888]},
+                            headers=teacher_headers)
+    assert res.status_code == 404 and res.json()["detail"] == "Opportunity not found: 888888, 999999"
+
+
+async def test_deleted_listing_leaves_the_collection(client, teacher_headers, admin_headers):
+    col = (await client.post(f"{API}/curated", json={"title": "Soon gone", "opportunity_ids": [2, 4]},
+                             headers=teacher_headers)).json()
+    assert (await client.delete("/api/v1/opportunities/2", headers=admin_headers)).status_code == 200
+    listed = next(c for c in (await client.get(f"{API}/curated")).json() if c["id"] == col["id"])
+    assert listed["opportunity_ids"] == "4"
+
 async def test_student_cannot_curate(client, student_headers):
     res = await client.post(f"{API}/curated", json={"title": "x", "opportunity_ids": [1]}, headers=student_headers)
     assert res.status_code == 403

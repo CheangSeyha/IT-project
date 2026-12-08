@@ -3,14 +3,11 @@
 import React from 'react';
 import Link from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Opportunity, User } from '@/types';
-import { loginUser } from '@/services/api';
-import { toast } from 'sonner';
-import { useLanguage, categoryLabel } from '@/lib/i18n';
+import { Opportunity } from '@/types';
+import { categoryLabel, useLanguage } from '@/lib/i18n';
 import {
   X,
   GraduationCap,
-  Sparkles,
   Lock,
   ArrowRight,
   UserCheck,
@@ -22,30 +19,15 @@ interface AuthPromptModalProps {
   isOpen: boolean;
   onClose: () => void;
   opportunity: Opportunity | null;
-  onLoggedIn: (user: User) => void;
 }
 
 export const AuthPromptModal: React.FC<AuthPromptModalProps> = ({
   isOpen,
   onClose,
   opportunity,
-  onLoggedIn,
 }) => {
   const { t, language } = useLanguage();
   if (!isOpen || !opportunity) return null;
-
-  const handleQuickStudentLogin = async () => {
-    try {
-      const res = await loginUser('student@opphub.kh', 'password123');
-      toast.success(t(`Signed in as ${res.user.full_name} (Student)`, `បានចូលជា ${res.user.full_name} (សិស្ស)`), {
-        description: t('You can now submit your application directly!', 'ឥឡូវនេះអ្នកអាចដាក់ពាក្យស្នើសុំដោយផ្ទាល់បានហើយ!'),
-      });
-      onLoggedIn(res.user);
-      onClose();
-    } catch {
-      toast.error(t('Quick student login failed. Please use standard login.', 'ការចូលរហ័សជាសិស្សបរាជ័យ។ សូមចូលតាមរបៀបធម្មតា។'));
-    }
-  };
 
   return (
     <AnimatePresence>
@@ -80,21 +62,16 @@ export const AuthPromptModal: React.FC<AuthPromptModalProps> = ({
               <GraduationCap className="w-6 h-6 text-white" />
             </div>
 
-            <h3 className="text-lg font-black tracking-tight">{t('Student Registration Required', 'តម្រូវឱ្យចុះឈ្មោះជាសិស្ស')}</h3>
+            <h3 className="text-lg font-black tracking-tight">Sign In to Continue</h3>
             <p className="text-xs text-blue-100 mt-1 leading-relaxed">
-              {t(
-                'To apply for job and school work opportunities and track your milestones, please register or sign in as a ',
-                'ដើម្បីដាក់ពាក្យស្នើសុំការងារ និងកិច្ចការសាលា ព្រមទាំងតាមដានដំណាក់កាលរបស់អ្នក សូមចុះឈ្មោះ ឬចូលគណនីជា '
-              )}
-              <span className="font-bold underline">{t('Student', 'សិស្ស')}</span>
-              {t('.', '។')}
+              Sign in or create a free <span className="font-bold underline">Student</span> account to apply for opportunities, save bookmarks, and track your application progress.
             </p>
           </div>
 
           {/* Opportunity Preview Snippet */}
           <div className="p-5 border-b border-slate-100 bg-slate-50/70">
-            <div className="text-[0.7rem] font-extrabold uppercase tracking-wider text-slate-500 mb-1">
-              {t('Target Opportunity:', 'ឱកាសគោលដៅ៖')}
+            <div className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">
+              Selected Opportunity:
             </div>
             <div className="flex items-start justify-between gap-2">
               <div>
@@ -112,24 +89,23 @@ export const AuthPromptModal: React.FC<AuthPromptModalProps> = ({
 
           {/* Action Options */}
           <div className="p-6 space-y-3">
-            {/* 1-Click Fast Student Demo Login */}
-            <button
-              onClick={handleQuickStudentLogin}
-              className="w-full py-3 px-4 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-xs font-bold rounded-2xl shadow-sm hover:shadow-md flex items-center justify-between transition-all group"
+            <Link
+              href="/login?mode=signin"
+              onClick={onClose}
+              className="w-full py-3 px-4 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-xs font-bold rounded-2xl shadow-sm flex items-center justify-between transition-all group"
             >
               <div className="flex items-center space-x-2.5">
-                <div className="w-7 h-7 rounded-xl bg-white/20 flex items-center justify-center">
-                  <Sparkles className="w-4 h-4" />
+                <div className="w-7 h-7 rounded-xl bg-white/15 flex items-center justify-center">
+                  <Lock className="w-4 h-4" />
                 </div>
                 <div className="text-left">
-                  <p className="font-extrabold leading-tight">{t('1-Click Fast Student Login', 'ចូលរហ័សជាសិស្សក្នុង ១ ចុច')}</p>
-                  <p className="text-[0.7rem] text-emerald-100 font-normal">{t('Sokha Chan (Year 4 CS)', 'Sokha Chan (ឆ្នាំទី៤ វិទ្យាសាស្ត្រកុំព្យូទ័រ)')}</p>
+                  <p className="font-extrabold leading-tight">Sign In to Your Account</p>
+                  <p className="text-[10px] text-blue-100 font-normal">Access your profile & tracker</p>
                 </div>
               </div>
-              <ArrowRight className="w-4 h-4 text-emerald-200 group-hover:translate-x-1 transition-transform" />
-            </button>
+              <ArrowRight className="w-4 h-4 text-blue-200 group-hover:translate-x-1 transition-transform" />
+            </Link>
 
-            {/* Register New Student Account */}
             <Link
               href="/login?mode=register&role=student"
               onClick={onClose}
@@ -145,16 +121,6 @@ export const AuthPromptModal: React.FC<AuthPromptModalProps> = ({
                 </div>
               </div>
               <ArrowRight className="w-4 h-4 text-slate-300 group-hover:translate-x-1 transition-transform" />
-            </Link>
-
-            {/* Standard Sign In */}
-            <Link
-              href="/login?mode=signin"
-              onClick={onClose}
-              className="w-full py-2.5 px-4 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-2xl text-xs font-bold flex items-center justify-center space-x-2 transition-colors"
-            >
-              <Lock className="w-3.5 h-3.5 text-slate-500" />
-              <span>{t('Already have an account? Sign In', 'មានគណនីរួចហើយ? ចូលគណនី')}</span>
             </Link>
           </div>
 

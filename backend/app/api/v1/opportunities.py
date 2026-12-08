@@ -2,16 +2,17 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import select, func, or_, and_
+from sqlalchemy import delete, select, func, or_, and_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.api.v1.auth import get_current_user, require_role
 from app.models.user import User, UserRole
 from app.models.opportunity import Opportunity, OpportunityCategory, LocationType, WorkFormat
-from app.models.tracking import Bookmark
+from app.models.tracking import Bookmark, CollectionItem
 from app.models.analytics import OpportunityView
 from app.services.analytics import record_search, VIEW_DEDUPE_MINUTES
+from app.services.search import keyword_ids
 from app.services.matching import HIGH_MATCH_THRESHOLD, can_score, education_levels, score_opportunity, user_level
 from app.schemas.opportunity import (
     MatchDetails,
@@ -60,10 +61,20 @@ class ListingFilters:
     field_of_study: Optional[str] = None
     education_level: Optional[int] = None  # parsed rank, see app.services.matching
     min_match: Optional[int] = None
+    # Listing ids matching `q`, best first, from Meilisearch (typo-tolerant). None: match `q` in SQL instead.
+    keyword_ranking: Optional[List[int]] = None
+
+    @property
+    def search_engine(self) -> Optional[str]:
+        if not self.q:
+            return None
+        return "meilisearch" if self.keyword_ranking is not None else "database"
 
     def conditions(self, include_category: bool = True) -> list:
         c = []
-        if self.q:
+        if self.q and self.keyword_ranking is not None:
+            c.append(Opportunity.id.in_(self.keyword_ranking))
+        elif self.q:
             c.append(or_(
                 Opportunity.title.ilike(f"%{self.q}%"),
                 Opportunity.organization.ilike(f"%{self.q}%"),
@@ -108,8 +119,11 @@ class ListingFilters:
         return pairs
 
 
-def listing_filters(
-    q: Optional[str] = Query(None, description="Search keyword in title, company, description, or skills"),
+async def listing_filters(
+    q: Optional[str] = Query(
+        None, description="Search keyword in title, company, description, or skills. Typo-tolerant when "
+                          "Meilisearch is on; then results are sorted by relevance instead of by date."
+    ),
     category: Optional[OpportunityCategory] = Query(None, description="Category filter"),
     location_type: Optional[LocationType] = Query(None, description="Local (Cambodia) vs International"),
     province_city: Optional[str] = Query(None, description="Province/City (e.g. Phnom Penh, Siem Reap)"),
@@ -133,11 +147,13 @@ def listing_filters(
         level = user_level(education_level)
         if level is None:
             raise HTTPException(status_code=422, detail=f"Unknown education level: {education_level}")
+    q = q.strip() if q and q.strip() else None
     return ListingFilters(
-        q=q.strip() if q and q.strip() else None, category=category, location_type=location_type,
+        q=q, category=category, location_type=location_type,
         province_city=province_city, country=country, work_format=work_format,
         visa_sponsorship=visa_sponsorship, is_verified=is_verified, closing_soon=closing_soon,
         field_of_study=field_of_study, education_level=level, min_match=min_match,
+        keyword_ranking=await keyword_ids(q) if q else None,
     )
 
 
@@ -155,15 +171,32 @@ async def list_opportunities(
     if conds := filters.conditions():
         query = query.where(and_(*conds))
     query = query.order_by(Opportunity.created_at.desc(), Opportunity.id.desc())
+    page_slice = slice((page - 1) * page_size, page * page_size)
 
-    if filters.needs_python:
+    if filters.keyword_ranking is not None:
+        # Meilisearch decided the order (best match first); SQL decides which listings pass the filters.
+        rank = {oid: n for n, oid in enumerate(filters.keyword_ranking)}
+        if filters.needs_python:
+            rows = sorted((await db.execute(query)).scalars().all(), key=lambda o: rank[o.id])
+            pairs = filters.python_filter(rows, scorer)
+            total = len(pairs)
+            opportunities = [o for o, _ in pairs[page_slice]]
+        else:
+            ids = sorted((await db.execute(select(Opportunity.id).where(and_(*conds)))).scalars().all(), key=rank.get)
+            total = len(ids)
+            page_ids = ids[page_slice]
+            loaded = {o.id: o for o in (await db.execute(
+                select(Opportunity).where(Opportunity.id.in_(page_ids))
+            )).scalars().all()}
+            opportunities = [loaded[i] for i in page_ids]
+    elif filters.needs_python:
         # Filter everything first, then paginate, so `total` and the pages stay correct.
         pairs = filters.python_filter((await db.execute(query)).scalars().all(), scorer)
         total = len(pairs)
-        opportunities = [o for o, _ in pairs[(page - 1) * page_size: page * page_size]]
+        opportunities = [o for o, _ in pairs[page_slice]]
     else:
         total = (await db.execute(select(func.count()).select_from(query.subquery()))).scalar_one()
-        res = await db.execute(query.offset((page - 1) * page_size).limit(page_size))
+        res = await db.execute(query.offset(page_slice.start).limit(page_size))
         opportunities = res.scalars().all()
 
     if log_search and filters.q and page == 1:
@@ -182,6 +215,7 @@ async def list_opportunities(
         page=page,
         page_size=page_size,
         items=items,
+        search_engine=filters.search_engine,
     )
 
 
@@ -313,6 +347,8 @@ async def delete_opportunity(
 ):
     opp = await get_manageable_opportunity(db, opportunity_id, current_user)
 
+    # PostgreSQL does this through ON DELETE CASCADE; SQLite does not apply it, so do it here too.
+    await db.execute(delete(CollectionItem).where(CollectionItem.opportunity_id == opp.id))
     await db.delete(opp)
     await db.commit()
     return {"message": "Opportunity deleted successfully"}

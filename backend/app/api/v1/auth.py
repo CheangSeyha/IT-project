@@ -16,6 +16,7 @@ from app.schemas.user import (
     Token,
     UserProfileUpdate,
     UserRoleUpdate,
+    AdminUserCreate,
     AlertSettingsUpdate,
 )
 
@@ -202,3 +203,45 @@ async def update_user_role(
     await db.commit()
     await db.refresh(user)
     return user
+
+
+@router.post("/users", response_model=UserResponse)
+async def admin_create_user(
+    user_in: AdminUserCreate,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_role([UserRole.ADMIN])),
+):
+    res = await db.execute(select(User).where(User.email == user_in.email))
+    if res.scalars().first():
+        raise HTTPException(status_code=400, detail="Email already registered")
+
+    new_user = User(
+        email=user_in.email,
+        hashed_password=get_password_hash(user_in.password),
+        full_name=user_in.full_name,
+        role=user_in.role,
+        field_of_study=user_in.field_of_study,
+        education_level=user_in.education_level,
+        skills=user_in.skills,
+    )
+    db.add(new_user)
+    await db.commit()
+    await db.refresh(new_user)
+    return new_user
+
+
+@router.delete("/users/{user_id}")
+async def admin_delete_user(
+    user_id: int,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_role([UserRole.ADMIN])),
+):
+    if current_user.id == user_id:
+        raise HTTPException(status_code=400, detail="Cannot delete your own admin account")
+    res = await db.execute(select(User).where(User.id == user_id))
+    user = res.scalars().first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    await db.delete(user)
+    await db.commit()
+    return {"message": "User deleted successfully"}

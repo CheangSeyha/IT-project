@@ -91,7 +91,7 @@ async def save_listings(db: AsyncSession, source: SourceConfig, listings: list[L
         match = by_url.get(item.source_url) or by_key.get(key)
         if match:
             duplicates += 1
-            if match.source_name == source.name and match.created_by is None:
+            if match.scraper_source_id == source.id and match.created_by is None:
                 for name in REFRESHABLE:
                     value = getattr(item, name)
                     if value is not None:
@@ -114,7 +114,7 @@ async def run_source(db: AsyncSession, source: ScraperSource, fetcher: Fetcher) 
     async with lock:
         cfg = config_of(source)
         started = datetime.utcnow()
-        entry = ScraperLog(source_name=source.name, started_at=started)
+        entry = ScraperLog(source_name=source.name, scraper_source_id=source.id, started_at=started)
         try:
             result = await asyncio.to_thread(crawl, cfg, fetcher)
             new, duplicates = await save_listings(db, cfg, result.listings)

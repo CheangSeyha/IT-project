@@ -34,8 +34,11 @@ services:
     restart: always
     depends_on:
       - postgres
+      - meilisearch
     environment:
       DATABASE_URL: "postgresql+asyncpg://postgres:postgres@postgres:5432/opportunity_hub"
+      MEILI_URL: "http://meilisearch:7700"
+      MEILI_MASTER_KEY: "masterKey123"
       SECRET_KEY: "dev-secret-key-opphub-cambodia-2026-super-secure"
     ports:
       - "8000:8000"

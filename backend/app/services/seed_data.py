@@ -8,8 +8,153 @@ from app.models.scraper import ScraperSource, ScraperStatus
 from app.models.tracking import CuratedCollection
 
 
+async def _sync_researched_sources(db: AsyncSession):
+    """Seed only crawlable sources, with no invented run history or item counts."""
+    sources = [
+        {
+            "name": "JobNet Cambodia",
+            "target_url": "https://www.jobnet.com.kh/jobs-in-cambodia",
+            "source_type": "job_platform",
+            "platform_name": "JobNet Cambodia",
+            "category": "job",
+            "location_type": "local",
+            "schedule_interval": "Every 6 hours",
+            "description": "Cambodia job board with schema.org JobPosting detail pages.",
+            "parser": "jsonld",
+            "detail_link_pattern": r"^/job/[^/]+/\d+$",
+            "max_items": 20,
+            "items_scraped_total": 0,
+        },
+        {
+            "name": "Scholars4Dev",
+            "target_url": "https://www.scholars4dev.com/feed/",
+            "source_type": "scholarship_portal",
+            "platform_name": "Scholars4Dev",
+            "category": "scholarship",
+            "location_type": "international",
+            "schedule_interval": "Daily",
+            "description": "Scholarship and development opportunities RSS feed.",
+            "parser": "rss",
+            "max_items": 20,
+            "items_scraped_total": 0,
+        },
+        {
+            "name": "Opportunity Desk",
+            "target_url": "https://opportunitydesk.org/feed/",
+            "source_type": "scholarship_portal",
+            "platform_name": "Opportunity Desk",
+            "category": "scholarship",
+            "location_type": "international",
+            "schedule_interval": "Daily",
+            "description": "Scholarships and global opportunities RSS feed.",
+            "parser": "rss",
+            "max_items": 20,
+            "items_scraped_total": 0,
+        },
+        {
+            "name": "CamHR Career Portal",
+            "target_url": "https://www.camhr.com/jobs",
+            "source_type": "job_platform",
+            "platform_name": "CamHR",
+            "category": "job",
+            "location_type": "local",
+            "schedule_interval": "Manual Only",
+            "description": "Cambodian job board; manual retrieval is available for pages that block automated feeds.",
+            "parser": "jsonld",
+            "max_items": 20,
+            "items_scraped_total": 0,
+        },
+        {
+            "name": "BongThom Classifieds & NGO Careers",
+            "target_url": "https://www.bongthom.com/jobs",
+            "source_type": "job_platform",
+            "platform_name": "BongThom",
+            "category": "job",
+            "location_type": "local",
+            "schedule_interval": "Manual Only",
+            "description": "Cambodian careers and NGO listings; use manual retrieval when listings require an interactive page.",
+            "parser": "jsonld",
+            "max_items": 20,
+            "items_scraped_total": 0,
+        },
+        {
+            "name": "Jobify Cambodia Tech & Internships",
+            "target_url": "https://jobify.works/jobs",
+            "source_type": "job_platform",
+            "platform_name": "Jobify Cambodia",
+            "category": "internship",
+            "location_type": "local",
+            "schedule_interval": "Manual Only",
+            "description": "Cambodian technology jobs and internships.",
+            "parser": "jsonld",
+            "max_items": 20,
+            "items_scraped_total": 0,
+        },
+        {
+            "name": "Khmer24 Jobs & Entry Careers",
+            "target_url": "https://www.khmer24.com/en/jobs.html",
+            "source_type": "job_platform",
+            "platform_name": "Khmer24",
+            "category": "job",
+            "location_type": "local",
+            "schedule_interval": "Manual Only",
+            "description": "Cambodian entry-level and local job listings.",
+            "parser": "jsonld",
+            "max_items": 20,
+            "items_scraped_total": 0,
+        },
+        {
+            "name": "LinkedIn Cambodia Tech & Internships",
+            "target_url": "https://www.linkedin.com/jobs/jobs-in-cambodia/",
+            "source_type": "social_media",
+            "platform_name": "LinkedIn",
+            "category": "internship",
+            "location_type": "local",
+            "schedule_interval": "Manual Only",
+            "description": "LinkedIn Cambodia jobs and internship listings; retrieve individual links manually.",
+            "parser": "jsonld",
+            "max_items": 20,
+            "items_scraped_total": 0,
+        },
+        {
+            "name": "MoEYS Cambodia Official Facebook",
+            "target_url": "https://www.facebook.com/moeys.gov.kh",
+            "source_type": "social_media",
+            "platform_name": "Facebook",
+            "category": "scholarship",
+            "location_type": "international",
+            "schedule_interval": "Manual Only",
+            "description": "MoEYS announcements on education grants and scholarships; retrieve individual posts manually.",
+            "parser": "jsonld",
+            "max_items": 20,
+            "items_scraped_total": 0,
+        },
+        {
+            "name": "Cambodia Scholarship Telegram",
+            "target_url": "https://t.me/s/cambodiascholarships",
+            "source_type": "social_media",
+            "platform_name": "Telegram",
+            "category": "scholarship",
+            "location_type": "international",
+            "schedule_interval": "Manual Only",
+            "description": "Scholarship announcements shared through Telegram; retrieve individual posts manually.",
+            "parser": "jsonld",
+            "max_items": 20,
+            "items_scraped_total": 0,
+        },
+    ]
+    existing = {
+        source.target_url: source
+        for source in (await db.execute(select(ScraperSource))).scalars().all()
+    }
+    for item in sources:
+        if item["target_url"] not in existing:
+            db.add(ScraperSource(status=ScraperStatus.ACTIVE, **item))
+    await db.commit()
+
+
 async def _seed_curated_collections(db: AsyncSession):
-    # Seed curated collections once a teacher exists (works on first and later starts)
+    # Seed curated collections once a teacher exists (works on first and later starts).
     cur_res = await db.execute(select(CuratedCollection).limit(1))
     if not cur_res.scalars().first():
         teacher_res = await db.execute(select(User).where(User.role == UserRole.TEACHER))
@@ -21,16 +166,18 @@ async def _seed_curated_collections(db: AsyncSession):
                     title="Top 2027 International Scholarships for IT Graduates",
                     target_group="Year 4 Undergraduate Students",
                     description="Curated list of fully funded Master's fellowships (Chevening, MEXT, Australia Awards) with visa sponsorship and English proficiency criteria.",
-                    opportunity_ids="6,7,8",
                 ),
                 CuratedCollection(
                     teacher_id=teacher.id,
                     title="High-Priority Software & AI Summer Internships (Cambodia)",
                     target_group="Year 2 & 3 Computer Science Cohort",
                     description="Verified tech internships in Phnom Penh with established engineering mentors and competitive stipends.",
-                    opportunity_ids="1,3,5",
                 ),
             ]
+            # Only listings that still exist (a later start may run after some were deleted).
+            existing = set((await db.execute(select(Opportunity.id))).scalars())
+            for collection, ids in zip(initial_collections, [(6, 7, 8), (1, 3, 5)]):
+                collection.set_opportunities([i for i in ids if i in existing])
             db.add_all(initial_collections)
             await db.commit()
 
@@ -59,6 +206,7 @@ async def _assign_seed_owners(db: AsyncSession):
 
 
 async def seed_initial_data(db: AsyncSession, backfill_owners: bool = False):
+    await _sync_researched_sources(db)
     # Check if data already exists
     res = await db.execute(select(User).limit(1))
     if res.scalars().first():
@@ -401,45 +549,7 @@ async def seed_initial_data(db: AsyncSession, backfill_owners: bool = False):
     ]
     db.add_all(opportunities)
 
-    # 3. Seed crawler sources: real, crawlable feeds/pages (checked against each site's robots.txt).
-    #    No run history is seeded: the logs only ever show real runs.
-    sources = [
-        ScraperSource(
-            name="JobNet Cambodia",
-            target_url="https://www.jobnet.com.kh/jobs-in-cambodia",
-            category="job",
-            location_type="local",
-            schedule_interval="Every 6 hours",
-            parser="jsonld",  # each job page carries schema.org JobPosting data
-            detail_link_pattern=r"^/job/[^/]+/\d+$",
-            max_items=20,
-            status=ScraperStatus.ACTIVE,
-            items_scraped_total=0,
-        ),
-        ScraperSource(
-            name="Scholars4Dev",
-            target_url="https://www.scholars4dev.com/feed/",
-            category="scholarship",
-            location_type="international",
-            schedule_interval="Daily",
-            parser="rss",
-            max_items=20,
-            status=ScraperStatus.ACTIVE,
-            items_scraped_total=0,
-        ),
-        ScraperSource(
-            name="Opportunity Desk",
-            target_url="https://opportunitydesk.org/feed/",
-            category="scholarship",
-            location_type="international",
-            schedule_interval="Daily",
-            parser="rss",
-            max_items=20,
-            status=ScraperStatus.ACTIVE,
-            items_scraped_total=0,
-        ),
-    ]
-    db.add_all(sources)
+    # 3. Scraper Sources are synced by _sync_researched_sources(db) above
 
     await db.commit()
 

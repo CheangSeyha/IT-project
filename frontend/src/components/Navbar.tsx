@@ -61,14 +61,14 @@ export const Navbar: React.FC<NavbarProps> = ({
       icon: LayoutDashboard,
       color: 'text-purple-600',
       badge: bookmarkCount > 0 ? bookmarkCount : null,
-      href: '/',
+      href: '/?view=tracker',
     },
     {
       id: 'curation' as const,
       label: activeLang === 'km' ? 'ការណែនាំពីសាស្ត្រាចារ្យ' : 'Curated Lists',
       icon: GraduationCap,
       color: 'text-emerald-600',
-      href: '/',
+      href: '/?view=curation',
     },
   ];
 
@@ -194,37 +194,41 @@ export const Navbar: React.FC<NavbarProps> = ({
                 {currentUser.role === 'admin' && (
                   <Link
                     href="/admin"
-                    className="p-1 text-slate-500 hover:text-blue-600 hover:bg-white rounded-lg transition-colors ml-0.5"
-                    title={t('Open Admin Portal', 'បើកផ្ទាំងអ្នកគ្រប់គ្រង')}
+                    className="px-2 py-1 text-[11px] font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200/80 rounded-lg transition-colors ml-0.5 flex items-center space-x-1"
+                    title="Open Admin Console"
                   >
-                    <ArrowRight className="w-3.5 h-3.5" />
+                    <span>Admin</span>
+                    <ArrowRight className="w-3 h-3" />
                   </Link>
                 )}
                 {currentUser.role === 'staff' && (
                   <Link
                     href="/staff"
-                    className="p-1 text-slate-500 hover:text-blue-600 hover:bg-white rounded-lg transition-colors ml-0.5"
-                    title={t('Open Career Officer Portal', 'បើកផ្ទាំងមន្ត្រីការងារ')}
+                    className="px-2 py-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/80 rounded-lg transition-colors ml-0.5 flex items-center space-x-1"
+                    title="Open Career Officer Portal"
                   >
-                    <ArrowRight className="w-3.5 h-3.5" />
+                    <span>Staff</span>
+                    <ArrowRight className="w-3 h-3" />
                   </Link>
                 )}
                 {currentUser.role === 'teacher' && (
                   <Link
                     href="/teacher"
-                    className="p-1 text-slate-500 hover:text-purple-600 hover:bg-white rounded-lg transition-colors ml-0.5"
-                    title={t('Open Teacher Portal', 'បើកផ្ទាំងគ្រូបង្រៀន')}
+                    className="px-2 py-1 text-[11px] font-bold text-purple-700 bg-purple-50 hover:bg-purple-100 border border-purple-200/80 rounded-lg transition-colors ml-0.5 flex items-center space-x-1"
+                    title="Open Teacher Portal"
                   >
-                    <ArrowRight className="w-3.5 h-3.5" />
+                    <span>Teacher</span>
+                    <ArrowRight className="w-3 h-3" />
                   </Link>
                 )}
-                {currentUser.role === 'student' && (
+                {(currentUser.role === 'student' || currentUser.role === 'public') && (
                   <Link
                     href="/profile"
-                    className="p-1 text-slate-500 hover:text-blue-600 hover:bg-white rounded-lg transition-colors ml-0.5"
-                    title={t('Skill Profile & Alerts', 'ប្រវត្តិរូបជំនាញ & ការជូនដំណឹង')}
+                    className="px-2 py-1 text-[11px] font-bold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200/80 rounded-lg transition-colors ml-0.5 flex items-center space-x-1"
+                    title="Skill Profile & Alerts"
                   >
-                    <ArrowRight className="w-3.5 h-3.5" />
+                    <span>Profile</span>
+                    <ArrowRight className="w-3 h-3" />
                   </Link>
                 )}
                 <button
