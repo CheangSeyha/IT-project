@@ -37,22 +37,22 @@ const CATEGORY_STYLES: Record<
   { accent: string; badge: string; dot: string }
 > = {
   university: {
-    accent: 'from-purple-500 via-indigo-500 to-purple-400',
+    accent: 'bg-purple-500',
     badge: 'bg-purple-50/90 text-purple-700 border-purple-200/80',
     dot: 'bg-purple-500',
   },
   ministry: {
-    accent: 'from-emerald-500 via-teal-500 to-emerald-400',
+    accent: 'bg-emerald-500',
     badge: 'bg-emerald-50/90 text-emerald-700 border-emerald-200/80',
     dot: 'bg-emerald-500',
   },
   international: {
-    accent: 'from-blue-500 via-sky-500 to-indigo-500',
+    accent: 'bg-blue-500',
     badge: 'bg-blue-50/90 text-blue-700 border-blue-200/80',
     dot: 'bg-blue-500',
   },
   industry: {
-    accent: 'from-amber-500 via-orange-500 to-amber-400',
+    accent: 'bg-amber-500',
     badge: 'bg-amber-50/90 text-amber-700 border-amber-200/80',
     dot: 'bg-amber-500',
   },
@@ -148,9 +148,8 @@ export const PartnerEcosystemSection: React.FC<PartnerEcosystemSectionProps> = (
   language = 'en',
 }) => {
   return (
-    <section className="py-16 bg-gradient-to-b from-slate-50/80 via-white to-slate-50/60 border-y border-slate-200/70 relative overflow-hidden">
+    <section className="py-16 bg-slate-50 border-y border-slate-200/70 relative overflow-hidden">
       {/* Background Subtle Ambient Glow */}
-      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-3/4 h-36 bg-blue-100/35 blur-3xl -z-10 pointer-events-none rounded-full" />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
         {/* Section Header */}
@@ -200,7 +199,7 @@ export const PartnerEcosystemSection: React.FC<PartnerEcosystemSectionProps> = (
                 {/* Top Category Accent Strip */}
                 <div
                   aria-hidden="true"
-                  className={`h-1 absolute inset-x-0 top-0 bg-gradient-to-r ${theme.accent} opacity-70 group-hover:opacity-100 transition-opacity`}
+                  className={`h-1 absolute inset-x-0 top-0 ${theme.accent} opacity-70 group-hover:opacity-100 transition-opacity`}
                 />
 
                 {/* Top Row: Logos + Category Badge */}

@@ -41,11 +41,11 @@ export const RolePathwaysSection: React.FC<RolePathwaysSectionProps> = ({
         <h2 className={`text-2xl sm:text-3xl text-slate-950 ${language === 'km' ? 'font-bold tracking-normal leading-snug' : 'font-black tracking-tight'}`}>
           {language === 'km' ? (
             <>
-              ស្វែងរក ឬ បង្ហោះ <span className="bg-gradient-to-r from-blue-600 via-indigo-600 to-violet-600 bg-clip-text text-transparent">ឱកាសសិក្សា & ការងារ</span>
+              ស្វែងរក ឬ បង្ហោះ <span className="text-blue-600">ឱកាសសិក្សា & ការងារ</span>
             </>
           ) : (
             <>
-              Find Jobs or Post Work by <span className="bg-gradient-to-r from-blue-600 via-indigo-600 to-violet-600 bg-clip-text text-transparent">Your Role</span>
+              Find Jobs or Post Work by <span className="text-blue-600">Your Role</span>
             </>
           )}
         </h2>
@@ -112,7 +112,7 @@ export const RolePathwaysSection: React.FC<RolePathwaysSectionProps> = ({
             ) : (
               <Link
                 href="/login?mode=register&role=student"
-                className="w-full py-2.5 px-4 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-xs font-bold rounded-2xl shadow-sm flex items-center justify-center space-x-2 transition-all"
+                className="w-full py-2.5 px-4 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-2xl shadow-sm flex items-center justify-center space-x-2 transition-all"
               >
                 <span>{language === 'km' ? 'ចុះឈ្មោះជាសិស្សដើម្បីដាក់ពាក្យ' : 'Register as Student to Apply'}</span>
                 <ArrowRight className="w-3.5 h-3.5" />

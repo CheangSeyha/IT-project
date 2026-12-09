@@ -46,32 +46,32 @@ export const OpportunityCard: React.FC<OpportunityCardProps> = ({
       case 'job':
         return {
           badge: 'bg-blue-50 text-blue-700 border-blue-200/80',
-          avatarBg: 'bg-gradient-to-br from-blue-500 to-blue-700',
+          avatarBg: 'bg-blue-500',
         };
       case 'internship':
         return {
           badge: 'bg-purple-50 text-purple-700 border-purple-200/80',
-          avatarBg: 'bg-gradient-to-br from-purple-500 to-indigo-700',
+          avatarBg: 'bg-purple-500',
         };
       case 'scholarship':
         return {
           badge: 'bg-amber-50 text-amber-800 border-amber-200/80',
-          avatarBg: 'bg-gradient-to-br from-amber-500 to-orange-600',
+          avatarBg: 'bg-amber-500',
         };
       case 'upskilling':
         return {
           badge: 'bg-emerald-50 text-emerald-800 border-emerald-200/80',
-          avatarBg: 'bg-gradient-to-br from-emerald-500 to-teal-700',
+          avatarBg: 'bg-emerald-500',
         };
       case 'school_work':
         return {
           badge: 'bg-indigo-50 text-indigo-800 border-indigo-200/80',
-          avatarBg: 'bg-gradient-to-br from-indigo-600 to-violet-700',
+          avatarBg: 'bg-indigo-600',
         };
       default:
         return {
           badge: 'bg-slate-50 text-slate-700 border-slate-200',
-          avatarBg: 'bg-gradient-to-br from-slate-600 to-slate-800',
+          avatarBg: 'bg-slate-600',
         };
     }
   };
@@ -284,7 +284,7 @@ export const OpportunityCard: React.FC<OpportunityCardProps> = ({
                 e.stopPropagation();
                 if (onApply) onApply(opportunity);
               }}
-              className="px-2.5 py-1 text-xs font-bold rounded-xl whitespace-nowrap bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white shadow-xs hover:shadow transition-all"
+              className="px-2.5 py-1 text-xs font-bold rounded-xl whitespace-nowrap bg-blue-600 hover:bg-blue-700 text-white shadow-xs hover:shadow transition-all"
             >
               {language === 'km' ? 'ដាក់ពាក្យស្នើសុំ' : 'Apply as Student'}
             </button>

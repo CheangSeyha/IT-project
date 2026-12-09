@@ -36,7 +36,7 @@ export const Footer: React.FC<FooterProps> = ({
           {/* Column 1: Brand & Mission */}
           <div className="space-y-4">
             <div className="flex items-center space-x-2.5">
-              <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-blue-600 via-indigo-600 to-violet-600 flex items-center justify-center text-white shadow-md">
+              <div className="w-8 h-8 rounded-xl bg-blue-600 flex items-center justify-center text-white shadow-md">
                 <Globe className="w-4 h-4" />
               </div>
               <span className="font-extrabold text-base text-white tracking-tight">OpportunityHub</span>

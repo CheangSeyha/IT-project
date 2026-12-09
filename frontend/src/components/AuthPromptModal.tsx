@@ -49,7 +49,7 @@ export const AuthPromptModal: React.FC<AuthPromptModalProps> = ({
           className="relative bg-white rounded-3xl max-w-md w-full overflow-hidden shadow-2xl border border-slate-200/90 z-10"
         >
           {/* Top Header */}
-          <div className="p-6 bg-gradient-to-br from-blue-600 via-indigo-600 to-violet-600 text-white relative">
+          <div className="p-6 bg-blue-600 text-white relative">
             <button
               onClick={onClose}
               aria-label={t('Close', 'បិទ')}
@@ -92,7 +92,7 @@ export const AuthPromptModal: React.FC<AuthPromptModalProps> = ({
             <Link
               href="/login?mode=signin"
               onClick={onClose}
-              className="w-full py-3 px-4 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-xs font-bold rounded-2xl shadow-sm flex items-center justify-between transition-all group"
+              className="w-full py-3 px-4 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-2xl shadow-sm flex items-center justify-between transition-all group"
             >
               <div className="flex items-center space-x-2.5">
                 <div className="w-7 h-7 rounded-xl bg-white/15 flex items-center justify-center">

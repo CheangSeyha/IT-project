@@ -162,7 +162,7 @@ export default function CuratedPage() {
 
       <main className="flex-1">
         {/* Page Hero / Header Strip */}
-        <section className="bg-gradient-to-b from-emerald-50/60 via-purple-50/30 to-slate-50 border-b border-slate-200/80 py-8 sm:py-10">
+        <section className="bg-white border-b border-slate-200/80 py-8 sm:py-10">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-5">
             <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
               <div className="space-y-2 max-w-2xl">
@@ -215,7 +215,7 @@ export default function CuratedPage() {
 
         {/* Relocated Interactive Role Status & Action Banner */}
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-2">
-          <div className="p-4 rounded-3xl bg-gradient-to-r from-blue-600/10 via-indigo-600/10 to-violet-600/10 border border-blue-200/80 flex flex-col md:flex-row items-center justify-between gap-4">
+          <div className="p-4 rounded-3xl bg-blue-50 border border-blue-200/80 flex flex-col md:flex-row items-center justify-between gap-4">
             <div className="flex items-center space-x-3 text-xs w-full md:w-auto">
               <div className="w-10 h-10 rounded-2xl bg-blue-600 text-white flex items-center justify-center font-bold shrink-0 shadow-sm">
                 {currentUser ? (
@@ -321,7 +321,7 @@ export default function CuratedPage() {
                 <>
                   <Link
                     href="/login?mode=register&role=student"
-                    className="px-4 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-2xl text-xs font-bold shadow-sm flex items-center space-x-1.5 transition-all"
+                    className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-2xl text-xs font-bold shadow-sm flex items-center space-x-1.5 transition-all"
                   >
                     <UserCheck className="w-3.5 h-3.5" />
                     <span>{isKm ? 'ចុះឈ្មោះជាសិស្ស' : 'Register as Student'}</span>

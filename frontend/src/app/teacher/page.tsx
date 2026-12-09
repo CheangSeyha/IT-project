@@ -222,7 +222,7 @@ function TeacherPortal() {
           <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto self-start sm:self-auto">
             <button
               onClick={() => setShowCardModal(true)}
-              className="px-4 py-2 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white rounded-xl text-xs font-bold shadow-md shadow-purple-600/20 flex items-center space-x-2 transition-all"
+              className="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-bold shadow-md flex items-center space-x-2 transition-all"
             >
               <Plus className="w-4 h-4" />
               <span>Post School Work / Card</span>
@@ -583,7 +583,7 @@ function TeacherPortal() {
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-xl font-bold shadow-md shadow-purple-600/20"
+                  className="px-5 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-xl font-bold shadow-md"
                 >
                   Publish Event
                 </button>

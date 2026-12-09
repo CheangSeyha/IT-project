@@ -173,7 +173,7 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
 
       {/* High Profile Match Quick Toggle Card */}
       <div
-        className={`bg-gradient-to-r from-blue-50/90 via-indigo-50/50 to-blue-50/90 p-4 rounded-2xl border border-blue-200/70 shadow-xs transition-all ${
+        className={`bg-blue-50 p-4 rounded-2xl border border-blue-200/70 shadow-xs transition-all ${
           canMatch ? 'hover:border-blue-300' : 'opacity-60'
         }`}
       >
