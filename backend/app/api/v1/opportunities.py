@@ -1,11 +1,12 @@
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import List, Optional
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy import delete, select, func, or_, and_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
+from app.core.rate_limit import ANON_VIEWS_PER_IP, ANON_VIEWS_PER_LISTING, client_ip
 from app.api.v1.auth import get_current_user, require_role
 from app.models.user import User, UserRole
 from app.models.opportunity import Opportunity, OpportunityCategory, LocationType, WorkFormat
@@ -245,6 +246,8 @@ async def get_opportunity_counts(
 
 @router.get("/mine", response_model=List[OpportunityResponse])
 async def list_my_opportunities(
+    limit: int = Query(200, ge=1, le=500),
+    offset: int = Query(0, ge=0),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(require_role(POSTER_ROLES)),
 ):
@@ -252,6 +255,8 @@ async def list_my_opportunities(
         select(Opportunity)
         .where(Opportunity.created_by == current_user.id)
         .order_by(Opportunity.created_at.desc(), Opportunity.id.desc())
+        .offset(offset)
+        .limit(limit)
     )
     return [OpportunityResponse.from_orm(o) for o in res.scalars().all()]
 
@@ -280,14 +285,22 @@ async def get_opportunity(
 @router.post("/{opportunity_id}/view")
 async def record_view(
     opportunity_id: int,
+    request: Request,
     db: AsyncSession = Depends(get_db),
     current_user: Optional[User] = Depends(get_current_user),
 ):
-    """Count that someone opened this listing. A signed-in user counts once per 30 minutes."""
+    """Count that someone opened this listing, once per 30 minutes per signed-in user
+    (or, for visitors, per address), so views can't be inflated by repeating the call."""
     if await db.get(Opportunity, opportunity_id) is None:
         raise HTTPException(status_code=404, detail="Opportunity not found")
     now = datetime.utcnow()
-    if current_user:
+    if not current_user:
+        ip = client_ip(request)
+        if ANON_VIEWS_PER_LISTING.blocked((ip, opportunity_id)) or ANON_VIEWS_PER_IP.blocked(ip):
+            return {"recorded": False}
+        ANON_VIEWS_PER_LISTING.hit((ip, opportunity_id))
+        ANON_VIEWS_PER_IP.hit(ip)
+    else:
         recent = await db.execute(
             select(OpportunityView.id).where(
                 OpportunityView.opportunity_id == opportunity_id,

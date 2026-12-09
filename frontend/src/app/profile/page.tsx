@@ -17,6 +17,8 @@ import {
 import { User, Opportunity } from '@/types';
 import {
   getStoredUser,
+  getStoredToken,
+  saveAuthSession,
   updateUserProfile,
   fetchOpportunities,
 } from '@/services/api';
@@ -24,6 +26,7 @@ import { Navbar } from '@/components/Navbar';
 import { CustomSelect } from '@/components/CustomSelect';
 import { AlertSettingsModal } from '@/components/AlertSettingsModal';
 import { RoleGuard } from '@/components/RoleGuard';
+import { CvUploadCard } from '@/components/CvUploadCard';
 
 function ProfileContent() {
   const [authChecked, setAuthChecked] = useState(false);
@@ -64,6 +67,17 @@ function ProfileContent() {
       setSkillsList(prev => [...prev, trimmed]);
       setNewSkillInput('');
     }
+  };
+
+  // CV skill suggestions are for the people who get match scores (students and public users).
+  const isApplicant = currentUser?.role === 'student' || currentUser?.role === 'public';
+
+  // The CV card changed the user (new CV, removed CV, or skills added from it).
+  const handleCvUserChange = (user: User) => {
+    setCurrentUser(user);
+    setSkillsList((user.skills ?? '').split(',').map(s => s.trim()).filter(Boolean));
+    const token = getStoredToken();
+    if (token) saveAuthSession(token, user);
   };
 
   const handleRemoveSkill = (skill: string) => {
@@ -291,6 +305,10 @@ function ProfileContent() {
                 </div>
               </div>
             </div>
+
+            {currentUser && isApplicant && (
+              <CvUploadCard user={{ ...currentUser, skills: skillsList.join(', ') }} onUserChange={handleCvUserChange} />
+            )}
           </div>
 
           {/* Right Column: Dynamic Match Recommendations */}

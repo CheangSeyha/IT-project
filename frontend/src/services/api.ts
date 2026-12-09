@@ -8,6 +8,8 @@ import {
   CuratedCollection,
   User,
   AuthResponse,
+  RegisterResult,
+  CvUploadResult,
   AlertSettings,
   StaffAnalyticsData,
   UserRole,
@@ -21,11 +23,57 @@ const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/a
 /** Same threshold as HIGH_MATCH_THRESHOLD in backend/app/services/matching.py. */
 export const HIGH_MATCH_THRESHOLD = 60;
 
-/** Match scores exist only for signed-in students/applicants with something on their profile. */
+/** Match scores exist only for signed-in, email-verified students/applicants with something on their profile. */
 export function canGetMatchScores(user: User | null | undefined): boolean {
   return !!user
     && (user.role === 'student' || user.role === 'public')
+    && user.email_verified !== false
     && !!(user.skills?.trim() || user.field_of_study?.trim() || user.education_level?.trim());
+}
+
+/** Same text as EMAIL_NOT_VERIFIED_DETAIL in backend/app/api/v1/auth.py. */
+export const EMAIL_NOT_VERIFIED_DETAIL = 'Please verify your email to use this feature';
+
+/** A personal feature was refused because the user has not confirmed their email yet. */
+export class EmailNotVerifiedError extends Error {
+  constructor() {
+    super(EMAIL_NOT_VERIFIED_DETAIL);
+    this.name = 'EmailNotVerifiedError';
+  }
+}
+
+/** The server said "too many requests"; retryAfter is in seconds. */
+export class RateLimitError extends Error {
+  constructor(message: string, public retryAfter: number) {
+    super(message);
+    this.name = 'RateLimitError';
+  }
+}
+
+/** Signed in but the email is not confirmed yet (older stored users without the field count as verified). */
+export function needsEmailVerification(user: User | null | undefined): boolean {
+  return !!user && user.email_verified === false;
+}
+
+/** Add skills to a comma-separated list, keeping order and skipping case-insensitive duplicates. */
+export function mergeSkills(current: string | null | undefined, extra: string[]): string {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const skill of [...(current ?? '').split(','), ...extra]) {
+    const s = skill.trim();
+    if (s && !seen.has(s.toLowerCase())) {
+      seen.add(s.toLowerCase());
+      out.push(s);
+    }
+  }
+  return out.join(', ');
+}
+
+/** Throw EmailNotVerifiedError when a 403 is the "verify your email" refusal. */
+async function throwIfNotVerified(res: Response): Promise<void> {
+  if (res.status !== 403) return;
+  const body = await res.clone().json().catch(() => ({}));
+  if (body?.detail === EMAIL_NOT_VERIFIED_DETAIL) throw new EmailNotVerifiedError();
 }
 
 // Token and Session Management
@@ -305,7 +353,7 @@ export async function registerUser(userData: {
   field_of_study?: string;
   education_level?: string;
   skills?: string;
-}): Promise<User> {
+}): Promise<RegisterResult> {
   const response = await fetch(`${API_BASE_URL}/auth/register`, {
     method: 'POST',
     headers: {
@@ -320,8 +368,54 @@ export async function registerUser(userData: {
     throw new Error(errorDetail(err.detail) || 'Registration failed');
   }
 
-  const user: User = await response.json();
-  return user;
+  return await response.json();
+}
+
+/** Confirm the 6-digit code from the sign-up email. Stores the now-verified user. */
+export async function verifyEmail(code: string): Promise<User> {
+  const res = await fetch(`${API_BASE_URL}/auth/verify-email`, {
+    method: 'POST',
+    headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ code }),
+  });
+  const body = await res.json().catch(() => ({}));
+  if (res.status === 429) {
+    throw new RateLimitError(errorDetail(body.detail) || 'Too many tries', Number(res.headers.get('Retry-After')) || 60);
+  }
+  if (!res.ok) throw new Error(errorDetail(body.detail) || 'Could not verify the code');
+  const token = getStoredToken();
+  if (token) saveAuthSession(token, body.user);
+  return body.user;
+}
+
+/** Email a new code. Rejects with RateLimitError (retryAfter seconds) inside the cooldown. */
+export async function resendVerificationCode(): Promise<{ sent: boolean; already_verified: boolean; retry_after: number }> {
+  const res = await fetch(`${API_BASE_URL}/auth/resend-code`, { method: 'POST', headers: getAuthHeaders() });
+  const body = await res.json().catch(() => ({}));
+  if (res.status === 429) {
+    throw new RateLimitError(errorDetail(body.detail) || 'Please wait', Number(res.headers.get('Retry-After')) || 60);
+  }
+  if (!res.ok) throw new Error(errorDetail(body.detail) || 'Could not send a new code');
+  return body;
+}
+
+/** Upload a CV (PDF). The server reads it, suggests skills and does not keep the file. */
+export async function uploadCv(file: File): Promise<CvUploadResult> {
+  const form = new FormData();
+  form.append('file', file);
+  // No Content-Type here: the browser adds the multipart boundary itself.
+  const res = await fetch(`${API_BASE_URL}/auth/cv`, { method: 'POST', headers: getAuthHeaders(), body: form });
+  await throwIfNotVerified(res);
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(errorDetail(body.detail) || 'Could not upload the CV');
+  return body;
+}
+
+/** Forget the CV upload (file name and CV skills). Profile skills stay as they are. */
+export async function removeCv(): Promise<void> {
+  const res = await fetch(`${API_BASE_URL}/auth/cv`, { method: 'DELETE', headers: getAuthHeaders() });
+  await throwIfNotVerified(res);
+  if (!res.ok) throw new Error('Could not remove the CV');
 }
 
 export async function updateUserProfile(profileData: Partial<User>): Promise<User> {
@@ -505,6 +599,7 @@ export async function applyToOpportunity(
     }),
   });
 
+  await throwIfNotVerified(res);
   if (!res.ok) {
     throw new Error('Failed to submit application');
   }
@@ -529,6 +624,7 @@ export async function updateApplicationTracker(
     }),
   });
 
+  await throwIfNotVerified(res);
   if (!res.ok) {
     throw new Error('Failed to update application tracker');
   }
@@ -540,6 +636,7 @@ export async function toggleBookmarkApi(opportunityId: number): Promise<boolean>
     headers: getAuthHeaders(),
   });
 
+  await throwIfNotVerified(res);
   if (!res.ok) {
     throw new Error('Failed to toggle bookmark');
   }

@@ -1,6 +1,6 @@
 import pytest
 
-from tests.conftest import auth_headers, STUDENT, ADMIN
+from tests.conftest import auth_headers, verify, STUDENT, ADMIN
 
 API = "/api/v1/auth"
 
@@ -67,9 +67,10 @@ async def test_register_rejects_short_passwords(client, password):
     assert res.status_code == 422
 
 
-async def test_admin_sees_pending_and_approves(client, admin_headers):
+async def test_admin_sees_pending_and_approves(client, outbox, admin_headers):
     staff = (await client.post(f"{API}/register", json=signup("staff"))).json()
     (await client.post(f"{API}/register", json=signup("student"))).json()
+    await verify(client, outbox, staff["email"], "pw123456")  # admins only promote verified emails
 
     pending = (await client.get(f"{API}/users?pending=true", headers=admin_headers)).json()
     assert [u["email"] for u in pending] == [staff["email"]]

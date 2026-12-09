@@ -3,6 +3,7 @@ import localFont from "next/font/local";
 import { Toaster } from "sonner";
 import "./globals.css";
 import { SessionWatcher } from "@/components/SessionWatcher";
+import { VerifyEmailBanner } from "@/components/VerifyEmailBanner";
 import { LanguageProvider } from "@/lib/i18n";
 
 const geistSans = localFont({
@@ -32,6 +33,7 @@ export default function RootLayout({
         className={`${geistSans.variable} ${geistMono.variable} antialiased selection:bg-blue-500/10 selection:text-blue-700`}
       >
         <LanguageProvider>
+          <VerifyEmailBanner />
           {children}
           <Toaster position="bottom-right" richColors closeButton />
           <SessionWatcher />

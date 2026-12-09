@@ -46,6 +46,8 @@ cp .env.example .env
 | `MEILI_URL` | empty (off) | Meilisearch address, e.g. `http://localhost:7700`. Empty: keyword search uses the database |
 | `MEILI_MASTER_KEY` | empty | Meilisearch key (`masterKey123` for the one in `docker-compose.yml`) |
 | `MEILI_INDEX` | `opportunities` | Name of the Meilisearch index |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | empty, `587` | Mail server for sign-up codes. **Required in production.** Empty in development: the code is printed in the server log |
+| `CV_MAX_BYTES` | `5000000` | Largest CV upload (PDF) |
 
 > To make a strong key: `python3 -c "import secrets; print(secrets.token_urlsafe(48))"`
 
@@ -128,10 +130,12 @@ All routes start with `/api/v1`.
 | Area | Routes | Who can use them |
 |---|---|---|
 | Auth | `POST /auth/register`, `POST /auth/login`, `GET /auth/me`, `PUT /auth/profile`, `GET/PUT /auth/alert-settings` | everyone / logged-in users |
+| Email check | `POST /auth/verify-email` (6-digit code), `POST /auth/resend-code` | logged-in users |
+| CV | `POST /auth/cv` (PDF → suggested skills; the file is not stored), `DELETE /auth/cv` | verified users |
 | User admin | `GET /auth/users`, `PUT /auth/users/{id}/role` | admin |
 | Opportunities | `GET /opportunities` (search, filters, pages), `GET /opportunities/{id}` | everyone |
 | | `POST`, `PUT /{id}`, `DELETE /{id}` | teacher, staff, admin |
-| Tracking | `/tracking/bookmarks`, `/tracking/applications` | logged-in users |
+| Tracking | `/tracking/bookmarks`, `/tracking/applications` | verified users (403 until the email is confirmed) |
 | Curation | `GET /tracking/curated` (everyone), `POST` / `DELETE` | teacher, staff, admin |
 | Analytics | `GET /tracking/analytics` | staff, admin |
 | Notifications | `GET /tracking/notifications` | everyone |

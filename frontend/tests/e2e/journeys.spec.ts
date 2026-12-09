@@ -1,5 +1,7 @@
 // End-to-end: real browser + real Next.js app + real FastAPI backend (fresh demo database).
 import { test, expect, type Page } from '@playwright/test';
+import fs from 'node:fs';
+import path from 'node:path';
 
 const API = 'http://127.0.0.1:8010/api/v1';
 
@@ -18,6 +20,14 @@ async function submitLogin(page: Page, email: string, password: string) {
 async function login(page: Page, email: string, password = 'password123') {
   await submitLogin(page, email, password);
   await page.waitForURL(url => !url.pathname.startsWith('/login'), { timeout: 15_000 });
+}
+
+/** The newest 6-digit code the backend "emailed" to this address (dev outbox, see playwright.config.ts). */
+function emailedCode(email: string): string {
+  const file = path.join(process.env.OPPHUB_E2E_OUTBOX_DIR ?? '', 'outbox.jsonl');
+  const mails = fs.readFileSync(file, 'utf8').trim().split('\n').map(line => JSON.parse(line));
+  const mail = mails.reverse().find((m: { to: string }) => m.to === email);
+  return /\b(\d{6})\b/.exec(mail.body)![1];
 }
 
 const bookmarkSaved = (page: Page) =>
@@ -71,6 +81,37 @@ test.describe('login', () => {
     await page.getByTitle('Sign Out').click();
     await expect(page.getByRole('link', { name: /sign in/i }).first()).toBeVisible();
     expect(await page.evaluate(() => localStorage.getItem('opphub_token'))).toBeNull();
+  });
+});
+
+// US-16 (docs/testing/student-verify-cv-test-plan.md)
+test.describe('email verification', () => {
+  test('student verifies email after sign-up', async ({ page }) => {
+    const email = `pw-verify-${Date.now()}@student.kh`;
+    await page.goto('/login?mode=register&role=student');
+    const form = page.locator('form').filter({ has: page.getByPlaceholder('e.g. Sothea Meng') });
+    await form.getByPlaceholder('e.g. Sothea Meng').fill('PW Verify');
+    await form.getByPlaceholder('name@institution.edu.kh').fill(email);
+    await form.locator('input[type="password"]').first().fill('Verify12345');
+    await form.locator('button[type="submit"]').click();
+
+    await expect(page).toHaveURL(/\/verify-email/, { timeout: 15_000 });
+    await expect(page.getByRole('heading', { name: 'Verify your email' })).toBeVisible();
+
+    await page.getByLabel('Verification code').fill(emailedCode(email));
+    await page.getByRole('button', { name: 'Verify', exact: true }).click();
+
+    await expect(page).toHaveURL(/\/$/, { timeout: 15_000 });
+    await expect(page.getByText(/Verify your email to bookmark/)).toHaveCount(0);
+  });
+
+  test('an unverified student sees the banner and is sent to verify on sign-in', async ({ page, request }) => {
+    const email = `pw-unverified-${Date.now()}@student.kh`;
+    await request.post(`${API}/auth/register`, { data: { email, password: 'Verify12345', full_name: 'PW Later' } });
+    await submitLogin(page, email, 'Verify12345');
+    await expect(page).toHaveURL(/\/verify-email/, { timeout: 15_000 });
+    await page.getByRole('button', { name: 'Browse first' }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Verify your email to bookmark' })).toBeVisible();
   });
 });
 

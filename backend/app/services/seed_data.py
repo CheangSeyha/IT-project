@@ -215,9 +215,11 @@ async def seed_initial_data(db: AsyncSession, backfill_owners: bool = False):
         await _seed_curated_collections(db)
         return  # Database already seeded
 
-    # 1. Seed Users
+    # 1. Seed Users (demo accounts count as verified)
+    seeded_at = datetime.utcnow()
     users = [
         User(
+            email_verified_at=seeded_at,
             email="student@opphub.kh",
             hashed_password=get_password_hash("password123"),
             full_name="Sokha Chan",
@@ -227,6 +229,7 @@ async def seed_initial_data(db: AsyncSession, backfill_owners: bool = False):
             skills="Python, React, TypeScript, SQL",
         ),
         User(
+            email_verified_at=seeded_at,
             email="teacher@opphub.kh",
             hashed_password=get_password_hash("password123"),
             full_name="Prof. David Kim",
@@ -235,6 +238,7 @@ async def seed_initial_data(db: AsyncSession, backfill_owners: bool = False):
             education_level="Doctorate",
         ),
         User(
+            email_verified_at=seeded_at,
             email="staff@opphub.kh",
             hashed_password=get_password_hash("password123"),
             full_name="Bopha Chea",
@@ -242,6 +246,7 @@ async def seed_initial_data(db: AsyncSession, backfill_owners: bool = False):
             field_of_study="University Career Center",
         ),
         User(
+            email_verified_at=seeded_at,
             email="admin@opphub.kh",
             hashed_password=get_password_hash("password123"),
             full_name="System Administrator",
