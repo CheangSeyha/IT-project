@@ -234,3 +234,50 @@ def test_downgrade_puts_collection_ids_back_as_text(engine):
     with engine.connect() as conn:
         rows = conn.execute(text("SELECT id, opportunity_ids FROM curated_collections ORDER BY id")).all()
     assert rows == [(1, "3,1"), (2, "")]
+
+
+# US-07 (test plan: docs/testing/student-verify-cv-test-plan.md)
+def test_people_who_signed_up_before_verification_count_as_verified(engine):
+    upgrade_to(engine, "0004")
+    with engine.begin() as conn:
+        conn.execute(text(
+            "INSERT INTO users (id, email, hashed_password, full_name, role, created_at) "
+            "VALUES (1, 'old@x.kh', 'x', 'O', 'STUDENT', '2026-01-05 08:00:00'), "
+            "(2, 'nodate@x.kh', 'x', 'N', 'STUDENT', NULL)"
+        ))
+
+    upgrade_to(engine, "head")
+    with engine.begin() as conn:
+        conn.execute(text(
+            "INSERT INTO users (id, email, hashed_password, full_name, role) VALUES (3, 'new@x.kh', 'x', 'N', 'STUDENT')"
+        ))
+    upgrade_to(engine, "head")  # a later start: nothing to do, so the new user stays unverified
+
+    with engine.connect() as conn:
+        rows = dict(conn.execute(text("SELECT email, email_verified_at FROM users")).all())
+    assert str(rows["old@x.kh"]).startswith("2026-01-05")  # verified "since sign-up"
+    assert rows["nodate@x.kh"] is not None
+    assert rows["new@x.kh"] is None  # people who sign up after the update must verify
+
+
+def test_crawled_listings_become_unique_per_url_keeping_the_oldest(engine):
+    upgrade_to(engine, "0004")
+    with engine.begin() as conn:
+        conn.execute(text(
+            "INSERT INTO users (id, email, hashed_password, full_name, role) VALUES (1, 's@x.kh', 'x', 'S', 'STAFF')"
+        ))
+        add_listing(conn, 1)
+        conn.execute(text("UPDATE opportunities SET source_url = 'https://x.kh/same' WHERE id = 1"))
+        for listing_id, created_by in ((2, None), (3, 1), (4, 1)):  # 2 is a crawled duplicate; 3 and 4 are posts
+            add_listing(conn, listing_id, created_by=created_by)
+            conn.execute(text("UPDATE opportunities SET source_url = 'https://x.kh/same' WHERE id = :id"),
+                         {"id": listing_id})
+
+    upgrade_to(engine, "head")
+
+    with engine.connect() as conn:
+        assert conn.execute(text("SELECT id FROM opportunities ORDER BY id")).scalars().all() == [1, 3, 4]
+    with pytest.raises(IntegrityError):  # a second crawled row with the same URL
+        with engine.begin() as conn:
+            add_listing(conn, 5)
+            conn.execute(text("UPDATE opportunities SET source_url = 'https://x.kh/same' WHERE id = 5"))

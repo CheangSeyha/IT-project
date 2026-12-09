@@ -1,6 +1,8 @@
 import enum
+import re
+import unicodedata
 from datetime import datetime
-from sqlalchemy import Column, Integer, String, Text, DateTime, Boolean, Enum, ForeignKey
+from sqlalchemy import Column, Integer, String, Text, DateTime, Boolean, Enum, ForeignKey, Index, event, text
 from app.core.database import Base
 
 
@@ -23,8 +25,24 @@ class WorkFormat(str, enum.Enum):
     HYBRID = "hybrid"
 
 
+def dedupe_key(title: str, organization: str) -> str:
+    """Same listing from two sources: same words in title and organization, ignoring case/punctuation."""
+    def norm(s: str) -> str:
+        s = unicodedata.normalize("NFKC", s or "").lower()
+        return " ".join(re.findall(r"\w+", s))
+    return f"{norm(title)}|{norm(organization)}"
+
+
 class Opportunity(Base):
     __tablename__ = "opportunities"
+    # A crawled listing (created_by IS NULL) is saved once per URL, even if two crawls race.
+    # Staff posts are left out: they may share a placeholder URL.
+    __table_args__ = (
+        Index(
+            "uq_opportunities_crawled_source_url", "source_url", unique=True,
+            sqlite_where=text("created_by IS NULL"), postgresql_where=text("created_by IS NULL"),
+        ),
+    )
 
     id = Column(Integer, primary_key=True)
     title = Column(String, index=True, nullable=False)
@@ -68,3 +86,12 @@ class Opportunity(Base):
     
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    # dedupe_key(title, organization), kept up to date below; lets the crawler find duplicates with an index.
+    dedupe_key = Column(String, nullable=True, index=True)
+
+
+@event.listens_for(Opportunity, "before_insert")
+@event.listens_for(Opportunity, "before_update")
+def _set_dedupe_key(_mapper, _connection, target: Opportunity) -> None:
+    target.dedupe_key = dedupe_key(target.title, target.organization)

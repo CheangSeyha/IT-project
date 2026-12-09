@@ -17,6 +17,17 @@ engine = create_async_engine(
     connect_args=connect_args,
 )
 
+if engine.dialect.name == "sqlite":
+    from sqlalchemy import event
+
+    @event.listens_for(engine.sync_engine, "connect")
+    def _sqlite_enforce_foreign_keys(dbapi_conn, _record):
+        # SQLite ignores FOREIGN KEY / ON DELETE CASCADE unless this is set on every connection.
+        cursor = dbapi_conn.cursor()
+        cursor.execute("PRAGMA foreign_keys=ON")
+        cursor.close()
+
+
 async_session_maker = async_sessionmaker(
     engine,
     class_=AsyncSession,
@@ -58,6 +69,18 @@ def run_migrations(sync_conn) -> bool:
     return needs_owner_backfill
 
 
+async def _backfill_dedupe_keys(session) -> None:
+    """Fill dedupe_key on listings saved before the column existed (runs once, then finds nothing)."""
+    from sqlalchemy import select
+    from app.models.opportunity import Opportunity, dedupe_key
+
+    rows = (await session.execute(select(Opportunity).where(Opportunity.dedupe_key.is_(None)))).scalars().all()
+    for row in rows:
+        row.dedupe_key = dedupe_key(row.title, row.organization)
+    if rows:
+        await session.commit()
+
+
 async def init_db():
     from app.services.seed_data import seed_initial_data
 
@@ -65,5 +88,6 @@ async def init_db():
         backfill_owners = await conn.run_sync(run_migrations)
 
     async with async_session_maker() as session:
+        await _backfill_dedupe_keys(session)
         # Old databases get owners for their seeded teacher/staff listings once, when the column appears.
         await seed_initial_data(session, backfill_owners=backfill_owners)

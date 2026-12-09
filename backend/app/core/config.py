@@ -53,6 +53,30 @@ class Settings(BaseSettings):
     MEILI_INDEX: str = "opportunities"
     MEILI_TIMEOUT_SECONDS: float = 2.0
 
+    # Email (sign-up verification codes). SMTP_HOST empty = not configured: in development the
+    # code is written to the log (or to EMAIL_DEV_OUTBOX_DIR/outbox.jsonl when set); production
+    # refuses to start without it.
+    SMTP_HOST: str = ""
+    SMTP_PORT: int = 587
+    SMTP_USER: str = ""
+    SMTP_PASSWORD: str = ""
+    SMTP_FROM: str = "OpportunityHub <no-reply@opphub.kh>"
+    SMTP_USE_TLS: bool = True  # STARTTLS on 587; port 465 uses implicit TLS instead
+    SMTP_TIMEOUT_SECONDS: float = 10.0
+    EMAIL_DEV_OUTBOX_DIR: str = ""
+    EMAIL_CODE_TTL_MINUTES: int = 15
+    EMAIL_CODE_MAX_ATTEMPTS: int = 5
+    EMAIL_RESEND_COOLDOWN_SECONDS: int = 60
+
+    # CV upload: the PDF is read in memory and never stored.
+    CV_MAX_BYTES: int = 5_000_000
+    CV_MAX_PAGES: int = 30
+    CV_MAX_TEXT_CHARS: int = 200_000
+
+    @property
+    def is_production(self) -> bool:
+        return self.ENVIRONMENT.lower() == "production"
+
     @model_validator(mode="after")
     def _require_real_secret_in_production(self):
         if self.ENVIRONMENT.lower() == "production":
@@ -62,6 +86,8 @@ class Settings(BaseSettings):
                     f"{MIN_SECRET_KEY_LENGTH} characters when ENVIRONMENT=production "
                     "(generate one with: python -c \"import secrets; print(secrets.token_urlsafe(48))\")"
                 )
+            if not self.SMTP_HOST:
+                raise ValueError("SMTP_HOST must be set when ENVIRONMENT=production: sign-up sends verification codes by email")
         return self
 
     class Config:

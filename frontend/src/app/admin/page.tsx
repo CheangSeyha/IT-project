@@ -202,8 +202,8 @@ function AdminPortal() {
       const updated = await updateUserRole(userId, newRole);
       setUsersList((prev) => prev.map((u) => (u.id === userId ? updated : u)));
       toast.success(`Role updated to ${newRole.toUpperCase()}`);
-    } catch {
-      toast.error('Failed to update user role');
+    } catch (err) {
+      toast.error(err instanceof Error && err.message ? err.message : 'Failed to update user role');
     }
   };
 
@@ -1360,11 +1360,20 @@ function AdminPortal() {
                                 className="bg-white border border-slate-200 hover:border-blue-500 rounded-xl px-2.5 py-1.5 text-xs text-slate-800 font-bold focus:outline-none cursor-pointer capitalize"
                               >
                                 <option value="student">Student</option>
-                                <option value="teacher">Teacher</option>
-                                <option value="staff">Staff</option>
-                                <option value="admin">Admin</option>
+                                {/* The backend refuses to promote someone whose email is not verified yet. */}
+                                <option value="teacher" disabled={user.email_verified === false}>Teacher</option>
+                                <option value="staff" disabled={user.email_verified === false}>Staff</option>
+                                <option value="admin" disabled={user.email_verified === false}>Admin</option>
                                 <option value="public">Public</option>
                               </select>
+                              {user.email_verified === false && (
+                                <span
+                                  className="text-amber-700 text-[11px] font-semibold"
+                                  title="Promote after they verify their email"
+                                >
+                                  Email not verified
+                                </span>
+                              )}
                               {currentUser.id !== user.id && (
                                 <button
                                   type="button"

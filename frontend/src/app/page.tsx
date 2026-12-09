@@ -15,6 +15,8 @@ import {
   fetchBookmarks,
   updateApplicationTracker,
   toggleBookmarkApi,
+  EmailNotVerifiedError,
+  needsEmailVerification,
   canGetMatchScores,
   HIGH_MATCH_THRESHOLD,
   CATALOGUE_PAGE_SIZE,
@@ -251,15 +253,27 @@ export default function HomePage() {
     }
     try {
       await toggleBookmarkApi(id);
-    } catch {
+    } catch (err) {
       // Put it back the way it was, so the screen matches the server.
       setOpportunities(prev => prev.map(flip));
       setBookmarkIds(flipIds);
       if (selectedOpportunity && selectedOpportunity.id === id) {
         setSelectedOpportunity(prev => prev ? flip(prev) : null);
       }
-      toast.error(t('Failed to update bookmark on server', 'មិនអាចធ្វើបច្ចុប្បន្នភាពចំណាំនៅលើម៉ាស៊ីនមេបានទេ'));
+      if (err instanceof EmailNotVerifiedError) showVerifyEmailToast();
+      else toast.error(t('Failed to update bookmark on server', 'មិនអាចធ្វើបច្ចុប្បន្នភាពចំណាំនៅលើម៉ាស៊ីនមេបានទេ'));
     }
+  };
+
+  // Bookmarks, tracking and applying wait until the email is confirmed.
+  const showVerifyEmailToast = () => {
+    toast.info(t('Verify your email first', 'សូមបញ្ជាក់អ៊ីមែលជាមុនសិន'), {
+      description: t(
+        'Bookmarks, application tracking and match scores open after you enter the code we emailed you.',
+        'ការចំណាំ ការតាមដានពាក្យសុំ និងពិន្ទុផ្គូផ្គង នឹងបើកបន្ទាប់ពីអ្នកបញ្ចូលលេខកូដដែលយើងបានផ្ញើ។'
+      ),
+      action: { label: t('Verify now', 'បញ្ជាក់ឥឡូវ'), onClick: () => window.location.assign('/verify-email') },
+    });
   };
 
   // Application status update handler
@@ -268,7 +282,10 @@ export default function HomePage() {
       ...prev,
       [id]: status,
     }));
-    updateApplicationTracker(id, status);
+    updateApplicationTracker(id, status).catch(err => {
+      if (err instanceof EmailNotVerifiedError) showVerifyEmailToast();
+      else toast.error(err instanceof Error ? err.message : String(err));
+    });
   };
 
   // Initiate Student Apply Flow
@@ -277,6 +294,11 @@ export default function HomePage() {
     if (!user) {
       setTargetApplyOpportunity(opp);
       setShowAuthPrompt(true);
+      return;
+    }
+
+    if (needsEmailVerification(user)) {
+      showVerifyEmailToast();
       return;
     }
 

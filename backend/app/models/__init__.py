@@ -1,5 +1,6 @@
 from app.core.database import Base
 from app.models.user import User, UserRole, AlertSettings
+from app.models.email_verification import EmailVerification
 from app.models.opportunity import Opportunity, OpportunityCategory, LocationType, WorkFormat
 from app.models.tracking import Bookmark, ApplicationTracker, ApplicationStatus, CuratedCollection, CollectionItem
 from app.models.scraper import ScraperSource, ScraperLog, ScraperStatus
@@ -9,6 +10,7 @@ __all__ = [
     "Base",
     "User",
     "UserRole",
+    "EmailVerification",
     "Opportunity",
     "OpportunityCategory",
     "LocationType",

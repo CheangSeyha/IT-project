@@ -1,4 +1,6 @@
+import json
 import os
+import re
 import socket
 import subprocess
 import sys
@@ -8,6 +10,8 @@ from pathlib import Path
 
 import httpx
 import pytest
+
+from tests.pdf_helpers import text_pdf
 
 pytestmark = pytest.mark.e2e
 BACKEND_DIR = Path(__file__).resolve().parents[2]
@@ -22,8 +26,11 @@ def _free_port():
 @pytest.fixture(scope="module")
 def server():
     port = _free_port()
-    db = os.path.join(tempfile.mkdtemp(prefix="opphub-e2e-"), "e2e.db")
-    env = {**os.environ, "DATABASE_URL": f"sqlite+aiosqlite:///{db}", "SECRET_KEY": "e2e-secret"}
+    tmp = tempfile.mkdtemp(prefix="opphub-e2e-")
+    db = os.path.join(tmp, "e2e.db")
+    # No SMTP: the dev server writes each email to EMAIL_DEV_OUTBOX_DIR/outbox.jsonl instead.
+    env = {**os.environ, "DATABASE_URL": f"sqlite+aiosqlite:///{db}", "SECRET_KEY": "e2e-secret",
+           "SMTP_HOST": "", "EMAIL_DEV_OUTBOX_DIR": tmp}
     proc = subprocess.Popen(
         [sys.executable, "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", str(port)],
         cwd=BACKEND_DIR, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
@@ -41,15 +48,27 @@ def server():
     else:
         proc.kill()
         pytest.fail("server did not start")
-    yield base
+    yield {"base": base, "outbox": Path(tmp) / "outbox.jsonl"}
     proc.terminate()
     proc.wait(timeout=10)
 
 
 @pytest.fixture
 def http(server):
-    with httpx.Client(base_url=f"{server}/api/v1", timeout=10) as c:
+    with httpx.Client(base_url=f"{server['base']}/api/v1", timeout=10) as c:
         yield c
+
+
+def emailed_code(server, email):
+    """The newest verification code the server 'sent' to this address."""
+    mails = [json.loads(line) for line in server["outbox"].read_text().splitlines()]
+    body = next(m["body"] for m in reversed(mails) if m["to"] == email)
+    return re.search(r"\b(\d{6})\b", body).group(1)
+
+
+def verify_email(http, server, headers, email):
+    r = http.post("/auth/verify-email", json={"code": emailed_code(server, email)}, headers=headers)
+    assert r.status_code == 200, r.text
 
 
 def login(http, email, password="password123"):
@@ -59,8 +78,8 @@ def login(http, email, password="password123"):
 
 
 def test_server_is_up_and_docs_served(server):
-    assert httpx.get(f"{server}/health").json()["status"] == "healthy"
-    assert httpx.get(f"{server}/openapi.json").status_code == 200
+    assert httpx.get(f"{server['base']}/health").json()["status"] == "healthy"
+    assert httpx.get(f"{server['base']}/openapi.json").status_code == 200
 
 
 def test_public_visitor_searches_without_account(http):
@@ -74,12 +93,22 @@ def test_public_visitor_searches_without_account(http):
     assert http.get("/tracking/bookmarks").status_code == 401
 
 
-def test_new_student_journey(http):
-    """register -> login -> profile -> search -> bookmark -> track application -> move through pipeline."""
+def test_new_student_journey(http, server):
+    """US-15: register -> verify email -> upload CV -> profile -> search -> bookmark -> track application."""
     email = f"e2e-{time.time_ns()}@student.kh"
     reg = http.post("/auth/register", json={"email": email, "password": "Str0ngPass!", "full_name": "E2E Student"})
     assert reg.status_code == 200 and reg.json()["role"] == "student"
+    assert reg.json()["verification_sent"] is True and reg.json()["email_verified"] is False
     h = login(http, email, "Str0ngPass!")
+
+    blocked = http.post("/tracking/bookmarks/1", headers=h)
+    assert blocked.status_code == 403  # browse only until the email is verified
+    verify_email(http, server, h, email)
+
+    cv = http.post("/auth/cv", headers=h,
+                   files={"file": ("cv.pdf", text_pdf("E2E Student CV", "Python, FastAPI and Docker"), "application/pdf")})
+    assert cv.status_code == 200, cv.text
+    assert {"Python", "FastAPI", "Docker"} <= set(cv.json()["suggested_skills"])
 
     assert http.get("/auth/me", headers=h).json()["email"] == email
     prof = http.put("/auth/profile", json={"skills": "Python, FastAPI", "field_of_study": "CS"}, headers=h)
@@ -135,10 +164,12 @@ def test_staff_views_analytics(http):
     assert http.get("/scrapers/sources", headers=h).status_code == 403  # admin only
 
 
-def test_admin_manages_users_and_crawlers(http):
+def test_admin_manages_users_and_crawlers(http, server):
     a = login(http, "admin@opphub.kh")
     email = f"e2e-promote-{time.time_ns()}@x.kh"
     uid = http.post("/auth/register", json={"email": email, "password": "Pass12345", "full_name": "P"}).json()["id"]
+    assert http.put(f"/auth/users/{uid}/role", json={"role": "staff"}, headers=a).status_code == 400  # not verified
+    verify_email(http, server, login(http, email, "Pass12345"), email)
 
     assert http.put(f"/auth/users/{uid}/role", json={"role": "staff"}, headers=a).json()["role"] == "staff"
     promoted = login(http, email, "Pass12345")

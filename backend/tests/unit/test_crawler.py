@@ -5,7 +5,7 @@ import requests
 
 from app.models.opportunity import LocationType, OpportunityCategory, WorkFormat
 from app.models.scraper import ScraperSource, ScraperStatus
-from app.services.crawler.fetcher import FetchError, PoliteFetcher, RobotsDisallowed
+from app.services.crawler.fetcher import BlockedHost, FetchError, PoliteFetcher, RobotsDisallowed, is_public_ip
 from app.services.crawler.normalize import (
     SourceConfig, dedupe_key, deadline_from_text, from_feed_item, from_job_posting, guess_category, html_to_text, parse_date,
 )
@@ -214,7 +214,8 @@ class FakeSession:
     def __init__(self, routes):
         self.routes, self.calls = routes, []
 
-    def get(self, url, headers=None, timeout=None, stream=False):
+    def get(self, url, headers=None, timeout=None, stream=False, allow_redirects=True):
+        assert allow_redirects is False, "the fetcher must follow redirects itself"
         self.calls.append((url, headers["User-Agent"]))
         route = self.routes.get(url)
         if callable(route):
@@ -241,8 +242,21 @@ class FakeClock:
         return self.now
 
 
+PUBLIC_DNS = {"site.example": ["93.184.216.34"], "other.example": ["93.184.216.35"]}
+
+
+def fake_resolve(host):
+    if host not in PUBLIC_DNS and host not in INTERNAL_DNS:
+        raise OSError("unknown host")
+    return PUBLIC_DNS.get(host) or INTERNAL_DNS[host]
+
+
+INTERNAL_DNS = {"intranet.example": ["10.0.0.5"], "sneaky.example": ["93.184.216.36", "127.0.0.1"]}
+
+
 def fetcher(routes, **kw):
     clock = FakeClock()
+    kw.setdefault("resolve", fake_resolve)
     f = PoliteFetcher("TestBot/1.0", session=FakeSession(routes), sleep=clock.sleep, clock=clock, **kw)
     return f, clock
 
@@ -319,6 +333,63 @@ def test_only_http_urls():
     f, _ = fetcher({})
     with pytest.raises(FetchError, match="Only http"):
         f.get("file:///etc/passwd")
+
+
+# --- SSRF guard ---
+@pytest.mark.parametrize("address,public", [
+    ("93.184.216.34", True), ("2606:2800:220:1::1", True),
+    ("127.0.0.1", False), ("10.1.2.3", False), ("172.16.0.1", False), ("192.168.1.1", False),
+    ("169.254.169.254", False), ("0.0.0.0", False), ("::1", False), ("fd00::1", False),
+    ("::ffff:127.0.0.1", False), ("224.0.0.1", False),
+])
+def test_is_public_ip(address, public):
+    assert is_public_ip(address) is public
+
+
+@pytest.mark.parametrize("url", [
+    "http://127.0.0.1/admin", "http://localhost.test/", "http://169.254.169.254/latest/meta-data/",
+    "http://[::1]/", "https://intranet.example/jobs", "https://sneaky.example/jobs",
+])
+def test_refuses_non_public_hosts(url):
+    resolve = lambda h: ["127.0.0.1"] if h == "localhost.test" else fake_resolve(h)
+    f, _ = fetcher({}, resolve=resolve)
+    with pytest.raises(BlockedHost):
+        f.get(url)
+    assert f.session.calls == []  # nothing was sent
+
+
+def test_redirect_to_internal_host_is_blocked():
+    redirect = FakeResponse(302, headers={"Location": "http://169.254.169.254/latest/meta-data/"})
+    f, _ = fetcher({ROBOTS: None, PAGE: redirect}, delay=0)
+    with pytest.raises(BlockedHost):
+        f.get(PAGE)
+    assert all("169.254" not in u for u, _ in f.session.calls)
+
+
+def test_redirect_is_followed_and_robots_checked_again():
+    other_robots = "https://other.example/robots.txt"
+    target = "https://other.example/jobs/1"
+    routes = {
+        ROBOTS: None,
+        PAGE: FakeResponse(301, headers={"Location": target}),
+        other_robots: FakeResponse(text="User-agent: *\nDisallow: /jobs", headers={"Content-Type": "text/plain"}),
+    }
+    f, _ = fetcher(routes, delay=0)
+    with pytest.raises(RobotsDisallowed):
+        f.get(PAGE)
+
+    routes[other_robots] = None
+    routes[target] = FakeResponse(text="moved here")
+    f, _ = fetcher(routes, delay=0)
+    page = f.get(PAGE)
+    assert (page.text, page.url) == ("moved here", target)
+
+
+def test_redirect_loop_gives_up():
+    loop = lambda: FakeResponse(302, headers={"Location": PAGE})
+    f, _ = fetcher({ROBOTS: None, PAGE: loop}, delay=0)
+    with pytest.raises(FetchError, match="Too many redirects"):
+        f.get(PAGE)
 
 
 # --- scheduler ---

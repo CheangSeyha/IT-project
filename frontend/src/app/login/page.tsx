@@ -142,7 +142,12 @@ function LoginContent() {
         }
       );
       const nextUrl = nextPath || getRoleDestination(res.user.role);
-      router.push(nextUrl);
+      // Not verified yet: finish the email check first, then go on.
+      router.push(
+        res.user.email_verified === false
+          ? `/verify-email?next=${encodeURIComponent(nextUrl)}`
+          : nextUrl
+      );
     } catch {
       const message = language === 'km'
         ? 'អ៊ីមែល ឬពាក្យសម្ងាត់មិនត្រឹមត្រូវទេ'
@@ -189,18 +194,26 @@ function LoginContent() {
         education_level: registerData.educationLevel,
       });
       await loginUser(trimmedEmail, registerData.password);
+      const pendingRole = newUser.requested_role;
       toast.success(
         language === 'km'
           ? `បានបង្កើតគណនីសម្រាប់ ${newUser.full_name}!`
           : `Account created for ${newUser.full_name}`,
         {
-          description:
-            language === 'km'
-              ? 'ប្រវត្តិរូបរបស់អ្នកត្រូវបានរក្សាទុក។ កំពុងបន្ត...'
-              : 'Your profile is ready. Redirecting to your workspace...',
+          description: pendingRole
+            ? language === 'km'
+              ? 'សំណើរបស់អ្នកកំពុងរង់ចាំការអនុម័តពីអ្នកគ្រប់គ្រង។ ពេលនេះ អ្នកអាចប្រើគណនីជាសិស្សបាន។'
+              : `Your ${pendingRole} access is waiting for admin approval. Until then you have student access.`
+            : language === 'km'
+            ? 'សូមពិនិត្យអ៊ីមែលរបស់អ្នក ដើម្បីយកលេខកូដបញ្ជាក់។'
+            : 'Check your email for a 6-digit code to verify your account.',
+          duration: pendingRole ? 8000 : undefined,
         }
       );
-      router.push(nextPath || getRoleDestination(newUser.role));
+      const nextUrl = nextPath || getRoleDestination(newUser.role);
+      router.push(
+        `/verify-email?next=${encodeURIComponent(nextUrl)}${newUser.verification_sent ? '' : '&sent=0'}`
+      );
     } catch (err) {
       const message =
         err instanceof Error && err.message

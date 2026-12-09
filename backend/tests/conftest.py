@@ -51,8 +51,51 @@ def fake_web():
 
 @pytest.fixture
 async def client(fresh_db):
+    from app.core.rate_limit import reset_all
+    reset_all()  # in-memory limits would otherwise carry over between tests
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
         yield c
+
+
+class Outbox:
+    """Stands in for the SMTP server: keeps every email the app sends. Set `fail` to simulate an outage."""
+
+    def __init__(self):
+        self.sent: list[dict] = []
+        self.fail = False
+
+    def send(self, to, subject, body):
+        if self.fail:
+            raise OSError("SMTP server unreachable")
+        self.sent.append({"to": to, "subject": subject, "body": body})
+
+    def last_code(self, email):
+        import re
+        mail = next(m for m in reversed(self.sent) if m["to"] == email)
+        return re.search(r"\b(\d{6})\b", mail["body"]).group(1)
+
+
+@pytest.fixture
+def outbox(monkeypatch):
+    from app.services import email as email_service
+    box = Outbox()
+    monkeypatch.setattr(email_service, "send_email", box.send)
+    return box
+
+
+async def register(client, email, password=PASSWORD, **extra):
+    body = {"email": email, "password": password, "full_name": extra.pop("full_name", "New User"), **extra}
+    res = await client.post("/api/v1/auth/register", json=body)
+    assert res.status_code == 200, res.text
+    return res.json()
+
+
+async def verify(client, outbox, email, password=PASSWORD):
+    """Sign in and confirm the emailed code; returns the user's auth headers."""
+    headers = await auth_headers(client, email, password)
+    res = await client.post("/api/v1/auth/verify-email", json={"code": outbox.last_code(email)}, headers=headers)
+    assert res.status_code == 200, res.text
+    return headers
 
 
 async def auth_headers(client, email, password=PASSWORD):
