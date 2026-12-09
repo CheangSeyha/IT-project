@@ -33,11 +33,9 @@ export const CtaSection: React.FC<CtaSectionProps> = ({
           whileInView={{ opacity: 1, scale: 1 }}
           viewport={{ once: true }}
           transition={{ duration: 0.4 }}
-          className="relative rounded-3xl overflow-hidden bg-gradient-to-tr from-slate-900 via-indigo-950 to-blue-900 text-white p-8 sm:p-12 lg:p-16 border border-slate-800 shadow-2xl"
+          className="relative rounded-3xl overflow-hidden bg-slate-900 text-white p-8 sm:p-12 lg:p-16 border border-slate-800 shadow-2xl"
         >
           {/* Subtle Ambient Radial Glows */}
-          <div className="absolute top-0 right-0 -mr-20 -mt-20 w-80 h-80 rounded-full bg-blue-500/20 blur-3xl pointer-events-none" />
-          <div className="absolute bottom-0 left-0 -ml-20 -mb-20 w-80 h-80 rounded-full bg-indigo-500/20 blur-3xl pointer-events-none" />
 
           <div className="relative z-10 max-w-3xl mx-auto text-center space-y-6">
             {/* Live Micro Pill */}
@@ -69,7 +67,7 @@ export const CtaSection: React.FC<CtaSectionProps> = ({
               {currentUser ? (
                 <button
                   onClick={onExploreClick}
-                  className="w-full sm:w-auto px-6 py-3 rounded-2xl bg-blue-500 hover:bg-blue-600 text-white text-xs font-bold shadow-lg shadow-blue-500/25 transition-all flex items-center justify-center space-x-2 active:scale-95"
+                  className="w-full sm:w-auto px-6 py-3 rounded-2xl bg-blue-500 hover:bg-blue-600 text-white text-xs font-bold shadow-lg transition-all flex items-center justify-center space-x-2 active:scale-95"
                 >
                   <Compass className="w-4 h-4" />
                   <span>
@@ -81,7 +79,7 @@ export const CtaSection: React.FC<CtaSectionProps> = ({
                 <>
                   <Link
                     href="/login?mode=register&role=student"
-                    className="w-full sm:w-auto px-6 py-3 rounded-2xl bg-gradient-to-r from-blue-500 to-indigo-500 hover:from-blue-600 hover:to-indigo-600 text-white text-xs font-bold shadow-lg shadow-blue-500/25 transition-all flex items-center justify-center space-x-2 active:scale-95"
+                    className="w-full sm:w-auto px-6 py-3 rounded-2xl bg-blue-500 hover:bg-blue-600 text-white text-xs font-bold shadow-lg transition-all flex items-center justify-center space-x-2 active:scale-95"
                   >
                     <GraduationCap className="w-4 h-4" />
                     <span>{language === 'km' ? 'ចុះឈ្មោះគណនីសិស្សឥតគិតថ្លៃ' : 'Create Free Student Account'}</span>

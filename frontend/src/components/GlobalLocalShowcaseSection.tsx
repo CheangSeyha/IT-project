@@ -203,16 +203,6 @@ export const GlobalLocalShowcaseSection: React.FC<GlobalLocalShowcaseSectionProp
       }
       className="py-14 bg-white border-b border-slate-200/80 relative overflow-hidden"
     >
-      {/* Subtle Background Ambient Glow */}
-      <div
-        aria-hidden="true"
-        className="absolute -top-24 right-0 w-96 h-96 bg-blue-100/35 blur-3xl rounded-full pointer-events-none"
-      />
-      <div
-        aria-hidden="true"
-        className="absolute bottom-24 -left-20 w-80 h-80 bg-indigo-100/30 blur-3xl rounded-full pointer-events-none"
-      />
-
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12 relative">
         {/* Section Header + Perspective Switcher */}
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
@@ -266,8 +256,8 @@ export const GlobalLocalShowcaseSection: React.FC<GlobalLocalShowcaseSectionProp
                       transition={{ type: 'spring', stiffness: 380, damping: 32 }}
                       className={`absolute inset-0 rounded-xl shadow-sm ${
                         id === 'local'
-                          ? 'bg-gradient-to-r from-blue-600 to-indigo-600'
-                          : 'bg-gradient-to-r from-indigo-600 to-emerald-600'
+                          ? 'bg-blue-600'
+                          : 'bg-indigo-600'
                       }`}
                     />
                   )}
@@ -416,8 +406,8 @@ export const GlobalLocalShowcaseSection: React.FC<GlobalLocalShowcaseSectionProp
                     style={{ transformOrigin: 'left' }}
                     className={`h-full ${
                       current.id === 'local'
-                        ? 'bg-gradient-to-r from-blue-400 to-indigo-400'
-                        : 'bg-gradient-to-r from-emerald-400 to-cyan-400'
+                        ? 'bg-blue-400'
+                        : 'bg-emerald-400'
                     }`}
                   />
                 </div>
@@ -502,8 +492,8 @@ export const GlobalLocalShowcaseSection: React.FC<GlobalLocalShowcaseSectionProp
                     onClick={() => onExploreScope?.(current.id)}
                     className={`px-5 py-3 rounded-2xl text-white text-xs font-extrabold shadow-sm flex items-center space-x-2 transition-all hover:-translate-y-0.5 ${
                       current.id === 'local'
-                        ? 'bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700'
-                        : 'bg-gradient-to-r from-indigo-600 to-emerald-600 hover:from-indigo-700 hover:to-emerald-700'
+                        ? 'bg-blue-600 hover:bg-blue-700'
+                        : 'bg-indigo-600 hover:bg-indigo-700'
                     }`}
                   >
                     <span>{language === 'km' ? current.ctaKm : current.ctaEn}</span>

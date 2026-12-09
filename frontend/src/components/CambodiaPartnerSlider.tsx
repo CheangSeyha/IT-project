@@ -142,7 +142,7 @@ export const CambodiaPartnerSlider: React.FC<CambodiaPartnerSliderProps> = ({
     <div
       key={`${keyPrefix}-${partner.slug}`}
       role={keyPrefix === 'primary' ? 'listitem' : undefined}
-      className="w-[240px] sm:w-[260px] shrink-0 rounded-2xl bg-white border border-slate-200/80 overflow-hidden shadow-2xs hover:shadow-lg hover:shadow-blue-950/[0.05] hover:border-blue-300/90 hover:-translate-y-1 transition-all duration-200 group"
+      className="w-[240px] sm:w-[260px] shrink-0 rounded-2xl bg-white border border-slate-200/80 overflow-hidden shadow-2xs hover:shadow-lg hover:border-blue-300/90 hover:-translate-y-1 transition-all duration-200 group"
     >
       <div className="h-16 px-4 py-2.5 flex items-center justify-center bg-white overflow-hidden">
         {partner.isSquareMark ? (

@@ -183,10 +183,10 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
 }) => {
   // Rotating animated headlines
   const dynamicRoles = [
-    { en: 'Career Opportunities', km: 'ការងារបច្ចេកវិទ្យា', gradient: 'from-blue-600 via-indigo-600 to-violet-600' },
-    { en: 'Tech Internships', km: 'កម្មសិក្សាឌីជីថល', gradient: 'from-purple-600 via-indigo-600 to-blue-600' },
-    { en: 'Global Scholarships', km: 'អាហារូបករណ៍អន្តរជាតិ', gradient: 'from-amber-600 via-rose-600 to-indigo-600' },
-    { en: 'AI & Cloud Bootcamps', km: 'វគ្គបណ្តុះបណ្តាល AI & Cloud', gradient: 'from-emerald-600 via-teal-600 to-blue-600' },
+    { en: 'Career Opportunities', km: 'ការងារបច្ចេកវិទ្យា', color: 'text-blue-600' },
+    { en: 'Tech Internships', km: 'កម្មសិក្សាឌីជីថល', color: 'text-blue-600' },
+    { en: 'Global Scholarships', km: 'អាហារូបករណ៍អន្តរជាតិ', color: 'text-blue-600' },
+    { en: 'AI & Cloud Bootcamps', km: 'វគ្គបណ្តុះបណ្តាល AI & Cloud', color: 'text-blue-600' },
   ];
 
   const [roleIndex, setRoleIndex] = useState(0);
@@ -303,57 +303,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
   ];
 
   return (
-    <div className="relative overflow-hidden bg-gradient-to-b from-blue-50/80 via-indigo-50/20 to-slate-50 pt-10 pb-12 px-4 sm:px-6 lg:px-8 border-b border-slate-200/70">
-      {/* Dynamic Animated Ambient Background Orbs */}
-      <div className="absolute inset-0 pointer-events-none -z-10 overflow-hidden">
-        {/* Subtle engineering grid texture */}
-        <div className="absolute inset-0 bg-[linear-gradient(to_right,#3b82f60a_1px,transparent_1px),linear-gradient(to_bottom,#3b82f60a_1px,transparent_1px)] bg-[size:36px_36px] [mask-image:radial-gradient(ellipse_75%_55%_at_50%_0%,#000_70%,transparent_100%)]" />
-
-        {/* Floating Orb 1 (Blue/Cyan) */}
-        <motion.div
-          animate={{
-            scale: [1, 1.25, 1],
-            x: [0, 40, 0],
-            y: [0, -30, 0],
-          }}
-          transition={{
-            duration: 12,
-            repeat: Infinity,
-            ease: 'easeInOut',
-          }}
-          className="absolute -top-32 left-1/4 w-[550px] h-[350px] bg-gradient-to-tr from-blue-400/20 via-cyan-300/20 to-indigo-400/15 rounded-full blur-3xl opacity-75"
-        />
-
-        {/* Floating Orb 2 (Violet/Purple) */}
-        <motion.div
-          animate={{
-            scale: [1.2, 1, 1.2],
-            x: [0, -40, 0],
-            y: [0, 35, 0],
-          }}
-          transition={{
-            duration: 14,
-            repeat: Infinity,
-            ease: 'easeInOut',
-          }}
-          className="absolute -top-24 right-1/4 w-[500px] h-[320px] bg-gradient-to-tr from-indigo-400/20 via-violet-400/20 to-pink-400/15 rounded-full blur-3xl opacity-75"
-        />
-
-        {/* Floating Orb 3 (Emerald/Teal Accent) */}
-        <motion.div
-          animate={{
-            scale: [1, 1.15, 1],
-            x: [0, 25, 0],
-            y: [0, 20, 0],
-          }}
-          transition={{
-            duration: 10,
-            repeat: Infinity,
-            ease: 'easeInOut',
-          }}
-          className="absolute top-48 left-1/2 -translate-x-1/2 w-[400px] h-[250px] bg-gradient-to-r from-emerald-300/15 via-teal-300/15 to-blue-300/15 rounded-full blur-3xl opacity-60"
-        />
-      </div>
+    <div className="relative overflow-hidden bg-white pt-10 pb-12 px-4 sm:px-6 lg:px-8 border-b border-slate-200/70">
 
       <div className="max-w-7xl mx-auto relative z-20">
         {/* Top Split Zone: Left Copy + Right Interactive Visual Showcase */}
@@ -362,7 +312,6 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
           <div className="lg:col-span-6 text-center lg:text-left">
             {/* Shimmering Live Status Pill Badge */}
             <div className="relative inline-flex flex-wrap items-center justify-center lg:justify-start gap-x-2 gap-y-0.5 max-w-full px-4 py-1.5 rounded-full bg-white/90 backdrop-blur-md border border-blue-200/80 text-xs font-medium text-slate-700 mb-5 shadow-xs hover:border-blue-300 transition-all cursor-default overflow-hidden">
-              <div className="absolute inset-0 w-1/2 h-full bg-gradient-to-r from-transparent via-white/50 to-transparent skew-x-12 animate-shimmer pointer-events-none" />
               <span className="relative flex h-2 w-2">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
@@ -395,11 +344,11 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                 <AnimatePresence mode="wait" initial={false}>
                   <motion.span
                     key={roleIndex}
-                    initial={{ y: 24, opacity: 0, filter: 'blur(4px)' }}
-                    animate={{ y: 0, opacity: 1, filter: 'blur(0px)' }}
-                    exit={{ y: -24, opacity: 0, filter: 'blur(4px)' }}
+                    initial={{ y: 16, opacity: 0 }}
+                    animate={{ y: 0, opacity: 1 }}
+                    exit={{ y: -16, opacity: 0 }}
                     transition={{ duration: 0.45, ease: 'easeOut' }}
-                    className={`block whitespace-nowrap bg-gradient-to-r ${dynamicRoles[roleIndex].gradient} bg-clip-text text-transparent ${
+                    className={`block whitespace-nowrap ${dynamicRoles[roleIndex].color} ${
                       language === 'km' ? 'font-bold tracking-normal' : ''
                     }`}
                   >
@@ -442,7 +391,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
             <div
               onMouseEnter={() => setIsShowcaseHovered(true)}
               onMouseLeave={() => setIsShowcaseHovered(false)}
-              className="relative rounded-3xl overflow-hidden border border-white/80 shadow-[0_24px_60px_-15px_rgba(30,58,138,0.2)] bg-slate-900 h-[310px] sm:h-[370px] lg:h-[395px]"
+              className="relative rounded-3xl overflow-hidden border border-white/80 shadow-[0_24px_60px_-15px_rgba(28,27,25,0.18)] bg-slate-900 h-[310px] sm:h-[370px] lg:h-[395px]"
             >
               {/* Animated Editorial Photo Reel */}
               <AnimatePresence mode="wait">
@@ -638,9 +587,8 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
         <div className="max-w-5xl mx-auto mt-8 lg:mt-10 text-center">
           {/* Elevated Command-Style Search Bar with Dynamic Placeholder */}
           <div className="relative group">
-            <div className="absolute -inset-1 bg-gradient-to-r from-blue-500/25 via-indigo-500/25 to-violet-500/25 rounded-3xl blur-xl opacity-80 group-hover:opacity-100 transition duration-300 -z-10" />
 
-            <div className="bg-white/95 backdrop-blur-xl p-2 sm:p-2.5 rounded-2xl sm:rounded-3xl shadow-[0_16px_40px_-12px_rgba(30,58,138,0.12),0_2px_8px_rgba(15,23,42,0.04)] border border-slate-200/90 hover:border-blue-400/80 focus-within:border-blue-500 focus-within:ring-4 focus-within:ring-blue-500/10 transition-all flex flex-col sm:flex-row items-center gap-2">
+            <div className="bg-white/95 backdrop-blur-xl p-2 sm:p-2.5 rounded-2xl sm:rounded-3xl shadow-[0_16px_40px_-12px_rgba(28,27,25,0.08),0_2px_8px_rgba(15,23,42,0.04)] border border-slate-200/90 hover:border-blue-400/80 focus-within:border-blue-500 focus-within:ring-4 focus-within:ring-blue-500/10 transition-all flex flex-col sm:flex-row items-center gap-2">
               {/* Keyword Input Box */}
               <div className="flex items-center flex-1 w-full px-2.5 sm:px-3 py-1">
                 <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 mr-2.5 shadow-2xs group-hover:bg-blue-100 transition-colors">
@@ -695,7 +643,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                 onClick={() => {
                   if (onSearchSubmit) onSearchSubmit();
                 }}
-                className="w-full sm:w-auto px-5 py-2.5 bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-600 hover:from-blue-700 hover:to-indigo-700 text-white text-xs font-bold rounded-xl sm:rounded-2xl shadow-sm hover:shadow-md hover:shadow-blue-500/25 active:scale-95 transition-all duration-200 flex items-center justify-center space-x-2 shrink-0"
+                className="w-full sm:w-auto px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl sm:rounded-2xl shadow-sm hover:shadow-md active:scale-95 transition-all duration-200 flex items-center justify-center space-x-2 shrink-0"
               >
                 <span>{language === 'km' ? 'ស្វែងរក' : 'Search'}</span>
                 <ArrowRight className="w-3.5 h-3.5" />

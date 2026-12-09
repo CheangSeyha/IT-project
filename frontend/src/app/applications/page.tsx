@@ -200,7 +200,7 @@ export default function ApplicationsPage() {
 
       <main className="flex-1">
         {/* Page Hero / Header Strip */}
-        <section className="bg-gradient-to-b from-purple-50/70 via-blue-50/30 to-slate-50 border-b border-slate-200/80 py-8 sm:py-10">
+        <section className="bg-white border-b border-slate-200/80 py-8 sm:py-10">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-5">
             <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
               <div className="space-y-2 max-w-2xl">
@@ -233,7 +233,7 @@ export default function ApplicationsPage() {
 
                 <Link
                   href="/profile"
-                  className="px-4 py-2.5 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-xs font-bold shadow-sm flex items-center space-x-1.5 transition-all"
+                  className="px-4 py-2.5 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm flex items-center space-x-1.5 transition-all"
                 >
                   <UserCheck className="w-3.5 h-3.5" />
                   <span>{isKm ? 'ប្រវត្តិរូបជំនាញ & ការជូនដំណឹង' : 'Skill Profile & Alerts'}</span>

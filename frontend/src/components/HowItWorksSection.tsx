@@ -25,7 +25,7 @@ export const HowItWorksSection: React.FC<HowItWorksSectionProps> = ({
     {
       num: '01',
       icon: Compass,
-      color: 'from-blue-600 to-indigo-600',
+      color: 'bg-blue-600',
       badgeColor: 'bg-blue-50 text-blue-700 border-blue-200',
       titleEn: 'Target & Filter Accurately',
       titleKm: 'ស្វែងរក និងកំណត់តម្រងច្បាស់លាស់',
@@ -39,7 +39,7 @@ export const HowItWorksSection: React.FC<HowItWorksSectionProps> = ({
     {
       num: '02',
       icon: FileCheck2,
-      color: 'from-indigo-600 to-purple-600',
+      color: 'bg-slate-800',
       badgeColor: 'bg-indigo-50 text-indigo-700 border-indigo-200',
       titleEn: '1-Click Direct Application',
       titleKm: 'ដាក់ពាក្យស្នើសុំដោយចុចតែម្តង',
@@ -53,7 +53,7 @@ export const HowItWorksSection: React.FC<HowItWorksSectionProps> = ({
     {
       num: '03',
       icon: Trophy,
-      color: 'from-purple-600 to-pink-600',
+      color: 'bg-purple-600',
       badgeColor: 'bg-purple-50 text-purple-700 border-purple-200',
       titleEn: 'Track Pipeline & Land Offer',
       titleKm: 'តាមដានលទ្ធផល និងសម្រេចគោលដៅ',
@@ -68,8 +68,6 @@ export const HowItWorksSection: React.FC<HowItWorksSectionProps> = ({
 
   return (
     <section className="py-16 bg-slate-50 border-b border-slate-200/80 relative overflow-hidden">
-      {/* Decorative Glow */}
-      <div className="absolute top-0 right-1/4 w-96 h-96 bg-blue-100/30 rounded-full blur-3xl -z-10 pointer-events-none" />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
         {/* Section Header */}
@@ -115,7 +113,7 @@ export const HowItWorksSection: React.FC<HowItWorksSectionProps> = ({
                       {step.num}
                     </span>
                     <div
-                      className={`w-11 h-11 rounded-2xl bg-gradient-to-tr ${step.color} text-white flex items-center justify-center shadow-md shadow-blue-500/10 group-hover:scale-105 transition-transform`}
+                      className={`w-11 h-11 rounded-2xl ${step.color} text-white flex items-center justify-center shadow-md group-hover:scale-105 transition-transform`}
                     >
                       <Icon className="w-5 h-5" />
                     </div>
@@ -144,7 +142,7 @@ export const HowItWorksSection: React.FC<HowItWorksSectionProps> = ({
         <div className="text-center pt-2">
           <button
             onClick={onExploreClick}
-            className="inline-flex items-center space-x-2 px-6 py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-md shadow-blue-600/20 hover:shadow-lg hover:shadow-blue-600/30 transition-all active:scale-95"
+            className="inline-flex items-center space-x-2 px-6 py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-md hover:shadow-lg transition-all active:scale-95"
           >
             <span>{language === 'km' ? 'ស្វែងរកឱកាសទាំងអស់ឥឡូវនេះ' : 'Explore All Verified Opportunities'}</span>
             <ArrowRight className="w-4 h-4" />

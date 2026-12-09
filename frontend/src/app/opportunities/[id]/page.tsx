@@ -175,7 +175,7 @@ export default function OpportunityDetailPage() {
         {/* Opportunity Card Container */}
         <div className="bg-white rounded-3xl border border-slate-200/90 shadow-xs overflow-hidden">
           {/* Header Banner */}
-          <div className="p-5 sm:p-8 bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-950 text-white relative space-y-3">
+          <div className="p-5 sm:p-8 bg-slate-900 text-white relative space-y-3">
             <div className="flex flex-wrap items-center gap-2">
               <span className="px-2.5 py-0.5 rounded-full bg-blue-500/20 text-blue-200 border border-blue-400/30 text-[0.7rem] font-extrabold uppercase tracking-wider">
                 {categoryLabel(opp.category, language)}
@@ -282,7 +282,7 @@ export default function OpportunityDetailPage() {
                 href={opp.source_url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-full sm:w-auto px-6 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-xl text-xs font-bold shadow-md shadow-blue-500/20 flex items-center justify-center space-x-2 transition-all"
+                className="w-full sm:w-auto px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-md flex items-center justify-center space-x-2 transition-all"
               >
                 <span>{t('Apply on Official Website', 'ដាក់ពាក្យនៅគេហទំព័រផ្លូវការ')}</span>
                 <ExternalLink className="w-3.5 h-3.5" />

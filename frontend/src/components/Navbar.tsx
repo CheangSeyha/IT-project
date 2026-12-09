@@ -99,7 +99,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               setMobileMenuOpen(false);
             }}
           >
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-blue-600 via-indigo-600 to-violet-600 flex items-center justify-center text-white shrink-0 shadow-md shadow-blue-500/20 group-hover:scale-105 group-hover:shadow-blue-500/30 transition-all duration-200">
+            <div className="w-9 h-9 rounded-xl bg-blue-600 flex items-center justify-center text-white shrink-0 shadow-md group-hover:scale-105 group-hover:shadow-blue-500/30 transition-all duration-200">
               <Globe className="w-4 h-4" />
             </div>
             <div className="min-w-0">
@@ -177,7 +177,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   className="md:hidden flex items-center space-x-1.5 bg-slate-100/90 px-2 py-1 rounded-xl border border-slate-200/70 text-xs"
                   title={t('View Skill Profile & Alerts', 'មើលប្រវត្តិរូបជំនាញ & ការជូនដំណឹង')}
                 >
-                  <div className="w-6 h-6 rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 text-white flex items-center justify-center text-[0.7rem] font-bold shadow-2xs">
+                  <div className="w-6 h-6 rounded-full bg-blue-600 text-white flex items-center justify-center text-[0.7rem] font-bold shadow-2xs">
                     {currentUser.full_name.charAt(0)}
                   </div>
                   <span className="text-[0.65rem] px-1.5 py-0.5 rounded-full bg-blue-100 text-blue-800 font-bold uppercase hidden xs:inline">
@@ -191,7 +191,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     className="flex items-center space-x-1.5 hover:opacity-80 transition-opacity"
                     title={t('View Skill Profile & Alerts', 'មើលប្រវត្តិរូបជំនាញ & ការជូនដំណឹង')}
                   >
-                    <div className="w-5 h-5 rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 text-white flex items-center justify-center text-[0.7rem] font-bold shadow-2xs">
+                    <div className="w-5 h-5 rounded-full bg-blue-600 text-white flex items-center justify-center text-[0.7rem] font-bold shadow-2xs">
                       {currentUser.full_name.charAt(0)}
                     </div>
                     <span className="font-bold text-slate-800 max-w-[90px] truncate hidden sm:inline">
@@ -265,12 +265,10 @@ export const Navbar: React.FC<NavbarProps> = ({
             ) : (
               /* Enhanced Modern Fancy Sign In Button */
               <div className="relative group">
-                {/* Ambient glowing border halo */}
-                <div className="absolute -inset-0.5 bg-gradient-to-r from-blue-600 via-indigo-600 to-violet-600 rounded-xl blur-xs opacity-50 group-hover:opacity-90 transition duration-300 -z-10" />
 
                 <Link
                   href="/login"
-                  className="relative flex items-center space-x-1.5 sm:space-x-2 px-2.5 sm:px-4 py-1.5 bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-xl text-xs font-bold shadow-sm hover:shadow-md hover:shadow-blue-500/25 active:scale-95 transition-all duration-200 whitespace-nowrap"
+                  className="relative flex items-center space-x-1.5 sm:space-x-2 px-2.5 sm:px-4 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-sm hover:shadow-md active:scale-95 transition-all duration-200 whitespace-nowrap"
                 >
                   <LogIn className="w-3.5 h-3.5 text-blue-100 group-hover:scale-110 transition-transform" />
                   <span>{activeLang === 'km' ? 'ចូលគណនី' : 'Sign In'}</span>
@@ -332,7 +330,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             <div className="pt-2 border-t border-slate-200/80 space-y-2">
               <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200/70">
                 <div className="flex items-center space-x-2 min-w-0">
-                  <div className="w-7 h-7 rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 text-white flex items-center justify-center text-xs font-bold shrink-0">
+                  <div className="w-7 h-7 rounded-full bg-blue-600 text-white flex items-center justify-center text-xs font-bold shrink-0">
                     {currentUser.full_name.charAt(0)}
                   </div>
                   <div className="min-w-0">
@@ -411,7 +409,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               <Link
                 href="/login"
                 onClick={() => setMobileMenuOpen(false)}
-                className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-xs font-bold flex items-center justify-center space-x-2"
+                className="w-full py-2.5 px-4 rounded-xl bg-blue-600 text-white text-xs font-bold flex items-center justify-center space-x-2"
               >
                 <LogIn className="w-3.5 h-3.5" />
                 <span>{activeLang === 'km' ? 'ចូលគណនី' : 'Sign In'}</span>

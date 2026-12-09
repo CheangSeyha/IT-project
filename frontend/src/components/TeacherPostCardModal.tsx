@@ -341,7 +341,7 @@ export const TeacherPostCardModal: React.FC<TeacherPostCardModalProps> = ({
             <button
               type="submit"
               disabled={loading}
-              className="px-5 py-2.5 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white text-xs font-bold rounded-2xl shadow-md shadow-purple-600/25 flex items-center space-x-2 active:scale-95 transition-all disabled:opacity-50"
+              className="px-5 py-2.5 bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold rounded-2xl shadow-md flex items-center space-x-2 active:scale-95 transition-all disabled:opacity-50"
             >
               {isEdit ? <Save className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
               <span>

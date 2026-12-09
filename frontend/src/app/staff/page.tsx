@@ -154,7 +154,7 @@ function StaffPortal() {
 
           <button
             onClick={() => setShowPostModal(true)}
-            className="w-full sm:w-auto px-4 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white rounded-xl text-xs font-bold shadow-md shadow-emerald-600/20 flex items-center justify-center space-x-2 transition-all self-start sm:self-auto"
+            className="w-full sm:w-auto px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-md shadow-emerald-600/20 flex items-center justify-center space-x-2 transition-all self-start sm:self-auto"
           >
             <Plus className="w-4 h-4" />
             <span>Post Verified Opportunity</span>

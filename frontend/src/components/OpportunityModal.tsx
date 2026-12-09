@@ -356,7 +356,7 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
               <MatchUnavailable language={language} />
             ) : (
               <div className="space-y-4">
-                <div className="p-4 rounded-2xl bg-gradient-to-r from-blue-50 via-indigo-50 to-blue-50 border border-blue-100 space-y-2">
+                <div className="p-4 rounded-2xl bg-blue-50 border border-blue-100 space-y-2">
                   <div className="flex items-center justify-between text-xs font-bold">
                     <span className="text-slate-800">{t('Your Profile Match Score', 'ពិន្ទុត្រូវគ្នានឹងប្រវត្តិរូបរបស់អ្នក')}</span>
                     <span className="text-blue-700 text-base font-extrabold">{score}%</span>
@@ -495,7 +495,7 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
                   onClick={() => {
                     if (onApply) onApply(opportunity);
                   }}
-                  className="px-5 py-2 text-xs font-bold rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white hover:from-blue-700 hover:to-indigo-700 shadow-md shadow-blue-500/20 flex items-center space-x-1.5 transition-all"
+                  className="px-5 py-2 text-xs font-bold rounded-2xl bg-blue-600 text-white hover:from-blue-700 hover:to-indigo-700 shadow-md flex items-center space-x-1.5 transition-all"
                 >
                   <span>{language === 'km' ? 'ដាក់ពាក្យស្នើសុំ' : 'Apply as Student'}</span>
                 </button>

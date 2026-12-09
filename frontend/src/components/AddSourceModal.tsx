@@ -193,7 +193,7 @@ export const AddSourceModal: React.FC<AddSourceModalProps> = ({ isOpen, onClose,
             <button
               type="submit"
               disabled={saving}
-              className="px-5 py-2 text-xs font-semibold rounded-xl bg-purple-600 text-white hover:bg-purple-700 flex items-center space-x-1.5 shadow-md shadow-purple-600/20 disabled:opacity-60"
+              className="px-5 py-2 text-xs font-semibold rounded-xl bg-purple-600 text-white hover:bg-purple-700 flex items-center space-x-1.5 shadow-md disabled:opacity-60"
             >
               <Plus className="w-4 h-4 text-white" />
               <span>{saving ? t('Saving…', 'កំពុងរក្សាទុក…') : t('Add Source', 'បន្ថែមប្រភព')}</span>

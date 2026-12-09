@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Kantumruy+Pro:ital,wght@0,100..700;1,100..700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Instrument+Sans:ital,wght@0,400..700;1,400..700&family=Kantumruy+Pro:ital,wght@0,100..700;1,100..700&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -8,8 +8,8 @@
   --font-khmer: 'Kantumruy Pro', sans-serif;
   /* 17px base: every rem-based size (text, icons, spacing) grows together, so the UI stays in proportion. */
   font-size: 106.25%;
-  --background: #f8fafc;
-  --foreground: #0f172a;
+  --background: #fafaf9;
+  --foreground: #1c1b19;
 }
 
 html,
@@ -20,7 +20,7 @@ body {
 body {
   color: var(--foreground);
   background: var(--background);
-  font-family: 'Kantumruy Pro', var(--font-geist-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-family: 'Instrument Sans', 'Kantumruy Pro', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -33,8 +33,10 @@ body {
   overflow-x: clip;
 }
 
-body {
-  font-family: 'Kantumruy Pro', -apple-system, BlinkMacSystemFont, sans-serif;
+/* Headings: tight, confident, no faux-heavy weights. */
+h1, h2, h3 {
+  letter-spacing: -0.02em;
+  text-wrap: balance;
 }
 
 /* Ensure Khmer script characters and subscripts (ជើង) never get squashed by tracking-tight */
@@ -74,7 +76,7 @@ input[type='search']::-webkit-search-decoration {
 select:not([multiple]) {
   -webkit-appearance: none;
   appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%2364748b' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 8l4 4 4-4'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%2377746e' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 8l4 4 4-4'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 0.75rem center;
   background-size: 1.1em;
@@ -100,16 +102,16 @@ body *::-webkit-scrollbar {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
+  background: #d5d3cf;
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+  background: #a3a09a;
 }
 
-/* Mesh gradient accent glow */
+/* Kept for compatibility: now a flat, quiet surface instead of a gradient glow. */
 .bg-radial-glow {
-  background: radial-gradient(circle at 50% 0%, rgba(59, 130, 246, 0.08) 0%, rgba(99, 102, 241, 0.04) 40%, transparent 75%);
+  background: transparent;
 }
 
 @keyframes shimmer {

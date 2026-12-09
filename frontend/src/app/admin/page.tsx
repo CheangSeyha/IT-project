@@ -449,7 +449,7 @@ function AdminPortal() {
         {/* Brand Header */}
         <div className="px-5 h-16 border-b border-slate-800/90 flex items-center justify-between">
           <Link href="/admin" className="flex items-center space-x-2.5">
-            <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-blue-500 to-indigo-600 flex items-center justify-center text-white shadow-md shadow-blue-500/20">
+            <div className="w-8 h-8 rounded-xl bg-blue-500 flex items-center justify-center text-white shadow-md">
               <Database className="w-4 h-4" />
             </div>
             <div>
@@ -485,7 +485,7 @@ function AdminPortal() {
                 }}
                 className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-all ${
                   isActive
-                    ? 'bg-blue-600 text-white shadow-sm shadow-blue-600/30'
+                    ? 'bg-blue-600 text-white shadow-sm'
                     : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
                 }`}
               >
@@ -511,7 +511,7 @@ function AdminPortal() {
       {/* Admin Profile & Portal Links */}
       <div className="p-3 border-t border-slate-800/90 space-y-2">
         <div className="px-3 py-2.5 rounded-xl bg-slate-800/70 border border-slate-700/60 flex items-center space-x-2.5">
-          <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-blue-500 to-indigo-500 text-white flex items-center justify-center font-bold text-xs shrink-0">
+          <div className="w-8 h-8 rounded-full bg-blue-500 text-white flex items-center justify-center font-bold text-xs shrink-0">
             {currentUser.full_name.charAt(0).toUpperCase()}
           </div>
           <div className="min-w-0 flex-1">
@@ -1011,7 +1011,7 @@ function AdminPortal() {
           {activeTab === 'sources' && (
             <div className="space-y-4">
               {/* Manual Retrieval Callout Banner */}
-              <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-indigo-600 via-blue-600 to-indigo-700 text-white flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 shadow-md">
+              <div className="p-4 sm:p-5 rounded-2xl bg-indigo-600 text-white flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 shadow-md">
                 <div className="space-y-1">
                   <div className="inline-flex items-center space-x-1.5 text-[11px] font-bold uppercase tracking-wider text-blue-100">
                     <Radar className="w-3.5 h-3.5" />
@@ -1317,7 +1317,7 @@ function AdminPortal() {
                         <tr key={user.id} className="hover:bg-slate-50/60 transition-colors">
                           <td className="p-4">
                             <div className="flex items-center space-x-3">
-                              <div className="w-8 h-8 rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 text-white flex items-center justify-center font-bold text-xs shrink-0">
+                              <div className="w-8 h-8 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold text-xs shrink-0">
                                 {user.full_name.charAt(0).toUpperCase()}
                               </div>
                               <div>

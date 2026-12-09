@@ -260,7 +260,7 @@ export const OpportunityTracksSection: React.FC<OpportunityTracksSectionProps> =
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.3, delay: 0.25 }}
-            className="bg-gradient-to-br from-slate-900 via-indigo-950 to-blue-900 text-white rounded-3xl border border-slate-800 p-6 shadow-md flex flex-col justify-between space-y-5"
+            className="bg-slate-900 text-white rounded-3xl border border-slate-800 p-6 shadow-md flex flex-col justify-between space-y-5"
           >
             <div className="space-y-3">
               <div className="inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-full bg-white/10 border border-white/15 text-[0.7rem] font-bold text-blue-200">
