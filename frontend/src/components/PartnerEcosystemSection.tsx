@@ -105,26 +105,26 @@ export const PartnerEcosystemSection: React.FC<PartnerEcosystemSectionProps> = (
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
         {/* Section Header */}
-        <div className="text-center space-y-2 max-w-3xl mx-auto">
+        <div className="text-center space-y-4 max-w-3xl mx-auto">
           <div className="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-200/70 text-xs font-bold">
             <ShieldCheck className="w-3.5 h-3.5 text-blue-600" />
             <span>
               {language === 'km'
                 ? 'ប្រព័ន្ធអេកូឡូស៊ីដៃគូស្ថាប័នផ្លូវការ'
-                : 'Verified Institutional Network & Sponsors'}
+                : 'Verified partners'}
             </span>
           </div>
 
-          <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
+          <h2 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
             {language === 'km'
               ? 'តភ្ជាប់និស្សិតកម្ពុជាជាមួយសាកលវិទ្យាល័យ ក្រសួង និងអាហារូបករណ៍ពិភពលោក'
-              : 'Connecting Cambodian Talent with Premier Universities, Ministries & Embassies'}
+              : 'Trusted by universities, ministries and embassies'}
           </h2>
 
-          <p className="text-xs sm:text-sm text-slate-500 font-medium">
+          <p className="text-base sm:text-lg text-slate-500 font-normal leading-relaxed">
             {language === 'km'
               ? 'ទិន្នន័យស្រង់ចេញដោយផ្ទាល់ និងមានការផ្ទៀងផ្ទាត់ត្រឹមត្រូវពីប្រភពផ្លូវការ គ្មានការផ្សាយពាណិជ្ជកម្មក្លែងបន្លំ'
-              : 'Automated ingestion and official postings from authorized career offices, government grants, and foreign diplomatic missions.'}
+              : 'Official postings from verified institutions only.'}
           </p>
         </div>
 

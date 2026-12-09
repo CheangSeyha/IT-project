@@ -63,22 +63,22 @@ export const FaqSection: React.FC<FaqSectionProps> = ({ language = 'en' }) => {
     <section className="py-16 bg-white border-b border-slate-200/80">
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
         {/* Section Header */}
-        <div className="text-center space-y-2 max-w-2xl mx-auto">
+        <div className="text-center space-y-4 max-w-2xl mx-auto">
           <div className="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-200/80 text-xs font-bold">
             <HelpCircle className="w-3.5 h-3.5 text-blue-600" />
-            <span>{language === 'km' ? 'សំណួរដែលសួរញឹកញាប់' : 'Frequently Asked Questions'}</span>
+            <span>{language === 'km' ? 'សំណួរដែលសួរញឹកញាប់' : 'FAQ'}</span>
           </div>
 
           <h2 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
             {language === 'km'
               ? 'សំណួរ & ចម្លើយអំពី OpportunityHub'
-              : 'Everything You Need to Know About OppHub'}
+              : 'Frequently asked questions'}
           </h2>
 
-          <p className="text-xs sm:text-sm text-slate-500 font-medium">
+          <p className="text-base sm:text-lg text-slate-500 font-normal leading-relaxed">
             {language === 'km'
               ? 'ស្វែងយល់បន្ថែមអំពីប្រភពទិន្នន័យ ការផ្ទៀងផ្ទាត់ និងរបៀបប្រើប្រាស់ប្រព័ន្ធឱ្យមានប្រសិទ្ធភាពខ្ពស់។'
-              : 'Clear answers on scraping policies, verification workflows, and student privacy.'}
+              : 'Sources, verification and privacy, explained.'}
           </p>
         </div>
 

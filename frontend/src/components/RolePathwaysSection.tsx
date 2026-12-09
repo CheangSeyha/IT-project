@@ -33,7 +33,7 @@ export const RolePathwaysSection: React.FC<RolePathwaysSectionProps> = ({
   return (
     <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
       {/* Section Header */}
-      <div className="text-center max-w-2xl mx-auto mb-8">
+      <div className="text-center max-w-2xl mx-auto mb-12">
         <div className="inline-flex items-center space-x-2 px-3.5 py-1 rounded-full bg-blue-50 border border-blue-200/80 text-[0.75rem] font-bold text-blue-800 mb-3 shadow-2xs">
           <Sparkles className="w-3.5 h-3.5 text-blue-600" />
           <span>{language === 'km' ? 'ប្រព័ន្ធតួនាទី OpportunityHub' : 'OpportunityHub Role Pathways'}</span>
@@ -49,10 +49,10 @@ export const RolePathwaysSection: React.FC<RolePathwaysSectionProps> = ({
             </>
           )}
         </h2>
-        <p className="text-xs text-slate-500 mt-2 leading-relaxed">
+        <p className="text-base text-slate-500 mt-4 leading-relaxed">
           {language === 'km'
             ? 'សិស្សអាចបង្កើតគណនីដើម្បីជ្រើសរើសកាតការងារ និងដាក់ពាក្យស្នើសុំ។ សាស្ត្រាចារ្យ និងបុគ្គលិកមានផ្ទាំងគ្រប់គ្រង (Dashboard) ដើម្បីបង្កើតកាត និងបង្ហោះឱកាសថ្មីៗ។'
-            : 'Students register to select cards and submit applications. Teachers and university staff have dedicated dashboards to create and manage listings.'}
+            : 'Students apply. Teachers and staff post and manage listings.'}
         </p>
       </div>
 

@@ -264,40 +264,6 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
         </div>
       </motion.div>
 
-      {/* Floating Micro Badge (Top Left) */}
-      <motion.div
-        animate={{
-          y: [0, -8, 0],
-          x: [0, 4, 0],
-        }}
-        transition={{
-          duration: 4.8,
-          repeat: Infinity,
-          ease: 'easeInOut',
-        }}
-        className="hidden lg:flex absolute left-12 2xl:left-24 bottom-12 items-center space-x-2 px-3 py-1.5 rounded-full bg-white/85 backdrop-blur-md border border-slate-200/80 shadow-xs text-[0.75rem] font-semibold text-slate-700 z-10"
-      >
-        <Zap className="w-3.5 h-3.5 text-amber-500" />
-        <span>{language === 'km' ? 'ធ្វើបច្ចុប្បន្នភាពរៀងរាល់ ៦ ម៉ោង' : 'BongThom & CamHR • Live 6h Sync'}</span>
-      </motion.div>
-
-      {/* Floating Micro Badge (Bottom Right) */}
-      <motion.div
-        animate={{
-          y: [0, 8, 0],
-          x: [0, -4, 0],
-        }}
-        transition={{
-          duration: 5.2,
-          repeat: Infinity,
-          ease: 'easeInOut',
-        }}
-        className="hidden lg:flex absolute right-12 2xl:right-24 bottom-12 items-center space-x-2 px-3 py-1.5 rounded-full bg-white/85 backdrop-blur-md border border-slate-200/80 shadow-xs text-[0.75rem] font-semibold text-slate-700 z-10"
-      >
-        <Sparkles className="w-3.5 h-3.5 text-purple-500" />
-        <span>{language === 'km' ? 'អាហារូបករណ៍ និងវគ្គបណ្តុះបណ្តាល' : 'CADT AI Bootcamp • MoEYS Grant'}</span>
-      </motion.div>
-
       <div className="max-w-4xl mx-auto text-center relative z-20">
         {/* Shimmering Live Status Pill Badge */}
         <div className="relative inline-flex items-center space-x-2 px-4 py-1.5 rounded-full bg-white/90 backdrop-blur-md border border-blue-200/80 text-xs font-medium text-slate-700 mb-6 shadow-xs hover:border-blue-300 transition-all cursor-default overflow-hidden group">
@@ -309,14 +275,8 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
             <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
           </span>
-          <span className="font-semibold text-slate-900">
-            {language === 'km' ? 'ប្រព័ន្ធប្រមូលឱកាសផ្ទាល់ ២០២៦' : 'Live Opportunity Pipeline'}
-          </span>
-          <span className="text-slate-300">|</span>
-          <span className="text-blue-700 font-semibold text-[0.75rem]">
-            {language === 'km'
-              ? 'ការងារ កម្មសិក្សា & អាហារូបករណ៍'
-              : 'Cambodia & Global Fellowships'}
+          <span className="font-medium text-slate-700">
+            {language === 'km' ? 'ប្រព័ន្ធប្រមូលឱកាសផ្ទាល់ ២០២៦' : 'Live opportunity pipeline'}
           </span>
         </div>
 
@@ -354,10 +314,10 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
         </h1>
 
         {/* Hero Subtitle */}
-        <p className={`mt-4 text-sm sm:text-base text-slate-600 max-w-2xl mx-auto ${language === 'km' ? 'leading-relaxed font-normal tracking-normal' : 'leading-relaxed font-normal'}`}>
+        <p className="mt-6 text-base sm:text-lg text-slate-500 max-w-xl mx-auto leading-relaxed font-normal">
           {language === 'km'
             ? 'ប្រមូលផ្តុំទិន្នន័យស្វ័យប្រវត្តពីគេហទំព័រការងារក្នុងស្រុក និងស្ថាប័នអន្តរជាតិ គ្មានទិន្នន័យស្ទួន និងងាយស្រួលដាក់ពាក្យស្នើសុំ។'
-            : 'Automated crawler pipeline indexing verified postings from CamHR, BongThom, CADT, and global university boards with instant tracking and direct apply links.'}
+            : 'Verified jobs, internships, scholarships and training from Cambodia and abroad, all in one place.'}
         </p>
 
         {/* Elevated Command-Style Search Bar with Dynamic Placeholder */}
@@ -382,7 +342,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                     onSearchSubmit();
                   }
                 }}
-                className="w-full bg-transparent text-sm font-semibold text-slate-800 placeholder-slate-400 focus:outline-none transition-all"
+                className="w-full bg-transparent text-sm font-normal text-slate-800 placeholder-slate-400 focus:outline-none transition-all"
               />
               {searchQuery && (
                 <button
@@ -499,7 +459,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
         </div>
 
         {/* Value Proposition Highlights / Trust Badges */}
-        <div className="mt-10 pt-8 border-t border-slate-200/60 grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 max-w-4xl mx-auto">
+        <div className="mt-14 pt-10 border-t border-slate-200/60 grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 max-w-4xl mx-auto">
           <div className="flex items-center space-x-2.5 p-2.5 rounded-xl bg-white/60 backdrop-blur-xs border border-slate-200/60 text-left hover:bg-white/80 transition-colors">
             <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
               <Zap className="w-4 h-4" />

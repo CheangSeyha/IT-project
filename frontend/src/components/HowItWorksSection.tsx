@@ -73,24 +73,24 @@ export const HowItWorksSection: React.FC<HowItWorksSectionProps> = ({
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
         {/* Section Header */}
-        <div className="text-center max-w-3xl mx-auto space-y-3">
+        <div className="text-center max-w-3xl mx-auto space-y-4">
           <div className="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-200/80 text-xs font-bold">
             <Sparkles className="w-3.5 h-3.5 text-blue-600" />
             <span>
-              {language === 'km' ? 'មាគ៌ាឆ្ពោះទៅកាន់ជោគជ័យ' : 'Simple 3-Step Student Roadmap'}
+              {language === 'km' ? 'មាគ៌ាឆ្ពោះទៅកាន់ជោគជ័យ' : 'Getting started'}
             </span>
           </div>
 
           <h2 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
             {language === 'km'
               ? 'របៀបដែល OpportunityHub ជួយជំរុញអាជីព និងការសិក្សារបស់អ្នក'
-              : 'How OpportunityHub Accelerates Your Academic & Career Growth'}
+              : 'How it works'}
           </h2>
 
-          <p className="text-xs sm:text-sm text-slate-500 font-medium">
+          <p className="text-base sm:text-lg text-slate-500 font-normal leading-relaxed">
             {language === 'km'
               ? 'ដំណើរការងាយស្រួល ច្បាស់លាស់ និងគ្មានភាពស្មុគស្មាញ ផ្ដល់អត្ថប្រយោជន៍ដល់សិស្ស និងស្ថាប័នអប់រំគ្រប់កម្រិត។'
-              : 'Designed to eliminate friction between searching for opportunities and landing verified positions.'}
+              : 'Three simple steps from search to application.'}
           </p>
         </div>
 

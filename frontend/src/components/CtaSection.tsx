@@ -54,14 +54,14 @@ export const CtaSection: React.FC<CtaSectionProps> = ({
             <h2 className="text-2xl sm:text-4xl font-black tracking-tight leading-tight text-white">
               {language === 'km'
                 ? 'ត្រៀមខ្លួនរួចរាល់ដើម្បីបើកទំព័រថ្មីនៃអាជីព និងការសិក្សារបស់អ្នកហើយឬនៅ?'
-                : 'Ready to Accelerate Your Academic & Digital Career Journey?'}
+                : 'Ready to find your next opportunity?'}
             </h2>
 
             {/* Subtitle */}
-            <p className="text-xs sm:text-sm text-slate-300 font-medium leading-relaxed max-w-2xl mx-auto">
+            <p className="text-base sm:text-lg text-slate-300 font-normal leading-relaxed max-w-xl mx-auto">
               {language === 'km'
                 ? 'ចូលរួមជាមួយនិស្សិត សាស្ត្រាចារ្យ និងស្ថាប័នឈានមុខនៅកម្ពុជា ដើម្បីស្វែងរកការងារបច្ចេកវិទ្យា កម្មសិក្សាឌីជីថល និងអាហារូបករណ៍អន្តរជាតិឥតគិតថ្លៃ។'
-                : 'Join Cambodian students, professors, and career officers using OppHub for verified tech jobs, internships, and fully funded global fellowships.'}
+                : 'Join students and universities across Cambodia. Free to use.'}
             </p>
 
             {/* Action Buttons */}

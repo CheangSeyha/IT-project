@@ -83,24 +83,24 @@ export const PlatformFeaturesSection: React.FC<PlatformFeaturesSectionProps> = (
     <section className="py-16 bg-white border-b border-slate-200/80 relative">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
         {/* Section Header */}
-        <div className="text-center max-w-3xl mx-auto space-y-3">
+        <div className="text-center max-w-3xl mx-auto space-y-4">
           <div className="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200/80 text-xs font-bold">
             <Cpu className="w-3.5 h-3.5 text-indigo-600" />
             <span>
-              {language === 'km' ? 'គុណសម្បត្តិបច្ចេកវិទ្យា & ភាពជឿជាក់' : 'Enterprise Architecture & Reliability'}
+              {language === 'km' ? 'គុណសម្បត្តិបច្ចេកវិទ្យា & ភាពជឿជាក់' : 'Platform'}
             </span>
           </div>
 
           <h2 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
             {language === 'km'
               ? 'ហេតុអ្វី OpportunityHub ជាជម្រើសឈានមុខរបស់និស្សិត & សាកលវិទ្យាល័យ?'
-              : 'Why Leading Cambodian Universities & Students Trust OpportunityHub'}
+              : 'Why students choose OpportunityHub'}
           </h2>
 
-          <p className="text-xs sm:text-sm text-slate-500 font-medium">
+          <p className="text-base sm:text-lg text-slate-500 font-normal leading-relaxed">
             {language === 'km'
               ? 'រចនាឡើងជាមួយស្ថាបត្យកម្ម Next.js + FastAPI ល្បឿនលឿន ស្រង់ទិន្នន័យជាក់ស្ដែង និងធានាសុវត្ថិភាពព័ត៌មានខ្ពស់បំផុត។'
-              : 'Engineered for speed, ethical compliance, and high data fidelity to bridge higher education and the digital economy.'}
+              : 'Fast, accurate and built for Cambodian students.'}
           </p>
         </div>
 
