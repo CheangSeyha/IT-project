@@ -49,6 +49,16 @@ describe('<RoleGuard>', () => {
     expect(screen.queryByText('Secret dashboard')).not.toBeInTheDocument();
   });
 
+  it('tells a pending staff request it is waiting for approval', async () => {
+    api.saveAuthSession('tok', { ...student, requested_role: 'staff' });
+    render(<RoleGuard allow={['staff', 'admin']}>{page}</RoleGuard>);
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/opportunities'));
+    expect(toast.info).toHaveBeenCalledWith('Your staff request is waiting for admin approval', {
+      description: 'You can use the student features until it is approved.',
+    });
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
   it('shows the page to an allowed role', async () => {
     api.saveAuthSession('tok', staff);
     render(<RoleGuard allow={['staff', 'admin']}>{page}</RoleGuard>);

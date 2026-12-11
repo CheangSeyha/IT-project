@@ -1,59 +1,38 @@
 import type { Config } from "tailwindcss";
 
 /*
- * Design palette
- * --------------
- * The UI used Tailwind's stock blue/indigo/violet + blue-tinted slate, which reads as
- * generic "AI template". These scales replace them centrally so every existing class
- * (bg-blue-600, text-slate-500, ...) picks up the new look without touching components.
+ * Design system: "Mekong & saffron"
+ * ---------------------------------
+ * Every color is a CSS variable (RGB channels) defined on :root in src/app/globals.css,
+ * so a dark theme later only has to redefine the variables.
  *
- *  - neutral: warm, near-achromatic gray (replaces slate)
- *  - brand:   one deep cerulean ink (replaces blue, indigo, violet, sky, cyan)
- *  - plum:    muted secondary for teacher/university accents (replaces purple, pink)
+ * Semantic names (use these in new code):
+ *   ink / paper / surface / line / muted   text, page, cards, borders, secondary text
+ *   primary   Mekong green: main actions, student role
+ *   accent    saffron: deadlines and highlights only (always with ink text)
+ *   teacher   teacher role marks
+ *   staff     career staff role / verified marks
+ *   success / warning / danger
  *
- * To change the brand hue, edit `brand` only.
+ * Old stock names (slate, blue, purple, emerald, amber, rose, ...) are mapped onto the same
+ * scales, so screens that were not rewritten (e.g. admin) still follow the identity.
  */
-const neutral = {
-  50: "#fafaf9",
-  100: "#f4f4f2",
-  200: "#e7e6e3",
-  300: "#d5d3cf",
-  400: "#a3a09a",
-  500: "#77746e",
-  600: "#57544f",
-  700: "#42403c",
-  800: "#2a2926",
-  900: "#1c1b19",
-  950: "#100f0e",
-};
+const SHADES = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950] as const;
 
-const brand = {
-  50: "#f1f6fa",
-  100: "#e0ebf4",
-  200: "#c0d5e7",
-  300: "#94b6d4",
-  400: "#5f8dba",
-  500: "#3b6e9f",
-  600: "#1f5586",
-  700: "#1a456d",
-  800: "#173958",
-  900: "#132e46",
-  950: "#0c1e2f",
-};
+function scale(name: string, defaultShade = 600) {
+  const out: Record<string, string> = {};
+  for (const s of SHADES) out[s] = `rgb(var(--${name}-${s}) / <alpha-value>)`;
+  out.DEFAULT = `rgb(var(--${name}-${defaultShade}) / <alpha-value>)`;
+  return out;
+}
 
-const plum = {
-  50: "#f9f5f8",
-  100: "#f1e7ef",
-  200: "#e1cddc",
-  300: "#caa8c3",
-  400: "#ad7ea6",
-  500: "#925d8a",
-  600: "#784670",
-  700: "#62395b",
-  800: "#4f2f4a",
-  900: "#40273d",
-  950: "#2a1828",
-};
+const neutral = scale("neutral", 500);
+const primary = scale("primary");
+const accent = scale("accent", 500);
+const teacher = scale("teacher");
+const staff = scale("staff");
+const success = scale("success");
+const danger = scale("danger");
 
 const config: Config = {
   content: [
@@ -64,38 +43,86 @@ const config: Config = {
   theme: {
     extend: {
       fontFamily: {
-        khmer: ["'Kantumruy Pro'", "sans-serif"],
-        // Latin glyphs use Instrument Sans; Khmer glyphs fall through to Kantumruy Pro.
-        sans: ["'Instrument Sans'", "'Kantumruy Pro'", "-apple-system", "BlinkMacSystemFont", "'Segoe UI'", "sans-serif"],
-        mono: ["var(--font-geist-mono)", "ui-monospace", "monospace"],
+        // Latin glyphs come from the first family; Khmer glyphs fall through to Kantumruy Pro.
+        sans: ["var(--font-body)", "var(--font-khmer)", "system-ui", "-apple-system", "'Segoe UI'", "sans-serif"],
+        display: ["var(--font-display)", "var(--font-khmer)", "system-ui", "sans-serif"],
+        khmer: ["var(--font-khmer)", "var(--font-body)", "sans-serif"],
       },
-      // Small text was hard to read (especially Khmer). One scale, all in rem so it follows the 17px base.
+      // 16px base. Small sizes keep generous line-height for Khmer subscripts.
       fontSize: {
-        xs: ["0.8rem", { lineHeight: "1.2rem" }],
-        sm: ["0.9rem", { lineHeight: "1.35rem" }],
+        xs: ["0.8125rem", { lineHeight: "1.15rem" }], // 13
+        sm: ["0.875rem", { lineHeight: "1.3rem" }], // 14
+        base: ["1rem", { lineHeight: "1.55rem" }], // 16
+        lg: ["1.125rem", { lineHeight: "1.65rem" }], // 18
+        xl: ["1.375rem", { lineHeight: "1.8rem" }], // 22
+        "2xl": ["1.75rem", { lineHeight: "2.15rem" }], // 28
+        "3xl": ["2.25rem", { lineHeight: "2.6rem" }], // 36
+        "4xl": ["3rem", { lineHeight: "3.25rem" }], // 48
       },
-      // Ultra-heavy weights look loud; cap the scale at a confident 700.
       fontWeight: {
         extrabold: "700",
         black: "700",
       },
-      // Slightly tighter corners than stock Tailwind: crisper, less bubbly.
+      // Corner radius follows hierarchy: controls 6px, cards 10px, sheets and modals 16px.
       borderRadius: {
-        xl: "0.625rem",
-        "2xl": "0.875rem",
-        "3xl": "1.125rem",
+        md: "0.375rem",
+        lg: "0.375rem",
+        xl: "0.5rem",
+        "2xl": "0.625rem",
+        "3xl": "1rem",
+      },
+      // Cards use a border; only overlays (menus, modals) lift off the page.
+      boxShadow: {
+        "2xs": "none",
+        xs: "none",
+        sm: "0 1px 2px rgb(var(--neutral-900) / 0.06)",
+        md: "0 4px 12px -2px rgb(var(--neutral-900) / 0.10)",
+        lg: "0 12px 32px -8px rgb(var(--neutral-900) / 0.18)",
+        xl: "0 12px 32px -8px rgb(var(--neutral-900) / 0.18)",
+        "2xl": "0 24px 48px -12px rgb(var(--neutral-900) / 0.25)",
+        overlay: "0 24px 48px -12px rgb(var(--neutral-900) / 0.25)",
       },
       colors: {
         background: "var(--background)",
         foreground: "var(--foreground)",
+
+        // Semantic tokens
+        ink: "rgb(var(--neutral-900) / <alpha-value>)",
+        paper: "rgb(var(--neutral-50) / <alpha-value>)",
+        surface: "rgb(var(--surface) / <alpha-value>)",
+        line: "rgb(var(--neutral-200) / <alpha-value>)",
+        muted: "rgb(var(--neutral-500) / <alpha-value>)",
+        neutral,
+        primary,
+        accent,
+        teacher,
+        staff,
+        success,
+        warning: accent,
+        danger,
+
+        // Legacy stock names mapped onto the identity
         slate: neutral,
-        blue: brand,
-        indigo: brand,
-        violet: brand,
-        sky: brand,
-        cyan: brand,
-        purple: plum,
-        pink: plum,
+        gray: neutral,
+        zinc: neutral,
+        stone: neutral,
+        blue: primary,
+        indigo: primary,
+        sky: primary,
+        cyan: primary,
+        teal: primary,
+        violet: teacher,
+        purple: teacher,
+        fuchsia: teacher,
+        pink: teacher,
+        emerald: success,
+        green: success,
+        lime: success,
+        amber: accent,
+        yellow: accent,
+        orange: accent,
+        rose: danger,
+        red: danger,
       },
     },
   },

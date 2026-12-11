@@ -67,4 +67,10 @@ describe('<ApplicationTrackerView>', () => {
     setup({ 1: 'applied', 99: 'interviewing' }, [opps[0]]);
     expect(within(document.body).getAllByRole('combobox')).toHaveLength(2);
   });
+
+  it('gives empty columns a next step instead of a dead end (UI-14)', () => {
+    setup({});
+    expect(screen.getByRole('link', { name: 'Browse opportunities' })).toHaveAttribute('href', '/opportunities');
+    expect(screen.getByText(/to “Interviewing” to move it here/)).toBeInTheDocument();
+  });
 });

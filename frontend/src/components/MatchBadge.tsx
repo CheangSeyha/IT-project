@@ -10,9 +10,9 @@ export function matchTier(score: number): 'high' | 'partial' | 'low' {
 }
 
 const TIER_CLASSES = {
-  high: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-  partial: 'bg-amber-50 text-amber-800 border-amber-200',
-  low: 'bg-slate-50 text-slate-500 border-slate-200',
+  high: 'bg-success-50 text-success-700 border-success-200',
+  partial: 'bg-accent-50 text-accent-900 border-accent-200',
+  low: 'bg-neutral-50 text-muted border-line',
 } as const;
 
 interface MatchBadgeProps {
@@ -27,7 +27,7 @@ export const MatchBadge: React.FC<MatchBadgeProps> = ({ score, size = 'sm', lang
   const tier = matchTier(score);
   return (
     <span
-      className={`${size === 'sm' ? 'text-[0.75rem] px-2' : 'text-[0.7rem] px-1.5'} py-0.5 font-extrabold rounded-full border flex items-center space-x-1 ${TIER_CLASSES[tier]}`}
+      className={`${size === 'sm' ? 'text-[0.75rem] px-2' : 'text-[0.7rem] px-1.5'} py-0.5 font-semibold tabular-nums rounded-md border inline-flex items-center space-x-1 ${TIER_CLASSES[tier]}`}
       title={language === 'km' ? `ត្រូវគ្នា ${score}% ជាមួយប្រវត្តិរូបរបស់អ្នក` : `${score}% match with your profile`}
     >
       <Sparkles className={size === 'sm' ? 'w-3 h-3' : 'w-3 h-3'} />

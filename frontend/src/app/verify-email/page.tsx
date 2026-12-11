@@ -16,7 +16,7 @@ import { useLanguage } from '@/lib/i18n';
 function VerifyEmailContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const nextPath = safeNextPath(searchParams.get('next'));
+  const nextPath = safeNextPath(searchParams.get('next'), '/opportunities');
   const notSent = searchParams.get('sent') === '0';
   const { t } = useLanguage();
 
@@ -86,12 +86,12 @@ function VerifyEmailContent() {
   };
 
   return (
-    <main className="min-h-screen bg-slate-50 flex items-center justify-center px-4">
-      <div className="w-full max-w-md bg-white rounded-3xl border border-slate-200/90 p-8 shadow-sm space-y-6">
+    <main className="min-h-screen bg-paper flex items-center justify-center px-4">
+      <div className="w-full max-w-md bg-surface rounded-3xl border border-line p-8 space-y-6">
         <div className="space-y-2 text-center">
-          <MailCheck className="w-10 h-10 text-blue-600 mx-auto" />
-          <h1 className="text-xl font-black text-slate-900">{t('Verify your email', 'បញ្ជាក់អ៊ីមែលរបស់អ្នក')}</h1>
-          <p className="text-xs text-slate-500">
+          <MailCheck className="w-10 h-10 text-primary-600 mx-auto" aria-hidden />
+          <h1 className="text-2xl font-bold text-ink">{t('Verify your email', 'បញ្ជាក់អ៊ីមែលរបស់អ្នក')}</h1>
+          <p className="text-sm text-muted">
             {notSent
               ? t('We could not send the code. Press "Send a new code".', 'យើងមិនអាចផ្ញើលេខកូដបានទេ។ សូមចុច "ផ្ញើលេខកូដថ្មី"។')
               : t(`We sent a 6-digit code to ${email}. It works for 15 minutes.`, `យើងបានផ្ញើលេខកូដ ៦ ខ្ទង់ទៅ ${email}។ វាមានសុពលភាព ១៥ នាទី។`)}
@@ -99,7 +99,7 @@ function VerifyEmailContent() {
         </div>
 
         <form onSubmit={handleVerify} className="space-y-3">
-          <label htmlFor="code" className="block text-xs font-bold text-slate-700">
+          <label htmlFor="code" className="block text-sm font-medium text-ink">
             {t('Verification code', 'លេខកូដបញ្ជាក់')}
           </label>
           <input
@@ -110,29 +110,29 @@ function VerifyEmailContent() {
             value={code}
             onChange={e => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
             placeholder="123456"
-            className="w-full text-center tracking-[0.5em] text-2xl font-bold bg-slate-50 border border-slate-200 rounded-xl px-3 py-3 focus:outline-none focus:border-blue-500 focus:bg-white"
+            className="w-full text-center tracking-[0.5em] text-2xl font-bold bg-surface border border-neutral-300 rounded-lg px-3 py-3 focus:outline-none focus:border-primary-600 focus:ring-2 focus:ring-primary-600/20"
           />
           {error && (
-            <p role="alert" className="rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-xs text-rose-700">
+            <p role="alert" className="rounded-lg bg-danger-50 border border-danger-200 px-3 py-2 text-sm text-danger-700">
               {error}
             </p>
           )}
           <button
             type="submit"
             disabled={busy || code.length !== 6}
-            className="w-full py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-bold flex items-center justify-center gap-2 disabled:opacity-50"
+            className="w-full h-12 bg-primary-600 hover:bg-primary-700 text-white rounded-lg text-base font-semibold flex items-center justify-center gap-2 disabled:opacity-50"
           >
             {busy && <Loader2 className="w-4 h-4 animate-spin" />}
             <span>{t('Verify', 'បញ្ជាក់')}</span>
           </button>
         </form>
 
-        <div className="flex items-center justify-between text-xs">
+        <div className="flex items-center justify-between text-sm">
           <button
             type="button"
             onClick={handleResend}
             disabled={busy || wait > 0}
-            className="flex items-center gap-1 font-bold text-blue-700 disabled:text-slate-400"
+            className="flex items-center gap-1 font-semibold text-primary-700 disabled:text-muted"
           >
             <RotateCw className="w-3.5 h-3.5" />
             <span>
@@ -141,7 +141,7 @@ function VerifyEmailContent() {
                 : t('Send a new code', 'ផ្ញើលេខកូដថ្មី')}
             </span>
           </button>
-          <button type="button" onClick={() => router.push('/')} className="text-slate-500 hover:text-slate-800">
+          <button type="button" onClick={() => router.push('/opportunities')} className="text-muted hover:text-ink">
             {t('Browse first', 'រុករកមុនសិន')}
           </button>
         </div>

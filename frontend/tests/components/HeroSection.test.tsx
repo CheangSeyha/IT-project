@@ -1,70 +1,34 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HeroSection } from '@/components/HeroSection';
-
-const baseProps = {
-  searchQuery: '',
-  setSearchQuery: vi.fn(),
-  selectedCategory: 'all' as const,
-  setSelectedCategory: vi.fn(),
-  locationScope: 'all' as const,
-  setLocationScope: vi.fn(),
-  totalCount: 42,
-  language: 'en' as const,
-  onSearchSubmit: vi.fn(),
-};
+import { routerMock } from '../router-mock';
+import { makeOpportunity } from '../fixtures';
 
 describe('<HeroSection>', () => {
-  it('renders the bespoke hero visual showcase image and switches chapters', async () => {
+  it('opens the catalogue with the search text (UI-10)', async () => {
     const user = userEvent.setup();
-    render(<HeroSection {...baseProps} />);
-
-    const careerImg = screen.getByAltText(/young cambodian software engineers collaborating/i);
-    expect(careerImg).toHaveAttribute('src', '/images/hero-cambodia-hub.png');
-    expect(screen.getByText('Verified Tech Careers & Paid Internships')).toBeInTheDocument();
-
-    await user.click(screen.getByRole('button', { name: 'Global Scholarships' }));
-    const scholarshipImg = await screen.findByAltText(/cambodian graduate scholar smiling/i);
-    expect(scholarshipImg).toHaveAttribute('src', '/images/hero-global-fellowships.png');
-    expect(await screen.findByText('Fully Funded Global Fellowships')).toBeInTheDocument();
-
-    await user.click(screen.getByRole('button', { name: 'AI Bootcamps' }));
-    const bootcampImg = await screen.findByAltText(/cambodian tech students collaborating/i);
-    expect(bootcampImg).toHaveAttribute('src', '/images/hero-ai-bootcamp.png');
-    expect(await screen.findByText('AI Bootcamps & Campus Upskilling')).toBeInTheDocument();
+    render(<HeroSection />);
+    await user.type(screen.getByRole('searchbox', { name: 'Search opportunities' }), 'data analyst{Enter}');
+    expect(routerMock.push).toHaveBeenCalledWith('/opportunities?q=data+analyst');
   });
 
-  it('toggles showcase reel play/pause state', async () => {
-    const user = userEvent.setup();
-    render(<HeroSection {...baseProps} />);
-
-    const pauseBtn = screen.getByRole('button', { name: 'Pause showcase reel' });
-    await user.click(pauseBtn);
-    expect(screen.getByRole('button', { name: 'Play showcase reel' })).toBeInTheDocument();
-
-    await user.click(screen.getByRole('button', { name: 'Play showcase reel' }));
-    expect(screen.getByRole('button', { name: 'Pause showcase reel' })).toBeInTheDocument();
-  });
-
-  it('changes location scope via CustomSelect and keeps searchbox accessible', async () => {
-    const user = userEvent.setup();
-    const setLocationScope = vi.fn();
-    const setSearchQuery = vi.fn();
-    render(
-      <HeroSection
-        {...baseProps}
-        setLocationScope={setLocationScope}
-        setSearchQuery={setSearchQuery}
-      />
+  it('offers a student account to visitors and the catalogue to signed-in users', () => {
+    const { unmount } = render(<HeroSection />);
+    expect(screen.getByRole('link', { name: /create a free student account/i })).toHaveAttribute(
+      'href',
+      '/login?mode=register&role=student'
     );
+    unmount();
+    render(<HeroSection signedIn />);
+    expect(screen.queryByRole('link', { name: /create a free student account/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /browse all opportunities/i })).toHaveAttribute('href', '/opportunities');
+  });
 
-    const searchbox = screen.getByRole('searchbox', { name: 'Search opportunities' });
-    await user.type(searchbox, 'python');
-    expect(setSearchQuery).toHaveBeenCalled();
-
-    await user.click(screen.getByRole('combobox', { name: 'Location scope' }));
-    await user.click(await screen.findByRole('option', { name: 'Cambodia (Local)' }));
-    expect(setLocationScope).toHaveBeenCalledWith('local');
+  it('shows real listings closing soon as tickets with days left', () => {
+    const deadline = new Date(Date.now() + 3 * 86400000).toISOString();
+    render(<HeroSection closingSoon={[makeOpportunity({ id: 7, title: 'Data Intern', deadline })]} />);
+    expect(screen.getByRole('link', { name: /data intern/i })).toHaveAttribute('href', '/opportunities/7');
+    expect(screen.getByText('days left')).toBeInTheDocument();
   });
 });
