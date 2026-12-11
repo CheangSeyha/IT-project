@@ -1,67 +1,72 @@
-import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { describe, it, expect } from 'vitest';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Navbar } from '@/components/Navbar';
 import * as api from '@/services/api';
 import { student } from '../fixtures';
+import { routerMock } from '../router-mock';
 import type { User } from '@/types';
 
+const signIn = (overrides: Partial<User>) => api.saveAuthSession('tok', { ...student, ...overrides });
+const mainNav = () => screen.getAllByRole('navigation', { name: 'Main' })[0];
+
 describe('<Navbar>', () => {
-  it('renders route links to /, /applications, and /curated and toggles the mobile drawer', async () => {
-    const setCurrentView = vi.fn();
+  it('shows visitors Explore, Curated lists, Sign in and Create account (UI-05)', async () => {
     const user = userEvent.setup();
+    render(<Navbar />);
+    const nav = within(mainNav());
+    expect(nav.getByRole('link', { name: 'Explore' })).toHaveAttribute('href', '/opportunities');
+    expect(nav.getByRole('link', { name: 'Curated lists' })).toHaveAttribute('href', '/curated');
+    expect(nav.queryByRole('link', { name: /my applications/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login');
+    expect(screen.getByRole('link', { name: 'Create account' })).toHaveAttribute('href', '/login?mode=register&role=student');
 
-    render(<Navbar currentView="opportunities" setCurrentView={setCurrentView} bookmarkCount={3} />);
-
-    // Desktop route links
-    const catalogLinks = screen.getAllByRole('link', { name: /explore catalog/i });
-    const trackerLinks = screen.getAllByRole('link', { name: /my applications/i });
-    const curatedLinks = screen.getAllByRole('link', { name: /curated lists/i });
-
-    expect(catalogLinks.some((el) => el.getAttribute('href') === '/')).toBe(true);
-    expect(trackerLinks.some((el) => el.getAttribute('href') === '/applications')).toBe(true);
-    expect(curatedLinks.some((el) => el.getAttribute('href') === '/curated')).toBe(true);
-
-    const toggleBtn = screen.getByRole('button', { name: /toggle navigation menu/i });
-    expect(toggleBtn).toHaveAttribute('aria-expanded', 'false');
-
-    await user.click(toggleBtn);
-    expect(toggleBtn).toHaveAttribute('aria-expanded', 'true');
-
-    // Mobile drawer adds a second set of route links
-    const expandedTrackerLinks = screen.getAllByRole('link', { name: /my applications/i });
-    expect(expandedTrackerLinks).toHaveLength(2);
-    expect(expandedTrackerLinks[1]).toHaveAttribute('href', '/applications');
-
-    await user.click(expandedTrackerLinks[1]);
-    expect(setCurrentView).toHaveBeenCalledWith('tracker');
-    expect(toggleBtn).toHaveAttribute('aria-expanded', 'false');
+    const toggle = screen.getByRole('button', { name: /toggle navigation menu/i });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getAllByRole('link', { name: 'Explore' })).toHaveLength(2);
   });
 
-  it('displays signed-in user role, dashboard link, and Sign Out inside the mobile drawer', async () => {
-    const staffUser: User = {
-      ...student,
-      id: 9,
-      email: 'staff@opphub.kh',
-      full_name: 'Bopha Chea',
-      role: 'staff',
-    };
-    api.saveAuthSession('tok', staffUser);
-    const user = userEvent.setup();
+  it('shows students My applications with the saved count (UI-06)', () => {
+    signIn({ role: 'student' });
+    render(<Navbar bookmarkCount={3} />);
+    const link = within(mainNav()).getByRole('link', { name: /my applications/i });
+    expect(link).toHaveAttribute('href', '/applications');
+    expect(link).toHaveTextContent('3');
+  });
 
+  it('shows staff My postings, Analytics and Post opportunity, not My applications (UI-07)', () => {
+    signIn({ role: 'staff', full_name: 'Bopha Chea' });
     render(<Navbar />);
-
-    const toggleBtn = screen.getByRole('button', { name: /toggle navigation menu/i });
-    await user.click(toggleBtn);
-
+    const nav = within(mainNav());
+    expect(nav.getByRole('link', { name: 'My postings' })).toHaveAttribute('href', '/staff');
+    expect(nav.getByRole('link', { name: 'Analytics' })).toHaveAttribute('href', '/staff?tab=analytics');
+    expect(nav.queryByRole('link', { name: /my applications/i })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: /post opportunity/i })[0]).toHaveAttribute('href', '/staff?new=1');
     expect(screen.getAllByText('Bopha Chea').length).toBeGreaterThanOrEqual(1);
-    const staffLinks = screen.getAllByRole('link', { name: /staff/i });
-    expect(staffLinks.some((el) => el.getAttribute('href') === '/staff')).toBe(true);
+  });
 
-    const signOutButtons = screen.getAllByRole('button', { name: /sign out/i });
-    expect(signOutButtons.length).toBeGreaterThanOrEqual(2);
-    await user.click(signOutButtons[signOutButtons.length - 1]);
+  it('shows teachers My postings and Curated lists', () => {
+    signIn({ role: 'teacher' });
+    render(<Navbar />);
+    const nav = within(mainNav());
+    expect(nav.getByRole('link', { name: 'My postings' })).toHaveAttribute('href', '/teacher');
+    expect(nav.getByRole('link', { name: 'Curated lists' })).toBeInTheDocument();
+  });
+
+  it('marks a pending role request next to the name (UI-08)', () => {
+    signIn({ role: 'student', requested_role: 'teacher' });
+    render(<Navbar />);
+    expect(screen.getAllByText(/teacher pending/i).length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('signs out and goes home (UI-09)', async () => {
+    signIn({ role: 'staff' });
+    const user = userEvent.setup();
+    render(<Navbar />);
+    await user.click(screen.getByTitle('Sign Out'));
     expect(api.getStoredUser()).toBeNull();
-    expect(toggleBtn).toHaveAttribute('aria-expanded', 'false');
+    expect(routerMock.push).toHaveBeenCalledWith('/');
   });
 });

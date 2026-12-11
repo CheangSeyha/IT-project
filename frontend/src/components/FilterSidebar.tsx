@@ -31,6 +31,8 @@ interface FilterSidebarProps {
   language?: Language;
   /** Signed-in student/applicant with a profile, so match scores exist. */
   canMatch?: boolean;
+  /** Inside the mobile filter sheet: no card frame, no header (the sheet has its own). */
+  embedded?: boolean;
 }
 
 export const FilterSidebar: React.FC<FilterSidebarProps> = ({
@@ -39,6 +41,7 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
   onReset,
   language = 'en',
   canMatch = false,
+  embedded = false,
 }) => {
   const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
 
@@ -100,12 +103,12 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
   ];
 
   return (
-    <aside className="w-full lg:w-80 bg-white/95 backdrop-blur-md rounded-3xl border border-slate-200/90 p-6 shadow-xs space-y-7 shrink-0">
+    <aside className={embedded ? 'w-full space-y-6' : 'w-full lg:w-72 bg-surface rounded-2xl border border-line p-5 space-y-6 shrink-0'}>
       {/* Sidebar Header */}
-      <div className="flex items-center justify-between pb-4 border-b border-slate-100">
-        <div className="flex items-center space-x-2 text-slate-900 font-extrabold text-sm">
-          <Filter className="w-4 h-4 text-blue-600" />
-          <span>{language === 'km' ? 'តម្រងស្វែងរក' : 'Faceted Search'}</span>
+      <div className={embedded ? 'flex items-center justify-end -mt-2' : 'flex items-center justify-between pb-4 border-b border-line'}>
+        <div className={embedded ? 'hidden' : 'flex items-center gap-2 text-ink font-semibold text-base'}>
+          <Filter className="w-4 h-4 text-muted" />
+          <span>{language === 'km' ? 'តម្រង' : 'Filters'}</span>
           {activeFilterCount > 0 && (
             <span className="text-[0.7rem] font-bold px-1.5 py-0.2 rounded-full bg-blue-100 text-blue-800 border border-blue-200">
               {activeFilterCount}
@@ -125,7 +128,7 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
       <div>
         <div
           onClick={() => toggleSection('scope')}
-          className="flex items-center justify-between text-xs font-bold text-slate-700 uppercase tracking-wider mb-3 cursor-pointer select-none"
+          className="flex items-center justify-between text-sm font-semibold text-ink normal-case mb-3 cursor-pointer select-none"
         >
           <span>{language === 'km' ? 'វិសាលភាពទីតាំង' : 'Location Scope'}</span>
           <ChevronDown
@@ -134,7 +137,7 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
         </div>
 
         {!collapsedSections['scope'] && (
-          <div className="grid grid-cols-3 gap-1.5 bg-slate-100/90 p-1.5 rounded-2xl text-xs font-semibold border border-slate-200/60">
+          <div className="grid grid-cols-3 gap-1.5 bg-neutral-100 p-1 rounded-lg text-sm font-medium">
             <button
               onClick={() => setFilters(prev => ({ ...prev, locationType: 'all' }))}
               className={`py-2 px-1 rounded-xl text-center whitespace-nowrap transition-all ${
@@ -173,7 +176,7 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
 
       {/* High Profile Match Quick Toggle Card */}
       <div
-        className={`bg-gradient-to-r from-blue-50/90 via-indigo-50/50 to-blue-50/90 p-4 rounded-2xl border border-blue-200/70 shadow-xs transition-all ${
+        className={`bg-blue-50 p-4 rounded-2xl border border-blue-200/70 shadow-xs transition-all ${
           canMatch ? 'hover:border-blue-300' : 'opacity-60'
         }`}
       >
@@ -212,7 +215,7 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
       <div>
         <label
           htmlFor="filter-field-of-study"
-          className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2.5"
+          className="block text-sm font-semibold text-ink normal-case mb-2.5"
         >
           {language === 'km' ? 'ជំនាញសិក្សា / វិស័យ' : 'Field of Study / Domain'}
         </label>
@@ -232,7 +235,7 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
       <div>
         <label
           htmlFor="filter-education-level"
-          className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2.5"
+          className="block text-sm font-semibold text-ink normal-case mb-2.5"
         >
           {language === 'km' ? 'កម្រិតសិក្សាគោលដៅ' : 'Target Education Level'}
         </label>
@@ -250,8 +253,8 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
 
       {/* Local Cambodia Filters (If local or all) */}
       {(filters.locationType === 'local' || filters.locationType === 'all') && (
-        <div className="bg-blue-50/60 p-4 rounded-2xl border border-blue-100 space-y-3">
-          <div className="flex items-center gap-2 text-xs font-bold text-blue-900">
+        <div className="bg-neutral-50 p-4 rounded-xl border border-line space-y-3">
+          <div className="flex items-center gap-2 text-sm font-semibold text-ink">
             <MapPin className="w-3.5 h-3.5 text-blue-600" />
             <span>{language === 'km' ? 'ខេត្ត / រាជធានីនៅកម្ពុជា' : 'Cambodia Province / City'}</span>
           </div>
@@ -271,8 +274,8 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
 
       {/* International Filters (If international or all) */}
       {(filters.locationType === 'international' || filters.locationType === 'all') && (
-        <div className="bg-indigo-50/60 p-4 rounded-2xl border border-indigo-100 space-y-3">
-          <div className="flex items-center gap-2 text-xs font-bold text-indigo-900">
+        <div className="bg-neutral-50 p-4 rounded-xl border border-line space-y-3">
+          <div className="flex items-center gap-2 text-sm font-semibold text-ink">
             <Plane className="w-3.5 h-3.5 text-indigo-600" />
             <span>{language === 'km' ? 'ប្រទេសម្ចាស់ផ្ទះ & ទិដ្ឋាការ' : 'Overseas Host & Visa'}</span>
           </div>
@@ -304,7 +307,7 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
 
       {/* Work / Program Format */}
       <div>
-        <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2.5">
+        <label className="block text-sm font-semibold text-ink normal-case mb-2.5">
           {language === 'km' ? 'ទម្រង់បំពេញការងារ' : 'Delivery Format'}
         </label>
         <div className="space-y-1">

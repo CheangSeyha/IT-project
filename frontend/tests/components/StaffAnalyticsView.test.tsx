@@ -41,7 +41,7 @@ describe('<StaffAnalyticsView>', () => {
     expect(screen.getByText(/3 searches · 2 the month before/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Remote Junior Data Engineer' })).toHaveAttribute('href', '/opportunities/7');
     expect(screen.getByRole('progressbar', { name: 'Jobs engagement' })).toHaveAttribute('aria-valuenow', '75');
-    expect(screen.getByRole('progressbar', { name: 'School Work & Research engagement' })).toBeInTheDocument();
+    expect(screen.getByRole('progressbar', { name: 'School work and research engagement' })).toBeInTheDocument();
     expect(screen.getByText('“underwater basket weaving”')).toBeInTheDocument();
     expect(screen.getByText('· 5 listings')).toBeInTheDocument();
   });

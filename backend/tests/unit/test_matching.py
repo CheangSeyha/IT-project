@@ -1,3 +1,5 @@
+from datetime import datetime
+
 import pytest
 
 from app.models.opportunity import Opportunity, OpportunityCategory
@@ -10,7 +12,8 @@ from app.services.matching import (
 
 def student(**kw):
     base = dict(role=UserRole.STUDENT, skills="Python, React, SQL",
-                field_of_study="Computer Science & Engineering", education_level="Bachelor Year 4")
+                field_of_study="Computer Science & Engineering", education_level="Bachelor Year 4",
+                email_verified_at=datetime(2026, 1, 1))
     base.update(kw)
     return User(**base)
 
@@ -27,6 +30,7 @@ def listing(**kw):
     (None, False),
     (student(), True),
     (student(role=UserRole.PUBLIC), True),
+    (student(email_verified_at=None), False),  # unverified email: browse only, no score
     (student(role=UserRole.TEACHER), False),
     (student(role=UserRole.STAFF), False),
     (student(skills=None, field_of_study=None, education_level=None), False),  # empty profile

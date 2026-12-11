@@ -51,6 +51,8 @@ interface OpportunityModalProps {
   currentStatus?: ApplicationStatus;
   onApply?: (opp: Opportunity) => void;
   isApplied?: boolean;
+  /** Pipeline stage and Apply are for students and signed-out visitors (who get a sign-in prompt). */
+  showStudentActions?: boolean;
   language?: Language;
 }
 
@@ -62,6 +64,7 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
   currentStatus = 'saved',
   onApply,
   isApplied = false,
+  showStudentActions = true,
   language = 'en',
 }) => {
   const [activeTab, setActiveTab] = useState<'overview' | 'requirements' | 'funding' | 'match'>('overview');
@@ -85,14 +88,8 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const handleBookmarkToggle = () => {
-    onToggleBookmark(opportunity.id);
-    if (!opportunity.is_bookmarked) {
-      toast.success(t('Opportunity saved to bookmarks', 'បានរក្សាទុកឱកាសក្នុងចំណាំ'));
-    } else {
-      toast.info(t('Removed from bookmarks', 'បានដកចេញពីចំណាំ'));
-    }
-  };
+  // The caller confirms the change (or asks the visitor to sign in), so no toast here.
+  const handleBookmarkToggle = () => onToggleBookmark(opportunity.id);
 
   const handleStatusSelect = (status: ApplicationStatus) => {
     onUpdateStatus(opportunity.id, status);
@@ -356,7 +353,7 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
               <MatchUnavailable language={language} />
             ) : (
               <div className="space-y-4">
-                <div className="p-4 rounded-2xl bg-gradient-to-r from-blue-50 via-indigo-50 to-blue-50 border border-blue-100 space-y-2">
+                <div className="p-4 rounded-2xl bg-blue-50 border border-blue-100 space-y-2">
                   <div className="flex items-center justify-between text-xs font-bold">
                     <span className="text-slate-800">{t('Your Profile Match Score', 'ពិន្ទុត្រូវគ្នានឹងប្រវត្តិរូបរបស់អ្នក')}</span>
                     <span className="text-blue-700 text-base font-extrabold">{score}%</span>
@@ -419,6 +416,7 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
             ))}
 
             {/* Student Status Tracker Action */}
+            {showStudentActions && (
             <div className="bg-slate-50 border border-slate-200 p-4 rounded-2xl flex items-center justify-between">
               <div>
                 <span className="block text-xs font-bold text-slate-800">{t('Application Pipeline Stage', 'ដំណាក់កាលពាក្យស្នើសុំ')}</span>
@@ -442,6 +440,7 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
                 />
               </div>
             </div>
+            )}
           </div>
 
           {/* Footer Actions */}
@@ -485,19 +484,19 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              {isApplied ? (
+              {!showStudentActions ? null : isApplied ? (
                 <span className="px-4 py-2 text-xs font-bold rounded-2xl bg-emerald-100 text-emerald-800 border border-emerald-200 flex items-center space-x-1.5">
                   <Check className="w-3.5 h-3.5 text-emerald-700" />
-                  <span>{language === 'km' ? 'បានដាក់ពាក្យរួចរាល់' : 'Applied as Student'}</span>
+                  <span>{language === 'km' ? 'បានដាក់ពាក្យរួចរាល់' : 'Applied'}</span>
                 </span>
               ) : (
                 <button
                   onClick={() => {
                     if (onApply) onApply(opportunity);
                   }}
-                  className="px-5 py-2 text-xs font-bold rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white hover:from-blue-700 hover:to-indigo-700 shadow-md shadow-blue-500/20 flex items-center space-x-1.5 transition-all"
+                  className="px-5 py-2 text-xs font-bold rounded-2xl bg-primary-600 text-white hover:bg-primary-700 flex items-center space-x-1.5 transition-colors"
                 >
-                  <span>{language === 'km' ? 'ដាក់ពាក្យស្នើសុំ' : 'Apply as Student'}</span>
+                  <span>{language === 'km' ? 'ដាក់ពាក្យ' : 'Apply'}</span>
                 </button>
               )}
 
@@ -507,7 +506,7 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
                 rel="noopener noreferrer"
                 className="px-4 py-2 text-xs font-semibold rounded-2xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 flex items-center space-x-1.5 transition-all"
               >
-                <span>{language === 'km' ? 'គេហទំព័រដើម' : 'External Portal'}</span>
+                <span>{language === 'km' ? 'គេហទំព័រដើម' : 'Open original listing'}</span>
                 <ExternalLink className="w-3.5 h-3.5" />
               </a>
             </div>

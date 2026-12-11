@@ -31,6 +31,17 @@ class User(Base):
     # Teacher/staff role asked for at sign-up, waiting for an admin to approve. NULL when nothing is pending.
     requested_role = Column(String, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
+    # Set when the user confirms the emailed sign-up code. NULL = not verified: browse only.
+    email_verified_at = Column(DateTime, nullable=True)
+    # Latest CV upload. The PDF itself is never stored, only its name, time and the skills found in it.
+    # The three are written and cleared together (see api/v1/auth.py upload_cv / remove_cv).
+    cv_filename = Column(String, nullable=True)
+    cv_uploaded_at = Column(DateTime, nullable=True)
+    cv_skills = Column(String, nullable=True)  # comma-separated, same format as skills
+
+    @property
+    def email_verified(self) -> bool:
+        return self.email_verified_at is not None
 
 
 class AlertSettings(Base):

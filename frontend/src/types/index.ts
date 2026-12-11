@@ -15,6 +15,22 @@ export interface User {
   skills?: string;
   requested_role?: UserRole | null; // teacher/staff asked for at sign-up, waiting for admin approval
   created_at?: string;
+  email_verified?: boolean; // false until the emailed sign-up code is confirmed: browse only
+  cv_filename?: string | null; // latest CV upload (the PDF itself is not stored)
+  cv_uploaded_at?: string | null;
+  cv_skills?: string | null; // skills found in the CV, comma-separated
+}
+
+export interface RegisterResult extends User {
+  verification_sent: boolean; // false when the code email failed: offer "Resend code"
+}
+
+export interface CvUploadResult {
+  cv_filename: string;
+  cv_uploaded_at: string;
+  pages: number;
+  suggested_skills: string[]; // every known skill found in the CV
+  new_skills: string[]; // the ones not yet in the profile
 }
 
 export interface AuthResponse {

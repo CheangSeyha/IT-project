@@ -414,7 +414,64 @@ describe('crawler source API', () => {
 
   it('passes validation errors through', async () => {
     fetchMock.mockResolvedValueOnce(jsonResponse({ detail: 'Parser must be one of: auto, jsonld, rss' }, 422));
-    await expect(api.createScraperSource({ name: 'x', target_url: 'https://x', category: 'job', parser: 'rss' }))
+    await expect(api.createScraperSource({ name: 'x', target_url: 'https://x', category: 'job' }))
       .rejects.toThrow('Parser must be one of');
+  });
+});
+
+// ---------- email verification + CV (docs/testing/student-verify-cv-test-plan.md) ----------
+describe('email verification and CV', () => {
+  it('no match scores until the email is verified', () => {
+    const withProfile = { ...student, skills: 'Python' };
+    expect(api.canGetMatchScores({ ...withProfile, email_verified: false })).toBe(false);
+    expect(api.canGetMatchScores({ ...withProfile, email_verified: true })).toBe(true);
+    expect(api.needsEmailVerification({ ...student, email_verified: false })).toBe(true);
+    expect(api.needsEmailVerification({ ...student, email_verified: true })).toBe(false);
+    expect(api.needsEmailVerification(null)).toBe(false);
+  });
+
+  it('verifyEmail posts the code and stores the verified user', async () => {
+    api.saveAuthSession('tok', { ...student, email_verified: false });
+    fetchMock.mockResolvedValueOnce(jsonResponse({ email_verified: true, user: { ...student, email_verified: true } }));
+    const user = await api.verifyEmail('123456');
+    const { url, init, headers } = lastCall();
+    expect(url.pathname).toBe('/api/v1/auth/verify-email');
+    expect(JSON.parse(String(init.body))).toEqual({ code: '123456' });
+    expect(headers.Authorization).toBe('Bearer tok');
+    expect(user.email_verified).toBe(true);
+    expect(api.getStoredUser()?.email_verified).toBe(true);
+  });
+
+  it('verifyEmail surfaces the server message', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse({ detail: 'Incorrect code. 4 tries left.' }, 400));
+    await expect(api.verifyEmail('000000')).rejects.toThrow('Incorrect code. 4 tries left.');
+  });
+
+  it('resend reports how long to wait on 429', async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ detail: 'Please wait before asking for a new code.' }),
+        { status: 429, headers: { 'Retry-After': '42' } }),
+    );
+    await expect(api.resendVerificationCode()).rejects.toMatchObject({ retryAfter: 42 });
+  });
+
+  it('a 403 "verify your email" becomes EmailNotVerifiedError', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse({ detail: api.EMAIL_NOT_VERIFIED_DETAIL }, 403));
+    await expect(api.toggleBookmarkApi(1)).rejects.toBeInstanceOf(api.EmailNotVerifiedError);
+  });
+
+  it('uploadCv sends multipart form data without a manual Content-Type', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse({ cv_filename: 'cv.pdf', suggested_skills: [], new_skills: [] }));
+    await api.uploadCv(new File(['%PDF-'], 'cv.pdf', { type: 'application/pdf' }));
+    const { url, init, headers } = lastCall();
+    expect(url.pathname).toBe('/api/v1/auth/cv');
+    expect(init.body).toBeInstanceOf(FormData);
+    expect((init.body as FormData).get('file')).toBeInstanceOf(File);
+    expect(headers['Content-Type']).toBeUndefined();
+  });
+
+  it('mergeSkills keeps order and ignores case duplicates', () => {
+    expect(api.mergeSkills('Python, sql', ['SQL', 'Docker', 'docker'])).toBe('Python, sql, Docker');
+    expect(api.mergeSkills(undefined, ['Go'])).toBe('Go');
   });
 });

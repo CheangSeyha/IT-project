@@ -1,14 +1,14 @@
 'use client';
 
 import React from 'react';
+import Link from 'next/link';
 import { motion } from 'framer-motion';
 import confetti from 'canvas-confetti';
 import { toast } from 'sonner';
 import { Opportunity, ApplicationStatus, Language } from '@/types';
 import { MatchBadge } from '@/components/MatchBadge';
 import {
-  LayoutDashboard,
-  CheckCircle2,
+    CheckCircle2,
   Send,
   Clock,
   Award,
@@ -159,23 +159,7 @@ export const ApplicationTrackerView: React.FC<ApplicationTrackerViewProps> = ({
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
       {/* Header & KPI Summary */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-        <div>
-          <div className="flex items-center space-x-2.5">
-            <div className="w-8 h-8 rounded-xl bg-purple-600/10 flex items-center justify-center text-purple-600">
-              <LayoutDashboard className="w-4 h-4" />
-            </div>
-            <h2 className="text-xl font-bold text-slate-900 tracking-tight">
-              {language === 'km' ? 'កម្មវិធីតាមដានការដាក់ពាក្យ' : 'Student Application Pipeline'}
-            </h2>
-          </div>
-          <p className="text-xs text-slate-500 mt-1">
-            {language === 'km'
-              ? 'តាមដាន និងបោះជំហានពាក្យស្នើសុំការងារ កម្មសិក្សា និងអាហារូបករណ៍តាមដំណាក់កាលនីមួយៗ។'
-              : 'Track and advance your job, internship, and scholarship applications through each milestone.'}
-          </p>
-        </div>
-
+      <div className="flex flex-wrap items-center gap-4">
         {/* Pipeline Summary Mini Badges */}
         <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
           <div className="px-3 py-1.5 bg-white text-slate-800 rounded-2xl border border-slate-200/90 shadow-xs flex items-center space-x-1.5">
@@ -206,7 +190,7 @@ export const ApplicationTrackerView: React.FC<ApplicationTrackerViewProps> = ({
           return (
             <div
               key={col.id}
-              className="bg-slate-100/70 backdrop-blur-sm rounded-3xl p-4 border border-slate-200/80 flex flex-col min-h-[300px] transition-all"
+              className="bg-neutral-100/70 rounded-2xl p-3 border border-line flex flex-col min-h-[16rem]"
             >
               {/* Column Header */}
               <div className="flex items-center justify-between gap-3 pb-3 mb-4 border-b border-slate-200/80">
@@ -222,9 +206,23 @@ export const ApplicationTrackerView: React.FC<ApplicationTrackerViewProps> = ({
               {/* Items */}
               <div className="space-y-3 flex-1">
                 {items.length === 0 ? (
-                  <div className="h-32 flex flex-col items-center justify-center border-2 border-dashed border-slate-200 rounded-2xl text-center p-3 text-slate-400">
-                    <span className="text-xs font-medium">{language === 'km' ? 'គ្មានទិន្នន័យ' : 'No items'}</span>
-                    <span className="text-[0.7rem] text-slate-400">{language === 'km' ? 'ជ្រើសរើសដំណាក់កាល' : 'Select stage'}</span>
+                  <div className="min-h-[8rem] flex flex-col items-center justify-center gap-2 border border-dashed border-neutral-300 rounded-xl text-center p-4">
+                    {col.id === 'saved' ? (
+                      <>
+                        <span className="text-sm text-muted">
+                          {language === 'km' ? 'រក្សាទុកឱកាសដើម្បីចាប់ផ្តើម' : 'Save listings to start your board'}
+                        </span>
+                        <Link href="/opportunities" className="text-sm font-semibold text-primary-700 hover:underline underline-offset-4">
+                          {language === 'km' ? 'ស្វែងរកឱកាស' : 'Browse opportunities'}
+                        </Link>
+                      </>
+                    ) : (
+                      <span className="text-sm text-muted">
+                        {language === 'km'
+                          ? `ប្តូរដំណាក់កាលនៃកាតណាមួយទៅ “${col.title}”`
+                          : `Change a card's stage to “${col.title}” to move it here`}
+                      </span>
+                    )}
                   </div>
                 ) : (
                   items.map(opp => (
@@ -236,7 +234,7 @@ export const ApplicationTrackerView: React.FC<ApplicationTrackerViewProps> = ({
                     >
                       <div>
                         <div className="flex items-center justify-between mb-1.5">
-                          <span className="text-[0.7rem] font-extrabold uppercase tracking-wider text-blue-600">
+                          <span className="text-[0.7rem] font-extrabold  text-blue-600">
                             {language === 'km'
                               ? opp.category === 'job'
                                 ? 'ការងារ'

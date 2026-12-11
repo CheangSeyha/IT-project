@@ -5,7 +5,7 @@ from sqlalchemy import select, func
 
 from app.core.database import async_session_maker
 from app.models.tracking import Bookmark
-from tests.conftest import auth_headers, STUDENT, TEACHER, STAFF, ADMIN
+from tests.conftest import auth_headers, verify, STUDENT, TEACHER, STAFF, ADMIN
 
 API = "/api/v1/tracking"
 
@@ -136,9 +136,10 @@ async def test_student_cannot_curate(client, student_headers):
     assert res.status_code == 403
 
 
-async def test_teacher_cannot_delete_other_teachers_collection(client, teacher_headers, admin_headers):
-    # a second teacher
+async def test_teacher_cannot_delete_other_teachers_collection(client, outbox, teacher_headers, admin_headers):
+    # a second teacher (admins only promote verified emails)
     await client.post("/api/v1/auth/register", json={"email": "t2@x.com", "password": "pw123456", "full_name": "T2"})
+    await verify(client, outbox, "t2@x.com", "pw123456")
     users = (await client.get("/api/v1/auth/users?q=t2@x.com", headers=admin_headers)).json()
     await client.put(f"/api/v1/auth/users/{users[0]['id']}/role", json={"role": "teacher"}, headers=admin_headers)
     t2 = await auth_headers(client, "t2@x.com", "pw123456")

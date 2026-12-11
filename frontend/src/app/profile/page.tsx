@@ -1,351 +1,249 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
+import { Bell, Check, Circle } from 'lucide-react';
+import type { Opportunity, User } from '@/types';
 import {
-  Sparkles,
-  Bell,
-  Plus,
-  X,
-  Save,
-  ArrowLeft,
-  ExternalLink,
-  Award,
-  Lock,
-} from 'lucide-react';
-import { User, Opportunity } from '@/types';
-import {
-  getStoredUser,
-  updateUserProfile,
+  canGetMatchScores,
   fetchOpportunities,
+  getStoredToken,
+  getStoredUser,
+  needsEmailVerification,
+  saveAuthSession,
+  updateUserProfile,
 } from '@/services/api';
+import { useLanguage, roleLabel, categoryLabel } from '@/lib/i18n';
+import { EDUCATION_LEVELS, FIELD_SUGGESTIONS, profileCompleteness } from '@/lib/profileOptions';
+import { cn } from '@/lib/utils';
 import { Navbar } from '@/components/Navbar';
-import { CustomSelect } from '@/components/CustomSelect';
-import { AlertSettingsModal } from '@/components/AlertSettingsModal';
 import { RoleGuard } from '@/components/RoleGuard';
+import { CvUploadCard } from '@/components/CvUploadCard';
+import { SkillsInput } from '@/components/SkillsInput';
+import { MatchBadge } from '@/components/MatchBadge';
+import { AlertSettingsModal } from '@/components/AlertSettingsModal';
+import { Badge, Button, Card, CardHeader, Field, PageHeader, Skeleton, buttonClasses, inputClasses } from '@/components/ui';
 
 function ProfileContent() {
-  const [authChecked, setAuthChecked] = useState(false);
-  const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const { t, language } = useLanguage();
+  const [user, setUser] = useState<User | null>(null);
   const [fullName, setFullName] = useState('');
-  const [fieldOfStudy, setFieldOfStudy] = useState('');
-  const [educationLevel, setEducationLevel] = useState('');
-  const [skillsList, setSkillsList] = useState<string[]>([]);
-  const [newSkillInput, setNewSkillInput] = useState('');
-  const [showAlertModal, setShowAlertModal] = useState(false);
+  const [field, setField] = useState('');
+  const [education, setEducation] = useState('');
+  const [skills, setSkills] = useState('');
   const [saving, setSaving] = useState(false);
-  const [allOpportunities, setAllOpportunities] = useState<Opportunity[]>([]);
+  const [showAlerts, setShowAlerts] = useState(false);
+  const [matches, setMatches] = useState<Opportunity[] | null>(null);
 
   useEffect(() => {
-    const user = getStoredUser();
-    setAuthChecked(true);
-    if (user) {
-      setCurrentUser(user);
-      setFullName(user.full_name || '');
-      if (user.field_of_study) setFieldOfStudy(user.field_of_study);
-      if (user.education_level) setEducationLevel(user.education_level);
-      if (user.skills) {
-        setSkillsList(user.skills.split(',').map(s => s.trim()).filter(Boolean));
-      }
-    }
-
-    fetchOpportunities().then(res => {
-      if (res && res.items) {
-        setAllOpportunities(res.items);
-      }
-    }).catch(() => {});
+    const u = getStoredUser();
+    setUser(u);
+    setFullName(u?.full_name ?? '');
+    setField(u?.field_of_study ?? '');
+    setEducation(u?.education_level ?? '');
+    setSkills(u?.skills ?? '');
   }, []);
 
-  const handleAddSkill = (e: React.FormEvent) => {
-    e.preventDefault();
-    const trimmed = newSkillInput.trim();
-    if (trimmed && !skillsList.includes(trimmed)) {
-      setSkillsList(prev => [...prev, trimmed]);
-      setNewSkillInput('');
+  const applicant = user?.role === 'student' || user?.role === 'public';
+  const scored = canGetMatchScores(user);
+
+  // Top matches use the server's score (the same one the catalogue shows).
+  useEffect(() => {
+    if (!user || !scored) {
+      setMatches([]);
+      return;
     }
-  };
+    fetchOpportunities({}, { page: 1, pageSize: 100 })
+      .then(page =>
+        setMatches(
+          page.items
+            .filter(o => (o.match_score ?? 0) > 0)
+            .sort((a, b) => (b.match_score ?? 0) - (a.match_score ?? 0))
+            .slice(0, 4)
+        )
+      )
+      .catch(() => setMatches([]));
+  }, [user, scored]);
 
-  const handleRemoveSkill = (skill: string) => {
-    setSkillsList(prev => prev.filter(s => s !== skill));
-  };
-
-  const handleSaveProfile = async () => {
+  const save = async (e?: React.FormEvent) => {
+    e?.preventDefault();
     setSaving(true);
     try {
       const updated = await updateUserProfile({
-        full_name: fullName,
-        field_of_study: fieldOfStudy,
-        education_level: educationLevel,
-        skills: skillsList.join(', '),
+        full_name: fullName.trim(),
+        field_of_study: field.trim(),
+        ...(applicant ? { education_level: education, skills } : {}),
       });
-      setCurrentUser(updated);
-      toast.success('Skill profile updated successfully', {
-        description: 'New skills will now automatically calculate your opportunity match score.',
+      setUser(updated);
+      toast.success(t('Profile saved', 'បានរក្សាទុកប្រវត្តិរូប'), {
+        description: applicant ? t('Match scores now use your new details.', 'ពិន្ទុត្រូវគ្នាប្រើព័ត៌មានថ្មីរបស់អ្នកហើយ។') : undefined,
       });
-    } catch {
-      toast.error('Failed to update profile');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : t("Couldn't save your profile. Try again.", 'មិនអាចរក្សាទុកប្រវត្តិរូបបានទេ។ សូមព្យាយាមម្តងទៀត។'));
     } finally {
       setSaving(false);
     }
   };
 
-  // Matched opportunities calculation from real backend opportunities
-  const matchedOpps = allOpportunities
-    .map(opp => {
-      const oppSkills = (opp.skills || '').toLowerCase();
-      const matchedCount = skillsList.filter(s => oppSkills.includes(s.toLowerCase())).length;
-      const score = Math.min(100, Math.max(60, 60 + matchedCount * 12));
-      return { ...opp, dynamicMatchScore: score };
-    })
-    .sort((a, b) => b.dynamicMatchScore - a.dynamicMatchScore)
-    .slice(0, 3);
+  const handleCvUserChange = (u: User) => {
+    setUser(u);
+    setSkills(u.skills ?? '');
+    const token = getStoredToken();
+    if (token) saveAuthSession(token, u);
+  };
 
-  if (!authChecked) {
-    return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
-        <div className="w-7 h-7 rounded-full border-2 border-blue-600 border-t-transparent animate-spin" />
-      </div>
-    );
-  }
-
-  if (!currentUser) {
-    return (
-      <div className="min-h-screen bg-slate-50 flex flex-col font-sans text-slate-900">
-        <Navbar />
-        <div className="flex-1 flex items-center justify-center p-4">
-          <div className="max-w-md w-full bg-white rounded-3xl border border-slate-200 shadow-xl p-8 text-center space-y-4">
-            <div className="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 border border-blue-200 flex items-center justify-center mx-auto">
-              <Lock className="w-5 h-5" />
-            </div>
-            <h1 className="text-lg font-black text-slate-900">Sign In to View Your Profile</h1>
-            <p className="text-xs text-slate-500 leading-relaxed">
-              Sign in or register an account to manage your skills, academic focus, and personalized opportunity match alerts.
-            </p>
-            <div className="flex flex-col sm:flex-row gap-2 pt-2">
-              <Link
-                href="/login?redirect=/profile"
-                className="flex-1 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold"
-              >
-                Sign In
-              </Link>
-              <Link
-                href="/"
-                className="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold"
-              >
-                Back to Catalog
-              </Link>
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  }
+  if (!user) return null;
+  const completeness = profileCompleteness({ field_of_study: field, education_level: education, skills });
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col font-sans text-slate-900">
+    <div lang={language} className="min-h-screen bg-paper text-ink">
       <Navbar />
-
-      <main className="max-w-5xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8 space-y-6 flex-1">
-        {/* Back Link & Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div className="flex items-center space-x-3">
-            <Link
-              href="/"
-              className="p-2 rounded-xl bg-white border border-slate-200 text-slate-500 hover:text-slate-900 shadow-2xs hover:bg-slate-50 transition-colors shrink-0"
-            >
-              <ArrowLeft className="w-4 h-4" />
-            </Link>
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-xl font-black text-slate-900 tracking-tight">Student Skill Profile & Preferences</h1>
-                <span className="px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 text-[10px] font-bold uppercase shrink-0">
-                  {currentUser?.role || 'Student'}
-                </span>
-              </div>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Configure your verified technical skills, academic focus, and notification alerts for automated matching.
-              </p>
-            </div>
-          </div>
-
-          <button
-            onClick={() => setShowAlertModal(true)}
-            className="w-full sm:w-auto px-4 py-2 bg-white hover:bg-slate-50 text-slate-800 rounded-xl text-xs font-bold border border-slate-200 shadow-2xs flex items-center justify-center space-x-2 transition-colors self-start sm:self-auto"
-          >
-            <Bell className="w-3.5 h-3.5 text-blue-600" />
-            <span>Configure Match Alerts</span>
-          </button>
-        </div>
-
-        {/* Profile Grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Left Column: Skill Configuration */}
-          <div className="lg:col-span-2 space-y-6">
-            <div className="bg-white rounded-3xl border border-slate-200/90 p-4 sm:p-6 shadow-2xs space-y-5">
-              <div className="flex items-center space-x-2 border-b border-slate-100 pb-3">
-                <Sparkles className="w-4 h-4 text-blue-600" />
-                <h2 className="text-sm font-bold text-slate-900">Academic & Skill Attributes</h2>
-              </div>
-
-              <div className="space-y-4 text-xs">
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Full Name</label>
-                  <input
-                    type="text"
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs focus:outline-none focus:border-blue-500 focus:bg-white transition-colors"
-                  />
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block font-bold text-slate-700 mb-1">Field of Study</label>
-                    <CustomSelect
-                      value={fieldOfStudy}
-                      onChange={setFieldOfStudy}
-                      ariaLabel="Field of Study"
-                      options={[
-                        { value: 'Computer Science & Engineering', label: 'Computer Science & Engineering' },
-                        { value: 'Information Technology', label: 'Information Technology' },
-                        { value: 'Software Engineering', label: 'Software Engineering' },
-                        { value: 'Data Science & AI', label: 'Data Science & AI' },
-                        { value: 'Telecommunication & Networking', label: 'Telecommunication & Networking' },
-                        { value: 'Business Information Systems', label: 'Business Information Systems' },
-                      ]}
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block font-bold text-slate-700 mb-1">Education Level</label>
-                    <CustomSelect
-                      value={educationLevel}
-                      onChange={setEducationLevel}
-                      ariaLabel="Education Level"
-                      options={[
-                        { value: 'Bachelor Year 1', label: 'Bachelor Year 1' },
-                        { value: 'Bachelor Year 2', label: 'Bachelor Year 2' },
-                        { value: 'Bachelor Year 3', label: 'Bachelor Year 3' },
-                        { value: 'Bachelor Year 4', label: 'Bachelor Year 4 (Graduating)' },
-                        { value: "Master's Candidate", label: "Master's Candidate" },
-                        { value: 'Doctorate', label: 'Doctorate / Ph.D.' },
-                      ]}
-                    />
-                  </div>
-                </div>
-
-                {/* Skills Manager */}
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1.5">
-                    Technical Skills & Keywords (used for automatic matching)
-                  </label>
-                  <form onSubmit={handleAddSkill} className="flex flex-col sm:flex-row gap-2 mb-3">
-                    <input
-                      type="text"
-                      placeholder="e.g. Docker, Next.js, Figma, CyberSecurity..."
-                      value={newSkillInput}
-                      onChange={(e) => setNewSkillInput(e.target.value)}
-                      className="flex-1 min-w-0 bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs focus:outline-none focus:border-blue-500 focus:bg-white transition-colors"
-                    />
-                    <button
-                      type="submit"
-                      className="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold flex items-center justify-center space-x-1 shadow-2xs transition-colors shrink-0"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      <span>Add</span>
-                    </button>
-                  </form>
-
-                  <div className="flex flex-wrap gap-2 pt-1">
-                    {skillsList.map((skill) => (
-                      <span
-                        key={skill}
-                        className="inline-flex items-center space-x-1.5 px-3 py-1 rounded-xl bg-blue-50 text-blue-800 border border-blue-200/80 text-xs font-semibold shadow-2xs"
-                      >
-                        <span>{skill}</span>
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveSkill(skill)}
-                          className="hover:text-rose-600 transition-colors"
-                        >
-                          <X className="w-3 h-3" />
-                        </button>
-                      </span>
-                    ))}
-                    {skillsList.length === 0 && (
-                      <p className="text-xs text-slate-400 italic">No skills added yet. Add key technical skills above.</p>
-                    )}
-                  </div>
-                </div>
-
-                <div className="pt-3 border-t border-slate-100 flex justify-end">
-                  <button
-                    onClick={handleSaveProfile}
-                    disabled={saving}
-                    className="w-full sm:w-auto px-5 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-xl text-xs font-bold shadow-md shadow-blue-500/20 flex items-center justify-center space-x-1.5 transition-all"
-                  >
-                    <Save className="w-3.5 h-3.5" />
-                    <span>{saving ? 'Saving...' : 'Save Profile Changes'}</span>
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Right Column: Dynamic Match Recommendations */}
-          <div className="space-y-6">
-            <div className="bg-white rounded-3xl border border-slate-200/90 p-5 shadow-2xs space-y-4">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
-                <div className="flex items-center space-x-2">
-                  <Award className="w-4 h-4 text-emerald-600" />
-                  <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider">Top Matched Postings</h3>
-                </div>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
-                  Live Match
-                </span>
-              </div>
-
-              <div className="space-y-3">
-                {matchedOpps.map((opp) => (
-                  <div
-                    key={opp.id}
-                    className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 hover:bg-blue-50/40 transition-colors space-y-1.5"
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="text-[10px] font-extrabold uppercase text-slate-500">{opp.category}</span>
-                      <span className="text-[11px] font-extrabold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200/80">
-                        {opp.dynamicMatchScore}% Match
-                      </span>
-                    </div>
-                    <h4 className="text-xs font-bold text-slate-900 line-clamp-1">{opp.title}</h4>
-                    <p className="text-[11px] text-slate-500">{opp.organization}</p>
-                    <Link
-                      href={`/opportunities/${opp.id}`}
-                      className="inline-flex items-center space-x-1 text-[11px] font-bold text-blue-600 hover:text-blue-800 pt-1"
-                    >
-                      <span>View details</span>
-                      <ExternalLink className="w-2.5 h-2.5" />
-                    </Link>
-                  </div>
-                ))}
-              </div>
-
-              <Link
-                href="/"
-                className="block text-center py-2 text-xs font-bold text-slate-600 hover:text-blue-600 bg-slate-100 hover:bg-slate-200/80 rounded-xl transition-colors"
-              >
-                Explore All Matching Listings →
+      <main className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+        <PageHeader
+          title={t('Your profile', 'ប្រវត្តិរូបរបស់អ្នក')}
+          description={
+            applicant
+              ? t('Your studies and skills decide your match scores.', 'ការសិក្សា និងជំនាញរបស់អ្នក កំណត់ពិន្ទុត្រូវគ្នា។')
+              : t('How you appear on the listings you post.', 'របៀបដែលអ្នកបង្ហាញលើឱកាសដែលអ្នកប្រកាស។')
+          }
+          badge={<Badge tone={user.role === 'teacher' ? 'teacher' : user.role === 'staff' ? 'staff' : 'primary'}>{roleLabel(user.role, language)}</Badge>}
+          actions={
+            applicant ? (
+              <Button variant="secondary" onClick={() => setShowAlerts(true)}>
+                <Bell className="w-4 h-4" aria-hidden />
+                {t('Match alerts', 'ការជូនដំណឹង')}
+              </Button>
+            ) : (
+              <Link href={user.role === 'teacher' ? '/teacher' : user.role === 'staff' ? '/staff' : '/admin'} className={buttonClasses('secondary')}>
+                {t('Go to my postings', 'ទៅការប្រកាសរបស់ខ្ញុំ')}
               </Link>
-            </div>
+            )
+          }
+        />
+
+        <div className={cn('grid gap-6', applicant && 'lg:grid-cols-[1fr_22rem]')}>
+          <div className="space-y-6 min-w-0">
+            <Card>
+              <CardHeader title={t('About you', 'អំពីអ្នក')} />
+              <form onSubmit={save} className="p-5 space-y-5">
+                <div className="grid sm:grid-cols-2 gap-4">
+                  <Field label={t('Full name', 'ឈ្មោះពេញ')} htmlFor="pf-name">
+                    <input id="pf-name" value={fullName} onChange={e => setFullName(e.target.value)} className={inputClasses} />
+                  </Field>
+                  <Field label={t('Email', 'អ៊ីមែល')} htmlFor="pf-email" hint={needsEmailVerification(user) ? t('Not verified yet', 'មិនទាន់បានបញ្ជាក់') : undefined}>
+                    <input id="pf-email" value={user.email} disabled className={inputClasses} />
+                  </Field>
+                  <Field label={applicant ? t('Field of study', 'ជំនាញសិក្សា') : t('Department or faculty', 'ដេប៉ាតឺម៉ង់ ឬមហាវិទ្យាល័យ')} htmlFor="pf-field">
+                    <input id="pf-field" list="pf-field-list" value={field} onChange={e => setField(e.target.value)} className={inputClasses} />
+                    <datalist id="pf-field-list">
+                      {FIELD_SUGGESTIONS.map(f => (
+                        <option key={f} value={f} />
+                      ))}
+                    </datalist>
+                  </Field>
+                  {applicant && (
+                    <Field label={t('Education level', 'កម្រិតសិក្សា')} htmlFor="pf-edu">
+                      <select id="pf-edu" value={education} onChange={e => setEducation(e.target.value)} className={inputClasses}>
+                        <option value="">{t('Choose…', 'ជ្រើសរើស…')}</option>
+                        {EDUCATION_LEVELS.map(l => (
+                          <option key={l.value} value={l.value}>
+                            {language === 'km' ? l.km : l.en}
+                          </option>
+                        ))}
+                        {education && !EDUCATION_LEVELS.some(l => l.value === education) && <option value={education}>{education}</option>}
+                      </select>
+                    </Field>
+                  )}
+                </div>
+                {applicant && (
+                  <Field label={t('Skills', 'ជំនាញ')} htmlFor="pf-skills" hint={t('Skills count for 60% of the match score.', 'ជំនាញមានទម្ងន់ ៦០% នៃពិន្ទុត្រូវគ្នា។')}>
+                    <SkillsInput id="pf-skills" value={skills} onChange={setSkills} />
+                  </Field>
+                )}
+                <div className="flex justify-end pt-2 border-t border-line">
+                  <Button type="submit" disabled={saving} className="mt-3">
+                    {saving ? t('Saving…', 'កំពុងរក្សាទុក…') : t('Save changes', 'រក្សាទុកការផ្លាស់ប្តូរ')}
+                  </Button>
+                </div>
+              </form>
+            </Card>
+
+            {applicant && <CvUploadCard user={{ ...user, skills }} onUserChange={handleCvUserChange} />}
           </div>
+
+          {applicant && (
+            <div className="space-y-6">
+              <Card className="p-5">
+                <div className="flex items-baseline justify-between">
+                  <h2 className="text-lg font-semibold">{t('Profile strength', 'ភាពពេញលេញនៃប្រវត្តិរូប')}</h2>
+                  <span className="font-display text-2xl font-bold tabular-nums">{completeness.percent}%</span>
+                </div>
+                <div
+                  className="mt-3 h-2 rounded-full bg-neutral-100 overflow-hidden"
+                  role="progressbar"
+                  aria-label={t('Profile strength', 'ភាពពេញលេញនៃប្រវត្តិរូប')}
+                  aria-valuenow={completeness.percent}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                >
+                  <div className="h-full bg-primary-600 transition-all" style={{ width: `${completeness.percent}%` }} />
+                </div>
+                <ul className="mt-4 space-y-2 text-sm">
+                  {completeness.parts.map(p => (
+                    <li key={p.key} className={cn('flex items-center gap-2', p.done ? 'text-ink' : 'text-muted')}>
+                      {p.done ? <Check className="w-4 h-4 text-success-600" aria-hidden /> : <Circle className="w-4 h-4" aria-hidden />}
+                      {language === 'km' ? p.km : p.en}
+                    </li>
+                  ))}
+                </ul>
+              </Card>
+
+              <Card>
+                <CardHeader title={t('Your top matches', 'ឱកាសដែលត្រូវនឹងអ្នកបំផុត')} />
+                <div className="p-5">
+                  {!scored ? (
+                    <p className="text-sm text-muted">
+                      {needsEmailVerification(user)
+                        ? t('Verify your email to see match scores.', 'សូមបញ្ជាក់អ៊ីមែល ដើម្បីមើលពិន្ទុត្រូវគ្នា។')
+                        : t('Add your field, level or skills and save to see match scores.', 'បន្ថែមជំនាញសិក្សា កម្រិត ឬជំនាញ ហើយរក្សាទុក ដើម្បីមើលពិន្ទុ។')}
+                    </p>
+                  ) : matches === null ? (
+                    <div className="space-y-3">
+                      <Skeleton className="h-12" />
+                      <Skeleton className="h-12" />
+                    </div>
+                  ) : matches.length === 0 ? (
+                    <p className="text-sm text-muted">{t('No matches yet. Try adding more skills.', 'មិនទាន់មានទេ។ សាកល្បងបន្ថែមជំនាញ។')}</p>
+                  ) : (
+                    <ul className="divide-y divide-line -my-2">
+                      {matches.map(opp => (
+                        <li key={opp.id} className="py-3">
+                          <Link href={`/opportunities/${opp.id}`} className="group block">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-xs text-muted">{categoryLabel(opp.category, language)}</span>
+                              <MatchBadge score={opp.match_score} language={language} size="xs" />
+                            </div>
+                            <p className="font-medium leading-snug group-hover:text-primary-700">{opp.title}</p>
+                            <p className="text-sm text-muted">{opp.organization}</p>
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {scored && (
+                    <Link href="/opportunities?match=high" className="mt-4 inline-block text-sm font-semibold text-primary-700 hover:underline underline-offset-4">
+                      {t('See all strong matches', 'មើលឱកាសដែលត្រូវខ្លាំងទាំងអស់')}
+                    </Link>
+                  )}
+                </div>
+              </Card>
+            </div>
+          )}
         </div>
       </main>
 
-      <AlertSettingsModal
-        isOpen={showAlertModal}
-        onClose={() => setShowAlertModal(false)}
-      />
+      <AlertSettingsModal isOpen={showAlerts} onClose={() => setShowAlerts(false)} />
     </div>
   );
 }

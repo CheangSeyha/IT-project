@@ -1,15 +1,100 @@
-@import url('https://fonts.googleapis.com/css2?family=Kantumruy+Pro:ital,wght@0,100..700;1,100..700&display=swap');
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * Design tokens ("Mekong & saffron"). RGB channels, so Tailwind can add opacity (bg-primary/10).
+ * Fonts come from next/font in layout.tsx as --font-display, --font-body and --font-khmer.
+ * To add a dark theme later, redefine these variables under a [data-theme="dark"] selector.
+ */
 :root {
-  --font-khmer: 'Kantumruy Pro', sans-serif;
-  /* 17px base: every rem-based size (text, icons, spacing) grows together, so the UI stays in proportion. */
-  font-size: 106.25%;
-  --background: #f8fafc;
-  --foreground: #0f172a;
+  --surface: 255 255 255;
+  /* neutral */
+  --neutral-50: 245 247 245; /* #F5F7F5 */
+  --neutral-100: 236 240 237; /* #ECF0ED */
+  --neutral-200: 220 227 223; /* #DCE3DF */
+  --neutral-300: 195 205 200; /* #C3CDC8 */
+  --neutral-400: 102 116 111; /* #66746F */
+  --neutral-500: 83 98 93; /* #53625D */
+  --neutral-600: 70 84 79; /* #46544F */
+  --neutral-700: 52 65 61; /* #34413D */
+  --neutral-800: 35 48 44; /* #23302C */
+  --neutral-900: 22 33 31; /* #16211F */
+  --neutral-950: 13 21 19; /* #0D1513 */
+  /* primary */
+  --primary-50: 238 246 244; /* #EEF6F4 */
+  --primary-100: 213 234 229; /* #D5EAE5 */
+  --primary-200: 171 212 203; /* #ABD4CB */
+  --primary-300: 120 184 170; /* #78B8AA */
+  --primary-400: 63 148 131; /* #3F9483 */
+  --primary-500: 28 117 101; /* #1C7565 */
+  --primary-600: 14 90 79; /* #0E5A4F */
+  --primary-700: 11 74 65; /* #0B4A41 */
+  --primary-800: 10 60 53; /* #0A3C35 */
+  --primary-900: 8 47 42; /* #082F2A */
+  --primary-950: 4 32 28; /* #04201C */
+  /* accent */
+  --accent-50: 254 248 236; /* #FEF8EC */
+  --accent-100: 252 237 203; /* #FCEDCB */
+  --accent-200: 249 218 148; /* #F9DA94 */
+  --accent-300: 244 194 90; /* #F4C25A */
+  --accent-400: 239 174 51; /* #EFAE33 */
+  --accent-500: 233 162 26; /* #E9A21A */
+  --accent-600: 201 132 16; /* #C98410 */
+  --accent-700: 160 101 15; /* #A0650F */
+  --accent-800: 127 79 19; /* #7F4F13 */
+  --accent-900: 104 65 20; /* #684114 */
+  --accent-950: 60 34 6; /* #3C2206 */
+  /* teacher */
+  --teacher-50: 246 243 250; /* #F6F3FA */
+  --teacher-100: 236 229 245; /* #ECE5F5 */
+  --teacher-200: 217 203 235; /* #D9CBEB */
+  --teacher-300: 190 166 219; /* #BEA6DB */
+  --teacher-400: 156 125 196; /* #9C7DC4 */
+  --teacher-500: 128 98 174; /* #8062AE */
+  --teacher-600: 106 76 147; /* #6A4C93 */
+  --teacher-700: 87 61 121; /* #573D79 */
+  --teacher-800: 70 50 99; /* #463263 */
+  --teacher-900: 58 42 81; /* #3A2A51 */
+  --teacher-950: 36 25 51; /* #241933 */
+  /* staff */
+  --staff-50: 239 245 252; /* #EFF5FC */
+  --staff-100: 220 232 247; /* #DCE8F7 */
+  --staff-200: 185 209 239; /* #B9D1EF */
+  --staff-300: 138 178 227; /* #8AB2E3 */
+  --staff-400: 80 137 208; /* #5089D0 */
+  --staff-500: 45 110 187; /* #2D6EBB */
+  --staff-600: 31 95 168; /* #1F5FA8 */
+  --staff-700: 26 78 138; /* #1A4E8A */
+  --staff-800: 24 63 110; /* #183F6E */
+  --staff-900: 21 52 90; /* #15345A */
+  --staff-950: 14 33 58; /* #0E213A */
+  /* success */
+  --success-50: 239 248 242; /* #EFF8F2 */
+  --success-100: 216 239 224; /* #D8EFE0 */
+  --success-200: 178 223 195; /* #B2DFC3 */
+  --success-300: 127 199 156; /* #7FC79C */
+  --success-400: 74 168 113; /* #4AA871 */
+  --success-500: 42 140 85; /* #2A8C55 */
+  --success-600: 30 122 70; /* #1E7A46 */
+  --success-700: 25 98 58; /* #19623A */
+  --success-800: 22 78 48; /* #164E30 */
+  --success-900: 19 64 41; /* #134029 */
+  --success-950: 10 36 22; /* #0A2416 */
+  /* danger */
+  --danger-50: 254 243 242; /* #FEF3F2 */
+  --danger-100: 254 228 226; /* #FEE4E2 */
+  --danger-200: 254 205 202; /* #FECDCA */
+  --danger-300: 253 162 155; /* #FDA29B */
+  --danger-400: 249 112 102; /* #F97066 */
+  --danger-500: 224 69 58; /* #E0453A */
+  --danger-600: 180 35 24; /* #B42318 */
+  --danger-700: 145 32 24; /* #912018 */
+  --danger-800: 122 28 22; /* #7A1C16 */
+  --danger-900: 100 26 21; /* #641A15 */
+  --danger-950: 58 11 8; /* #3A0B08 */
+  --background: rgb(var(--neutral-50));
+  --foreground: rgb(var(--neutral-900));
 }
 
 html,
@@ -20,30 +105,31 @@ body {
 body {
   color: var(--foreground);
   background: var(--background);
-  font-family: 'Kantumruy Pro', var(--font-geist-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-family: var(--font-body), var(--font-khmer), system-ui, -apple-system, "Segoe UI", sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Modern, Clean Khmer Typography */
-[lang="km"],
-.font-khmer,
-html[lang="km"] html,
-body {
-  overflow-x: clip;
+/* Headings use the display face: tight and confident. */
+h1, h2, h3 {
+  font-family: var(--font-display), var(--font-khmer), system-ui, sans-serif;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
 }
 
-body {
-  font-family: 'Kantumruy Pro', -apple-system, BlinkMacSystemFont, sans-serif;
+/* One visible keyboard focus ring everywhere (primary-600 on white = 8:1). */
+:focus-visible {
+  outline: 2px solid rgb(var(--primary-600));
+  outline-offset: 2px;
+  border-radius: 4px;
 }
 
-/* Ensure Khmer script characters and subscripts (ជើង) never get squashed by tracking-tight */
+/* Khmer: script characters and subscripts (ជើង) must never be squashed by tracking. */
 [lang="km"] *,
 html[lang="km"] * {
   letter-spacing: normal !important;
 }
 
-/* Eliminate faux-bold/stroke bloat on headings when rendered in Khmer */
 [lang="km"] h1,
 [lang="km"] h2,
 [lang="km"] h3,
@@ -51,7 +137,7 @@ html[lang="km"] * {
 [lang="km"] .font-black,
 [lang="km"] .font-extrabold {
   font-weight: 700 !important;
-  line-height: 1.35 !important;
+  line-height: 1.4 !important;
 }
 
 [lang="km"] p,
@@ -59,7 +145,7 @@ html[lang="km"] * {
 [lang="km"] button,
 [lang="km"] input,
 [lang="km"] select {
-  line-height: 1.5;
+  line-height: 1.6;
 }
 
 /* Search boxes have their own clear (X) button, so hide the browser's built-in one. */
@@ -70,11 +156,11 @@ input[type='search']::-webkit-search-decoration {
   display: none;
 }
 
-/* Dropdowns: one consistent chevron with room around it, instead of the browser arrow pressed against the edge. */
+/* Dropdowns: one consistent chevron with room around it. */
 select:not([multiple]) {
   -webkit-appearance: none;
   appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%2364748b' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 8l4 4 4-4'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%2353625D' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 8l4 4 4-4'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 0.75rem center;
   background-size: 1.1em;
@@ -82,63 +168,47 @@ select:not([multiple]) {
   text-overflow: ellipsis;
 }
 
-/* Scroll areas inside the page (modal bodies, lists, tables, tabs) scroll without a visible bar.
-   Only the page itself keeps its scrollbar. */
-body * {
-  scrollbar-width: none;
+/* Thin, quiet scrollbars (still visible, so people can tell an area scrolls). */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(var(--neutral-300)) transparent;
 }
-body *::-webkit-scrollbar {
-  display: none;
-}
-
-/* Custom sleek scrollbar (the page's own) */
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 8px;
+  height: 8px;
 }
 ::-webkit-scrollbar-track {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
+  background: rgb(var(--neutral-300));
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+  background: rgb(var(--neutral-400));
 }
 
-/* Mesh gradient accent glow */
+/* Kept for compatibility: a flat surface, no glow. */
 .bg-radial-glow {
-  background: radial-gradient(circle at 50% 0%, rgba(59, 130, 246, 0.08) 0%, rgba(99, 102, 241, 0.04) 40%, transparent 75%);
+  background: transparent;
 }
 
 @keyframes shimmer {
-  0% {
-    transform: translateX(-150%);
-  }
-  50%, 100% {
-    transform: translateX(150%);
-  }
+  0% { transform: translateX(-150%); }
+  50%, 100% { transform: translateX(150%); }
 }
-
 .animate-shimmer {
   animation: shimmer 3.5s cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }
 
 @keyframes partner-marquee {
-  0% {
-    transform: translateX(0);
-  }
-  100% {
-    transform: translateX(-50%);
-  }
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
 }
-
 .partner-marquee-track {
   animation: partner-marquee 44s linear infinite;
   will-change: transform;
 }
-
 .partner-marquee-container:hover .partner-marquee-track {
   animation-play-state: paused;
 }
@@ -146,6 +216,10 @@ body *::-webkit-scrollbar {
 @media (prefers-reduced-motion: reduce) {
   .partner-marquee-track {
     animation-play-state: paused;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
   }
 }
 

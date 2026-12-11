@@ -1,5 +1,7 @@
 // End-to-end: real browser + real Next.js app + real FastAPI backend (fresh demo database).
 import { test, expect, type Page } from '@playwright/test';
+import fs from 'node:fs';
+import path from 'node:path';
 
 const API = 'http://127.0.0.1:8010/api/v1';
 
@@ -20,36 +22,46 @@ async function login(page: Page, email: string, password = 'password123') {
   await page.waitForURL(url => !url.pathname.startsWith('/login'), { timeout: 15_000 });
 }
 
+/** The newest 6-digit code the backend "emailed" to this address (dev outbox, see playwright.config.ts). */
+function emailedCode(email: string): string {
+  const file = path.join(process.env.OPPHUB_E2E_OUTBOX_DIR ?? '', 'outbox.jsonl');
+  const mails = fs.readFileSync(file, 'utf8').trim().split('\n').map(line => JSON.parse(line));
+  const mail = mails.reverse().find((m: { to: string }) => m.to === email);
+  return /\b(\d{6})\b/.exec(mail.body)![1];
+}
+
 const bookmarkSaved = (page: Page) =>
   page.waitForResponse(r => r.url().includes('/tracking/bookmarks/') && r.request().method() === 'POST' && r.ok());
 
 const card = (page: Page, title: string) =>
-  page.locator('#work-catalog').locator('div.group', { hasText: title }).first();
+  page.locator('#work-catalog').locator('article.group', { hasText: title }).first();
 
 test.describe('visitor (not logged in)', () => {
   test('sees no match scores and the match filter is disabled', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/opportunities');
     await expect(page.getByText('Chevening Master\'s Scholarship 2027').first()).toBeVisible();
     await expect(page.getByTitle(/% match with your profile/)).toHaveCount(0);
     await expect(page.getByLabel('High profile match only')).toBeDisabled();
   });
 
   test('sees listings from the backend', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/opportunities');
     await expect(page.getByText('Chevening Master\'s Scholarship 2027').first()).toBeVisible();
     await expect(page.getByRole('link', { name: /sign in/i }).first()).toBeVisible();
   });
 
   test('Overseas filter shows only international listings', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/opportunities');
     await page.locator('#work-catalog').getByRole('button', { name: 'Overseas' }).click();
+    // Filters live in the URL, so the search can be shared.
+    await expect(page).toHaveURL(/scope=international/);
     await expect(page.locator('#work-catalog').getByText('Overseas', { exact: true }).first()).toBeVisible();
     await expect(page.getByText('Senior Full-Stack Developer (FastAPI & Next.js)')).toHaveCount(0);
     await expect(page.getByText('Chevening Master\'s Scholarship 2027').first()).toBeVisible();
   });
 
   test('bookmarking asks the visitor to sign in', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/opportunities');
     await page.getByTitle('Save Bookmark').first().click();
     await expect(page.getByText(/sign in|log in|register/i).first()).toBeVisible();
     // nothing saved, visitor still has no session
@@ -66,11 +78,45 @@ test.describe('login', () => {
 
   test('student logs in, sees their name, then logs out', async ({ page }) => {
     await login(page, 'student@opphub.kh');
-    await expect(page).toHaveURL('/');
+    await expect(page).toHaveURL('/opportunities');
     await expect(page.getByText('Sokha Chan').first()).toBeVisible();
     await page.getByTitle('Sign Out').click();
+    await expect(page).toHaveURL('/');
     await expect(page.getByRole('link', { name: /sign in/i }).first()).toBeVisible();
     expect(await page.evaluate(() => localStorage.getItem('opphub_token'))).toBeNull();
+  });
+});
+
+// US-16 (docs/testing/student-verify-cv-test-plan.md)
+test.describe('email verification', () => {
+  test('student verifies email after sign-up', async ({ page }) => {
+    const email = `pw-verify-${Date.now()}@student.kh`;
+    await page.goto('/login?mode=register&role=student');
+    const form = page.locator('form').filter({ has: page.getByPlaceholder('e.g. Sothea Meng') });
+    await form.getByPlaceholder('e.g. Sothea Meng').fill('PW Verify');
+    await form.getByPlaceholder('name@institution.edu.kh').fill(email);
+    await form.locator('input[type="password"]').first().fill('Verify12345');
+    await form.locator('button[type="submit"]').click();
+
+    await expect(page).toHaveURL(/\/verify-email/, { timeout: 15_000 });
+    await expect(page.getByRole('heading', { name: 'Verify your email' })).toBeVisible();
+
+    await page.getByLabel('Verification code').fill(emailedCode(email));
+    await page.getByRole('button', { name: 'Verify', exact: true }).click();
+
+    await expect(page).toHaveURL(/\/onboarding/, { timeout: 15_000 });
+    await expect(page.getByText(/Verify your email to bookmark/)).toHaveCount(0);
+    await page.getByRole('link', { name: 'Skip for now' }).click();
+    await expect(page).toHaveURL(/\/opportunities$/);
+  });
+
+  test('an unverified student sees the banner and is sent to verify on sign-in', async ({ page, request }) => {
+    const email = `pw-unverified-${Date.now()}@student.kh`;
+    await request.post(`${API}/auth/register`, { data: { email, password: 'Verify12345', full_name: 'PW Later' } });
+    await submitLogin(page, email, 'Verify12345');
+    await expect(page).toHaveURL(/\/verify-email/, { timeout: 15_000 });
+    await page.getByRole('button', { name: 'Browse first' }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Verify your email to bookmark' })).toBeVisible();
   });
 });
 
@@ -116,7 +162,9 @@ test.describe('student journey', () => {
   test('track a listing and move it through the pipeline', async ({ page }) => {
     const title = 'MEXT Japanese Government Postgraduate Research Scholarship';
     await card(page, title).getByTitle('Track in Pipeline').click();
-    await expect(page.getByText('Student Application Pipeline')).toBeVisible();
+    await expect(card(page, title).getByTitle('Track in Pipeline')).toBeDisabled();
+    await page.getByRole('navigation', { name: 'Main' }).first().getByRole('link', { name: /my applications/i }).click();
+    await expect(page.getByRole('heading', { name: 'My applications' })).toBeVisible();
     const select = page.locator('select').filter({ has: page.locator('option[value="interviewing"]') }).first();
     await select.selectOption('interviewing');
     await expect(page.getByText('1 Interviewing')).toBeVisible();
@@ -134,8 +182,7 @@ test.describe('student journey', () => {
 test.describe('role pages', () => {
   test('admin sees the user list on /admin', async ({ page }) => {
     await login(page, 'admin@opphub.kh');
-    await expect(page.getByText('System Administrator').first()).toBeVisible();
-    await page.goto('/admin');
+    await expect(page).toHaveURL(/\/admin/);
     await expect(page.getByText('System Health & Crawl Metrics')).toBeVisible();
     await page.getByRole('button', { name: /user roles & rbac/i }).click();
     await expect(page.getByText('student@opphub.kh').first()).toBeVisible({ timeout: 15_000 });
@@ -143,18 +190,53 @@ test.describe('role pages', () => {
 
   test('staff can open the staff dashboard', async ({ page }) => {
     await login(page, 'staff@opphub.kh');
-    await page.goto('/staff');
     await expect(page).toHaveURL(/\/staff/);
+    await expect(page.getByRole('heading', { name: 'My postings' })).toBeVisible();
     await expect(page.locator('body')).not.toContainText('Application error');
+  });
+
+  // UI-15 / UI-16: post, edit and delete through the shared form and confirm dialog
+  test('staff posts, edits and deletes their own listing', async ({ page }) => {
+    await login(page, 'staff@opphub.kh');
+    await page.goto('/staff?new=1');
+    const form = page.getByRole('dialog', { name: 'Post opportunity' });
+    const title = `PW Posting ${Date.now()}`;
+    await form.getByLabel('Title').fill(title);
+    await form.getByLabel('Employer or organization').fill('E2E Org');
+    await form.getByLabel('Description').fill('Made by Playwright');
+    await form.getByLabel('Deadline').fill('2099-06-30');
+    await form.getByRole('button', { name: 'Post opportunity' }).click();
+    const row = page.getByRole('listitem').filter({ hasText: title });
+    await expect(row).toBeVisible();
+
+    await row.getByRole('button', { name: 'Edit' }).click();
+    const edit = page.getByRole('dialog', { name: 'Edit opportunity' });
+    await edit.getByLabel('Title').fill(`${title} (edited)`);
+    await edit.getByRole('button', { name: 'Save changes' }).click();
+    const edited = page.getByRole('listitem').filter({ hasText: `${title} (edited)` });
+    await expect(edited).toBeVisible();
+
+    await edited.getByRole('button', { name: 'Delete' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
+    await expect(page.getByRole('listitem').filter({ hasText: title })).toHaveCount(0);
   });
 });
 
 test.describe('catalogue', () => {
+  // UI-11: a shared link restores the search
+  test('opens with the filters from the URL', async ({ page, request }) => {
+    const scholarships = (await (await request.get(`${API}/opportunities?category=scholarship`)).json()).total;
+    await page.goto('/opportunities?category=scholarship');
+    await expect(page.getByRole('group', { name: 'Category' }).getByRole('button', { name: /^Scholarship/, pressed: true }).first()).toBeVisible();
+    await expect(page.getByText(/Showing/).first()).toContainText(`Showing ${scholarships} listings`);
+    await expect(page.getByText('Senior Full-Stack Developer (FastAPI & Next.js)')).toHaveCount(0);
+  });
+
   // FE-01 (fixed): listings load in pages of 24 with "Load more" (see the pagination test at the end).
   test('shows every listing, not only the first 10', async ({ page, request }) => {
     const total = (await (await request.get(`${API}/opportunities`)).json()).total;
     expect(total).toBeGreaterThan(10);
-    await page.goto('/');
+    await page.goto('/opportunities');
     await expect(page.getByText(/Showing/).first()).toContainText(String(total), { timeout: 10_000 });
   });
 });
@@ -204,7 +286,7 @@ test.describe('staff analytics', () => {
 
     const staff = await browser.newPage();
     await login(staff, 'staff@opphub.kh');
-    await staff.goto('/staff');
+    await staff.goto('/staff?tab=analytics');
     await expect(staff.getByText('“fastapi”')).toBeVisible({ timeout: 15_000 });
     await staff.close();
   });
@@ -230,7 +312,7 @@ test.describe('pagination', () => {
       }
       const total = seeded + extra;
 
-      await page.goto('/');
+      await page.goto('/opportunities');
       await expect(page.getByText(/Showing/).first()).toContainText(`Showing 24 of ${total} listings`);
       await page.getByRole('button', { name: `Load ${total - 24} more` }).click();
       await expect(page.getByText(/Showing/).first()).toContainText(`Showing ${total} listings`);

@@ -1,12 +1,12 @@
 from datetime import datetime, timedelta
 from typing import List, Optional
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select, and_, func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
-from app.api.v1.auth import get_current_user, get_current_active_user, require_role
+from app.api.v1.auth import get_current_user, require_role, require_verified_user
 from app.models.user import User, UserRole
 from app.models.opportunity import Opportunity
 from app.models.scraper import ScraperLog
@@ -23,6 +23,11 @@ from app.schemas.tracking import (
 
 router = APIRouter()
 
+# Lists below return at most `limit` rows (newest first); `offset` pages further back.
+MAX_LIST_LIMIT = 500
+Limit = Query(200, ge=1, le=MAX_LIST_LIMIT)
+Offset = Query(0, ge=0)
+
 
 async def ensure_opportunity_exists(db: AsyncSession, opportunity_id: int) -> None:
     if await db.get(Opportunity, opportunity_id) is None:
@@ -32,14 +37,18 @@ async def ensure_opportunity_exists(db: AsyncSession, opportunity_id: int) -> No
 # --- Bookmarks ---
 @router.get("/bookmarks", response_model=List[OpportunityResponse])
 async def list_bookmarks(
+    limit: int = Limit,
+    offset: int = Offset,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_active_user),
+    current_user: User = Depends(require_verified_user),
 ):
     query = (
         select(Opportunity)
         .join(Bookmark, Bookmark.opportunity_id == Opportunity.id)
         .where(Bookmark.user_id == current_user.id)
-        .order_by(Bookmark.created_at.desc())
+        .order_by(Bookmark.created_at.desc(), Bookmark.id.desc())
+        .offset(offset)
+        .limit(limit)
     )
     res = await db.execute(query)
     opps = res.scalars().all()
@@ -55,7 +64,7 @@ async def list_bookmarks(
 async def toggle_bookmark(
     opportunity_id: int,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_active_user),
+    current_user: User = Depends(require_verified_user),
 ):
     await ensure_opportunity_exists(db, opportunity_id)
     res = await db.execute(
@@ -80,21 +89,30 @@ async def toggle_bookmark(
 # --- Application Tracker ---
 @router.get("/applications", response_model=List[ApplicationTrackerResponse])
 async def list_applications(
+    limit: int = Limit,
+    offset: int = Offset,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_active_user),
+    current_user: User = Depends(require_verified_user),
 ):
     query = (
         select(ApplicationTracker)
         .where(ApplicationTracker.user_id == current_user.id)
-        .order_by(ApplicationTracker.updated_at.desc())
+        .order_by(ApplicationTracker.updated_at.desc(), ApplicationTracker.id.desc())
+        .offset(offset)
+        .limit(limit)
     )
     res = await db.execute(query)
     trackers = res.scalars().all()
 
+    # One query for all the listings, not one per tracker.
+    opp_ids = {tr.opportunity_id for tr in trackers}
+    opps = {}
+    if opp_ids:
+        opps = {o.id: o for o in (await db.execute(select(Opportunity).where(Opportunity.id.in_(opp_ids)))).scalars()}
+
     items = []
     for tr in trackers:
-        opp_res = await db.execute(select(Opportunity).where(Opportunity.id == tr.opportunity_id))
-        opp = opp_res.scalars().first()
+        opp = opps.get(tr.opportunity_id)
         tr_resp = ApplicationTrackerResponse.from_orm(tr)
         if opp:
             tr_resp.opportunity = OpportunityResponse.from_orm(opp)
@@ -106,7 +124,7 @@ async def list_applications(
 async def create_application_tracker(
     tracker_in: ApplicationTrackerCreate,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_active_user),
+    current_user: User = Depends(require_verified_user),
 ):
     await ensure_opportunity_exists(db, tracker_in.opportunity_id)
     res = await db.execute(
@@ -133,7 +151,12 @@ async def create_application_tracker(
         applied_date=datetime.utcnow(),
     )
     db.add(new_tracker)
-    await db.commit()
+    try:
+        await db.commit()
+    except IntegrityError:
+        # Another request created this tracker at the same moment: update that one instead.
+        await db.rollback()
+        return await create_application_tracker(tracker_in, db, current_user)
     await db.refresh(new_tracker)
     return ApplicationTrackerResponse.from_orm(new_tracker)
 
@@ -143,7 +166,7 @@ async def update_application_tracker(
     tracker_id: int,
     tracker_update: ApplicationTrackerUpdate,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_active_user),
+    current_user: User = Depends(require_verified_user),
 ):
     res = await db.execute(
         select(ApplicationTracker).where(
@@ -168,7 +191,7 @@ async def update_application_tracker(
 async def delete_application_tracker(
     tracker_id: int,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_active_user),
+    current_user: User = Depends(require_verified_user),
 ):
     res = await db.execute(
         select(ApplicationTracker).where(
@@ -186,8 +209,17 @@ async def delete_application_tracker(
 
 # --- Teacher Curation ---
 @router.get("/curated", response_model=List[CuratedCollectionResponse])
-async def list_curated_collections(db: AsyncSession = Depends(get_db)):
-    res = await db.execute(select(CuratedCollection).order_by(CuratedCollection.created_at.desc()))
+async def list_curated_collections(
+    limit: int = Limit,
+    offset: int = Offset,
+    db: AsyncSession = Depends(get_db),
+):
+    res = await db.execute(
+        select(CuratedCollection)
+        .order_by(CuratedCollection.created_at.desc(), CuratedCollection.id.desc())
+        .offset(offset)
+        .limit(limit)
+    )
     return res.scalars().all()
 
 

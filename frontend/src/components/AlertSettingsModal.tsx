@@ -178,7 +178,7 @@ export const AlertSettingsModal: React.FC<AlertSettingsModalProps> = ({
             </button>
             <button
               onClick={handleSave}
-              className="px-5 py-2 text-xs font-bold rounded-xl bg-blue-600 text-white hover:bg-blue-700 flex items-center space-x-1.5 shadow-md shadow-blue-500/20 transition-all"
+              className="px-5 py-2 text-xs font-bold rounded-xl bg-blue-600 text-white hover:bg-blue-700 flex items-center space-x-1.5 shadow-md transition-all"
             >
               <Check className="w-3.5 h-3.5" />
               <span>{t('Save Alert Rules', 'រក្សាទុកការកំណត់')}</span>

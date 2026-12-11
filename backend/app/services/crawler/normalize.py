@@ -11,7 +11,7 @@ from urllib.parse import urljoin
 
 from bs4 import BeautifulSoup
 
-from app.models.opportunity import LocationType, OpportunityCategory, WorkFormat
+from app.models.opportunity import LocationType, OpportunityCategory, WorkFormat, dedupe_key  # noqa: F401 (re-exported)
 
 MAX_DESCRIPTION_CHARS = 5000
 CAMBODIA_NAMES = {"cambodia", "kh", "khm", "kingdom of cambodia"}
@@ -150,14 +150,6 @@ def guess_category(title: str, default: str) -> OpportunityCategory:
         return OpportunityCategory(default)
     except ValueError:
         return OpportunityCategory.JOB
-
-
-def dedupe_key(title: str, organization: str) -> str:
-    """Same listing from two sources: same words in title and organization, ignoring case/punctuation."""
-    def norm(s: str) -> str:
-        s = unicodedata.normalize("NFKC", s or "").lower()
-        return " ".join(re.findall(r"\w+", s))
-    return f"{norm(title)}|{norm(organization)}"
 
 
 def _text(value: Any) -> Optional[str]:

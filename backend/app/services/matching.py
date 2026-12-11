@@ -117,10 +117,11 @@ class MatchResult:
 
 
 def can_score(user: Optional[User]) -> bool:
-    """Scores need a signed-in applicant with at least some profile to compare."""
+    """Scores need a signed-in, email-verified applicant with at least some profile to compare."""
     return bool(
         user
         and user.role in SCORED_ROLES
+        and user.email_verified_at is not None
         and (_skills(user.skills) or user.field_of_study or user.education_level)
     )
 

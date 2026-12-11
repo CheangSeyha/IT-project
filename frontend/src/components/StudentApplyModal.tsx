@@ -95,7 +95,7 @@ export const StudentApplyModal: React.FC<StudentApplyModalProps> = ({
           className="relative bg-white rounded-3xl max-w-lg w-full max-h-[90vh] overflow-y-auto shadow-2xl border border-slate-200/90 z-10"
         >
           {/* Header */}
-          <div className="p-6 bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-700 text-white relative sticky top-0 z-10">
+          <div className="p-6 bg-blue-600 text-white relative sticky top-0 z-10">
             <button
               onClick={onClose}
               aria-label={t('Close', 'បិទ')}
@@ -213,7 +213,7 @@ export const StudentApplyModal: React.FC<StudentApplyModalProps> = ({
               <button
                 type="submit"
                 disabled={loading}
-                className="px-5 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-xs font-bold rounded-2xl shadow-md shadow-blue-500/25 flex items-center space-x-2 active:scale-95 transition-all disabled:opacity-50"
+                className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-2xl shadow-md flex items-center space-x-2 active:scale-95 transition-all disabled:opacity-50"
               >
                 <Send className="w-3.5 h-3.5" />
                 <span>

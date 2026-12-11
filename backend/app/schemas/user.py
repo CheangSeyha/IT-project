@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Optional
+from typing import List, Optional
 from pydantic import BaseModel, EmailStr, Field
 from app.models.user import UserRole
 
@@ -29,9 +29,41 @@ class UserResponse(UserBase):
     id: int
     requested_role: Optional[UserRole] = None
     created_at: datetime
+    email_verified: bool = False
+    cv_filename: Optional[str] = None
+    cv_uploaded_at: Optional[datetime] = None
+    cv_skills: Optional[str] = None
 
     class Config:
         from_attributes = True
+
+
+class RegisterResponse(UserResponse):
+    # False when the code email could not be sent; the user can press "Resend code".
+    verification_sent: bool
+
+
+class VerifyEmailRequest(BaseModel):
+    code: str = Field(pattern=r"^\d{6}$", description="The 6-digit code from the email")
+
+
+class VerifyEmailResponse(BaseModel):
+    email_verified: bool
+    user: UserResponse
+
+
+class ResendCodeResponse(BaseModel):
+    sent: bool
+    already_verified: bool
+    retry_after: int
+
+
+class CvUploadResponse(BaseModel):
+    cv_filename: str
+    cv_uploaded_at: datetime
+    pages: int
+    suggested_skills: List[str]  # every known skill found in the CV
+    new_skills: List[str]  # the ones not yet in the profile's skills
 
 
 class UserProfileUpdate(BaseModel):

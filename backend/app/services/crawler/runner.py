@@ -7,7 +7,8 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Optional
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.opportunity import Opportunity
@@ -82,9 +83,16 @@ def crawl(source: SourceConfig, fetcher: Fetcher) -> CrawlResult:
 
 async def save_listings(db: AsyncSession, source: SourceConfig, listings: list[Listing]) -> tuple[int, int]:
     """Insert new listings; skip duplicates (refreshing ones this source made). Returns (new, duplicates)."""
-    rows = (await db.execute(select(Opportunity))).scalars().all()
+    urls = {item.source_url for item in listings}
+    keys = {dedupe_key(item.title, item.organization) for item in listings}
+    rows = []
+    if listings:
+        # Only the rows that could match this batch, found through indexes (not the whole table).
+        rows = (await db.execute(
+            select(Opportunity).where(or_(Opportunity.source_url.in_(urls), Opportunity.dedupe_key.in_(keys)))
+        )).scalars().all()
     by_url = {o.source_url: o for o in rows}
-    by_key = {dedupe_key(o.title, o.organization): o for o in rows}
+    by_key = {o.dedupe_key: o for o in rows}
     new = duplicates = 0
     for item in listings:
         key = dedupe_key(item.title, item.organization)
@@ -137,7 +145,20 @@ async def run_source(db: AsyncSession, source: ScraperSource, fetcher: Fetcher) 
         entry.finished_at = datetime.utcnow()
         source.last_run_at = entry.finished_at
         db.add(entry)
-        await db.commit()
+        try:
+            await db.commit()
+        except IntegrityError:
+            # Another crawl saved one of these listings at the same moment (unique source_url).
+            # Nothing from this run was saved; record that honestly instead of failing the request.
+            await db.rollback()
+            await db.refresh(source)
+            entry = ScraperLog(
+                source_name=source.name, started_at=started, finished_at=datetime.utcnow(), status="ERROR",
+                error_message="Another crawl saved the same listings at the same time; nothing was saved. Run again.",
+            )
+            source.last_run_at = entry.finished_at
+            db.add(entry)
+            await db.commit()
         await db.refresh(entry)
         return entry
 

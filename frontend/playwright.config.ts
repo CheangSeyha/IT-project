@@ -9,6 +9,9 @@ const LOCAL_VENV = path.join(BACKEND_DIR, 'venv/bin/python');
 const PYTHON = process.env.BACKEND_PYTHON ?? (fs.existsSync(LOCAL_VENV) ? LOCAL_VENV : 'python3');
 const E2E_DB = path.join(os.tmpdir(), `opphub-e2e-${process.pid}.db`);
 const API_PORT = 8010;
+// No SMTP in tests: the backend writes each email here, and the journeys read the codes back.
+// Set once in the main process; workers inherit it (they re-run this file with another pid).
+process.env.OPPHUB_E2E_OUTBOX_DIR ??= fs.mkdtempSync(path.join(os.tmpdir(), 'opphub-e2e-mail-'));
 // The backend CORS list allows http://localhost:3000, so the frontend must use that origin.
 const WEB_URL = 'http://localhost:3000';
 
@@ -31,7 +34,13 @@ export default defineConfig({
       cwd: BACKEND_DIR,
       url: `http://127.0.0.1:${API_PORT}/health`,
       // CRAWLER_OFFLINE: browser tests must never crawl real websites.
-      env: { DATABASE_URL: `sqlite+aiosqlite:///${E2E_DB}`, SECRET_KEY: 'e2e-secret', CRAWLER_OFFLINE: '1' },
+      env: {
+        DATABASE_URL: `sqlite+aiosqlite:///${E2E_DB}`,
+        SECRET_KEY: 'e2e-secret',
+        CRAWLER_OFFLINE: '1',
+        SMTP_HOST: '',
+        EMAIL_DEV_OUTBOX_DIR: process.env.OPPHUB_E2E_OUTBOX_DIR,
+      },
       reuseExistingServer: false,
       timeout: 60_000,
     },
