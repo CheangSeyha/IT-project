@@ -92,7 +92,7 @@ describe('<StaffPostModal> edit mode', () => {
       <StaffPostModal isOpen editing={existing} onClose={onClose} onAddOpportunity={vi.fn()} onUpdateOpportunity={onUpdate} />
     );
 
-    expect(screen.getByText('Edit Opportunity')).toBeInTheDocument();
+    expect(screen.getByText('Edit opportunity')).toBeInTheDocument();
     const title = screen.getByDisplayValue('Old title');
     expect(screen.getByLabelText('Deadline *')).toHaveValue('2027-03-15');
 

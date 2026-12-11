@@ -1,418 +1,269 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import { motion } from 'framer-motion';
-import { UserRole, LocationType, Language, User } from '@/types';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { User, UserRole, LocationType, Language } from '@/types';
 import { getStoredUser, logoutUser } from '@/services/api';
 import { useLanguage, roleLabel } from '@/lib/i18n';
-import {
-  Globe,
-  Languages,
-  Compass,
-  LayoutDashboard,
-  GraduationCap,
-  ArrowRight,
-  LogIn,
-  LogOut,
-  Menu,
-  X,
-} from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { buttonClasses } from '@/components/ui';
+import { LogOut, Menu, Plus, X } from 'lucide-react';
 
 interface NavbarProps {
+  /** Number shown on "My applications" (saved + tracked). */
+  bookmarkCount?: number;
+  // Older pages still pass these; the navbar no longer needs them.
   currentView?: 'opportunities' | 'tracker' | 'curation';
   setCurrentView?: (view: 'opportunities' | 'tracker' | 'curation') => void;
   activeRole?: UserRole;
   setActiveRole?: (role: UserRole) => void;
-  bookmarkCount?: number;
   locationScope?: LocationType | 'all';
   setLocationScope?: (scope: LocationType | 'all') => void;
   language?: Language;
   setLanguage?: (lang: Language) => void;
 }
 
-export const Navbar: React.FC<NavbarProps> = ({
-  currentView,
-  setCurrentView,
-  bookmarkCount = 0,
-}) => {
-  const pathname = usePathname();
-  const [currentUser, setCurrentUser] = useState<User | null>(null);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  // The language is app-wide (LanguageProvider), so the toggle works the same on every page.
-  const { language: activeLang, toggleLanguage: handleToggleLanguage, t } = useLanguage();
+type NavItem = { href: string; en: string; km: string; badge?: number; match?: (path: string, search: string) => boolean };
 
-  const activeTab: 'opportunities' | 'tracker' | 'curation' | null =
-    pathname === '/applications'
-      ? 'tracker'
-      : pathname === '/curated'
-      ? 'curation'
-      : !pathname || pathname === '/'
-      ? currentView ?? 'opportunities'
-      : null;
+/** What each role sees. One list for desktop and mobile, so they can never disagree. */
+export function navItemsFor(user: User | null, bookmarkCount = 0): NavItem[] {
+  const explore: NavItem = { href: '/opportunities', en: 'Explore', km: 'ស្វែងរក' };
+  const curated: NavItem = { href: '/curated', en: 'Curated lists', km: 'បញ្ជីណែនាំ' };
+  switch (user?.role) {
+    case 'teacher':
+      return [explore, { href: '/teacher', en: 'My postings', km: 'ការបង្ហោះរបស់ខ្ញុំ' }, curated];
+    case 'staff':
+      return [
+        explore,
+        { href: '/staff', en: 'My postings', km: 'ការបង្ហោះរបស់ខ្ញុំ', match: (p, s) => p === '/staff' && !s.includes('tab=analytics') },
+        { href: '/staff?tab=analytics', en: 'Analytics', km: 'ការវិភាគ', match: (p, s) => p === '/staff' && s.includes('tab=analytics') },
+      ];
+    case 'admin':
+      return [explore, { href: '/admin', en: 'Admin console', km: 'ផ្ទាំងអ្នកគ្រប់គ្រង' }, curated];
+    case 'student':
+    case 'public':
+      return [explore, { href: '/applications', en: 'My applications', km: 'ពាក្យសុំរបស់ខ្ញុំ', badge: bookmarkCount || undefined }, curated];
+    default:
+      return [explore, curated];
+  }
+}
+
+/** Where "+ Post opportunity" goes for roles that publish. */
+function postHrefFor(role: UserRole | undefined): string | null {
+  if (role === 'teacher') return '/teacher?new=1';
+  if (role === 'staff') return '/staff?new=1';
+  return null;
+}
+
+export const Navbar: React.FC<NavbarProps> = ({ bookmarkCount = 0 }) => {
+  const pathname = usePathname() ?? '/';
+  const router = useRouter();
+  const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [search, setSearch] = useState('');
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const { language, toggleLanguage, t } = useLanguage();
 
   useEffect(() => {
     setCurrentUser(getStoredUser());
-  }, []);
+  }, [pathname]);
 
   const handleLogout = () => {
     logoutUser();
     setCurrentUser(null);
+    setMobileMenuOpen(false);
+    router.push('/');
+    router.refresh();
   };
 
-  const navItems = [
-    {
-      id: 'opportunities' as const,
-      label: activeLang === 'km' ? 'ស្វែងរកឱកាស' : 'Explore Catalog',
-      icon: Compass,
-      color: 'text-blue-600',
-      href: '/',
-    },
-    {
-      id: 'tracker' as const,
-      label: activeLang === 'km' ? 'កម្មវិធីតាមដាន' : 'My Applications',
-      icon: LayoutDashboard,
-      color: 'text-purple-600',
-      badge: bookmarkCount > 0 ? bookmarkCount : null,
-      href: '/applications',
-    },
-    {
-      id: 'curation' as const,
-      label: activeLang === 'km' ? 'ការណែនាំពីសាស្ត្រាចារ្យ' : 'Curated Lists',
-      icon: GraduationCap,
-      color: 'text-emerald-600',
-      href: '/curated',
-    },
-  ];
+  const items = navItemsFor(currentUser, bookmarkCount);
+  const isActive = (item: NavItem) =>
+    item.match ? item.match(pathname, search) : pathname === item.href || pathname.startsWith(`${item.href}/`);
+  const postHref = postHrefFor(currentUser?.role);
+  // On the workspace itself the page header already has this button.
+  const showPost = !!postHref && pathname !== postHref.split('?')[0];
+  const label = (item: NavItem) => (language === 'km' ? item.km : item.en);
 
   return (
-    <header className="sticky top-0 z-40 bg-white/80 backdrop-blur-xl border-b border-slate-200/70 transition-colors">
+    <header className="sticky top-0 z-40 bg-surface/95 backdrop-blur border-b border-line">
+      <Suspense fallback={null}>
+        <SearchSync onChange={setSearch} />
+      </Suspense>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-16 gap-2">
-          {/* Brand Logo */}
+        <div className="flex items-center h-16 gap-6">
+          {/* Wordmark */}
           <Link
-            href="/"
-            className="flex items-center space-x-2 sm:space-x-3 cursor-pointer min-w-0 shrink group select-none"
-            onClick={() => {
-              setCurrentView?.('opportunities');
-              setMobileMenuOpen(false);
-            }}
+            href={currentUser ? '/opportunities' : '/'}
+            className="flex items-center gap-2 shrink-0"
+            onClick={() => setMobileMenuOpen(false)}
           >
-            <div className="w-9 h-9 rounded-xl bg-blue-600 flex items-center justify-center text-white shrink-0 shadow-md group-hover:scale-105 group-hover:shadow-blue-500/30 transition-all duration-200">
-              <Globe className="w-4 h-4" />
-            </div>
-            <div className="min-w-0">
-              <div className="flex items-center space-x-1.5">
-                <span className="font-extrabold text-sm sm:text-base tracking-tight text-slate-900 group-hover:text-blue-600 transition-colors truncate">
-                  OpportunityHub
-                </span>
-                <span className="hidden sm:inline-flex text-[0.7rem] font-bold px-1.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200/80">
-                  KH
-                </span>
-              </div>
-              <p className="text-[0.75rem] text-slate-500 font-medium hidden sm:block">
-                {activeLang === 'km' ? 'ការងារ កម្មសិក្សា & អាហារូបករណ៍' : 'Cambodia & Overseas Pipeline'}
-              </p>
-            </div>
+            <span aria-hidden className="relative w-8 h-8 rounded-lg bg-primary-600 flex items-center justify-center">
+              <span className="w-3 h-4 rounded-sm bg-accent-500" />
+            </span>
+            <span className="font-display font-bold text-lg text-ink tracking-tight">OpportunityHub</span>
           </Link>
 
-          {/* Centered Navigation Tabs */}
-          <nav className="hidden md:flex items-center space-x-1 bg-slate-100/80 p-1 rounded-2xl text-xs font-semibold border border-slate-200/60 shadow-2xs">
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const isActive = activeTab === item.id;
-              return (
-                <Link
-                  key={item.id}
-                  href={item.href}
-                  onClick={() => {
-                    setCurrentView?.(item.id);
-                    setMobileMenuOpen(false);
-                  }}
-                  className={`relative px-3.5 py-1.5 rounded-xl transition-all flex items-center space-x-1.5 ${
-                    isActive ? 'text-slate-900 font-bold' : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  {isActive && (
-                    <motion.div
-                      layoutId="navbar-tab-indicator"
-                      className="absolute inset-0 bg-white rounded-xl shadow-xs border border-slate-200/80 -z-10"
-                      transition={{ type: 'spring', stiffness: 450, damping: 35 }}
-                    />
-                  )}
-                  <Icon className={`w-3.5 h-3.5 ${item.color}`} />
-                  <span>{item.label}</span>
-                  {item.badge !== null && item.badge !== undefined && (
-                    <span className="w-4 h-4 rounded-full bg-blue-600 text-white text-[0.7rem] flex items-center justify-center font-bold ml-0.5 shadow-xs">
-                      {item.badge}
-                    </span>
-                  )}
-                </Link>
-              );
-            })}
+          {/* Desktop navigation */}
+          <nav aria-label={t('Main', 'ម៉ឺនុយមេ')} className="hidden md:flex items-center gap-1 h-full">
+            {items.map(item => (
+              <Link
+                key={item.href}
+                href={item.href}
+                aria-current={isActive(item) ? 'page' : undefined}
+                className={cn(
+                  'relative h-full inline-flex items-center gap-1.5 px-3 text-sm font-medium transition-colors',
+                  isActive(item) ? 'text-ink' : 'text-muted hover:text-ink'
+                )}
+              >
+                {label(item)}
+                {item.badge !== undefined && (
+                  <span className="min-w-[1.25rem] h-5 px-1 rounded-md bg-accent-500 text-ink text-xs font-semibold tabular-nums inline-flex items-center justify-center">
+                    {item.badge}
+                  </span>
+                )}
+                {isActive(item) && <span aria-hidden className="absolute left-3 right-3 bottom-0 h-0.5 bg-primary-600 rounded-full" />}
+              </Link>
+            ))}
           </nav>
 
-          {/* Right Tools & Actions (Clean, minimal, high-end) */}
-          <div className="flex items-center space-x-1.5 sm:space-x-3 shrink-0">
-            {/* Language Switcher */}
+          {/* Right side */}
+          <div className="ml-auto flex items-center gap-2">
             <button
-              onClick={handleToggleLanguage}
+              type="button"
+              onClick={toggleLanguage}
               title={t('Switch to Khmer', 'ប្តូរទៅភាសាអង់គ្លេស')}
               aria-label={t('Switch to Khmer', 'ប្តូរទៅភាសាអង់គ្លេស')}
-              className="px-2 sm:px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition-colors inline-flex items-center space-x-1 sm:space-x-1.5 border border-slate-200/60"
+              className="h-9 px-2.5 rounded-lg text-sm font-medium text-neutral-700 hover:bg-neutral-100"
             >
-              <Languages className="w-3.5 h-3.5 text-slate-500" />
-              <span>{activeLang === 'en' ? 'ខ្មែរ' : 'EN'}</span>
+              {language === 'en' ? 'ខ្មែរ' : 'EN'}
             </button>
 
-            {/* Clean Divider */}
-            <div className="h-5 w-[1px] bg-slate-200 hidden sm:block mx-0.5" />
+            {showPost && postHref && (
+              <Link href={postHref} className={buttonClasses('primary', 'sm', 'hidden sm:inline-flex')}>
+                <Plus className="w-4 h-4" aria-hidden />
+                {t('Post opportunity', 'ប្រកាសឱកាស')}
+              </Link>
+            )}
 
-            {/* Sign In / User Profile */}
             {currentUser ? (
-              <>
+              <div className="hidden md:flex items-center gap-1 pl-2 ml-1 border-l border-line">
                 <Link
                   href="/profile"
-                  className="md:hidden flex items-center space-x-1.5 bg-slate-100/90 px-2 py-1 rounded-xl border border-slate-200/70 text-xs"
-                  title={t('View Skill Profile & Alerts', 'មើលប្រវត្តិរូបជំនាញ & ការជូនដំណឹង')}
+                  className="flex items-center gap-2 h-9 pl-1 pr-2 rounded-lg hover:bg-neutral-100"
+                  title={t('Your profile', 'ប្រវត្តិរូបរបស់អ្នក')}
                 >
-                  <div className="w-6 h-6 rounded-full bg-blue-600 text-white flex items-center justify-center text-[0.7rem] font-bold shadow-2xs">
+                  <span className="w-7 h-7 rounded-md bg-neutral-100 text-ink text-sm font-semibold flex items-center justify-center">
                     {currentUser.full_name.charAt(0)}
-                  </div>
-                  <span className="text-[0.65rem] px-1.5 py-0.5 rounded-full bg-blue-100 text-blue-800 font-bold uppercase hidden xs:inline">
-                    {roleLabel(currentUser.role, activeLang)}
+                  </span>
+                  <span className="text-left leading-tight">
+                    <span className="block text-sm font-medium text-ink max-w-[9rem] truncate">{currentUser.full_name}</span>
+                    <span className="block text-xs text-muted">
+                      {roleLabel(currentUser.role, language)}
+                      {currentUser.requested_role &&
+                        t(` · ${roleLabel(currentUser.requested_role, 'en')} pending`, ` · ${roleLabel(currentUser.requested_role, 'km')} កំពុងរង់ចាំ`)}
+                    </span>
                   </span>
                 </Link>
-
-                <div className="hidden md:flex items-center space-x-2 bg-slate-100/90 pl-2.5 pr-1.5 py-1 rounded-xl border border-slate-200/70 text-xs">
-                  <Link
-                    href="/profile"
-                    className="flex items-center space-x-1.5 hover:opacity-80 transition-opacity"
-                    title={t('View Skill Profile & Alerts', 'មើលប្រវត្តិរូបជំនាញ & ការជូនដំណឹង')}
-                  >
-                    <div className="w-5 h-5 rounded-full bg-blue-600 text-white flex items-center justify-center text-[0.7rem] font-bold shadow-2xs">
-                      {currentUser.full_name.charAt(0)}
-                    </div>
-                    <span className="font-bold text-slate-800 max-w-[90px] truncate hidden sm:inline">
-                      {currentUser.full_name}
-                    </span>
-                    <span className="text-[0.65rem] px-1.5 py-0.2 rounded-full bg-blue-100 text-blue-800 font-bold uppercase">
-                      {roleLabel(currentUser.role, activeLang)}
-                    </span>
-                    {currentUser.requested_role && (
-                      <span
-                        className="text-[0.65rem] px-1.5 py-0.2 rounded-full bg-amber-100 text-amber-800 font-bold uppercase hidden sm:inline"
-                        title={t(
-                          `Your ${currentUser.requested_role} access is waiting for admin approval`,
-                          `សិទ្ធិ${roleLabel(currentUser.requested_role, 'km')}របស់អ្នកកំពុងរង់ចាំការអនុម័តពីអ្នកគ្រប់គ្រង`
-                        )}
-                      >
-                        {t(`${currentUser.requested_role} pending`, `${roleLabel(currentUser.requested_role, 'km')} កំពុងរង់ចាំ`)}
-                      </span>
-                    )}
-                  </Link>
-
-                  {currentUser.role === 'admin' && (
-                    <Link
-                      href="/admin"
-                      className="px-2 py-1 text-[11px] font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200/80 rounded-lg transition-colors ml-0.5 flex items-center space-x-1"
-                      title="Open Admin Console"
-                    >
-                      <span>Admin</span>
-                      <ArrowRight className="w-3 h-3" />
-                    </Link>
-                  )}
-                  {currentUser.role === 'staff' && (
-                    <Link
-                      href="/staff"
-                      className="px-2 py-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/80 rounded-lg transition-colors ml-0.5 flex items-center space-x-1"
-                      title="Open Career Officer Portal"
-                    >
-                      <span>Staff</span>
-                      <ArrowRight className="w-3 h-3" />
-                    </Link>
-                  )}
-                  {currentUser.role === 'teacher' && (
-                    <Link
-                      href="/teacher"
-                      className="px-2 py-1 text-[11px] font-bold text-purple-700 bg-purple-50 hover:bg-purple-100 border border-purple-200/80 rounded-lg transition-colors ml-0.5 flex items-center space-x-1"
-                      title="Open Teacher Portal"
-                    >
-                      <span>Teacher</span>
-                      <ArrowRight className="w-3 h-3" />
-                    </Link>
-                  )}
-                  {(currentUser.role === 'student' || currentUser.role === 'public') && (
-                    <Link
-                      href="/profile"
-                      className="px-2 py-1 text-[11px] font-bold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200/80 rounded-lg transition-colors ml-0.5 flex items-center space-x-1"
-                      title="Skill Profile & Alerts"
-                    >
-                      <span>Profile</span>
-                      <ArrowRight className="w-3 h-3" />
-                    </Link>
-                  )}
-                  <button
-                    onClick={handleLogout}
-                    className="p-1 text-slate-400 hover:text-rose-600 hover:bg-white rounded-lg transition-colors ml-1"
-                    title={t('Sign Out', 'ចាកចេញ')}
-                  >
-                    <LogOut className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </>
-            ) : (
-              /* Enhanced Modern Fancy Sign In Button */
-              <div className="relative group">
-
-                <Link
-                  href="/login"
-                  className="relative flex items-center space-x-1.5 sm:space-x-2 px-2.5 sm:px-4 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-sm hover:shadow-md active:scale-95 transition-all duration-200 whitespace-nowrap"
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="p-2 rounded-lg text-muted hover:text-danger-700 hover:bg-danger-50"
+                  title={t('Sign Out', 'ចាកចេញ')}
+                  aria-label={t('Sign Out', 'ចាកចេញ')}
                 >
-                  <LogIn className="w-3.5 h-3.5 text-blue-100 group-hover:scale-110 transition-transform" />
-                  <span>{activeLang === 'km' ? 'ចូលគណនី' : 'Sign In'}</span>
-                  <ArrowRight className="w-3 h-3 text-blue-200 group-hover:translate-x-0.5 transition-transform hidden sm:inline" />
+                  <LogOut className="w-4 h-4" />
+                </button>
+              </div>
+            ) : (
+              <div className="hidden md:flex items-center gap-2">
+                <Link href="/login" className={buttonClasses('ghost', 'sm')}>
+                  {t('Sign in', 'ចូលគណនី')}
+                </Link>
+                <Link href="/login?mode=register&role=student" className={buttonClasses('primary', 'sm')}>
+                  {t('Create account', 'បង្កើតគណនី')}
                 </Link>
               </div>
             )}
 
-            {/* Mobile Menu Toggle */}
             <button
               type="button"
-              onClick={() => setMobileMenuOpen((prev) => !prev)}
+              onClick={() => setMobileMenuOpen(open => !open)}
               aria-label={t('Toggle navigation menu', 'បើក ឬបិទម៉ឺនុយ')}
               aria-expanded={mobileMenuOpen}
-              className="md:hidden p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200/60 transition-colors"
+              className="md:hidden p-2 rounded-lg text-neutral-700 hover:bg-neutral-100"
             >
-              {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
+              {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
           </div>
         </div>
       </div>
 
-      {/* Responsive Mobile Navigation Panel */}
+      {/* Mobile drawer */}
       {mobileMenuOpen && (
-        <div className="md:hidden border-t border-slate-200/80 bg-white/95 backdrop-blur-xl px-4 py-3 space-y-2">
-          <nav className="space-y-1">
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const isActive = activeTab === item.id;
-              return (
-                <Link
-                  key={item.id}
-                  href={item.href}
-                  onClick={() => {
-                    setCurrentView?.(item.id);
-                    setMobileMenuOpen(false);
-                  }}
-                  className={`w-full px-3.5 py-2.5 rounded-xl text-xs font-bold flex items-center justify-between transition-colors ${
-                    isActive
-                      ? 'bg-blue-50 text-blue-700 border border-blue-200/80'
-                      : 'text-slate-700 hover:bg-slate-100'
-                  }`}
-                >
-                  <span className="flex items-center space-x-2">
-                    <Icon className={`w-4 h-4 ${item.color}`} />
-                    <span>{item.label}</span>
+        <div className="md:hidden border-t border-line bg-surface px-4 py-3 space-y-3">
+          <nav aria-label={t('Main', 'ម៉ឺនុយមេ')} className="space-y-1">
+            {items.map(item => (
+              <Link
+                key={item.href}
+                href={item.href}
+                onClick={() => setMobileMenuOpen(false)}
+                aria-current={isActive(item) ? 'page' : undefined}
+                className={cn(
+                  'flex items-center justify-between h-11 px-3 rounded-lg text-sm font-medium',
+                  isActive(item) ? 'bg-primary-50 text-primary-800' : 'text-ink hover:bg-neutral-100'
+                )}
+              >
+                <span>{label(item)}</span>
+                {item.badge !== undefined && (
+                  <span className="min-w-[1.25rem] h-5 px-1 rounded-md bg-accent-500 text-ink text-xs font-semibold inline-flex items-center justify-center">
+                    {item.badge}
                   </span>
-                  {item.badge !== null && item.badge !== undefined && (
-                    <span className="px-2 py-0.5 rounded-full bg-blue-600 text-white text-[0.7rem] font-bold">
-                      {item.badge}
-                    </span>
-                  )}
-                </Link>
-              );
-            })}
+                )}
+              </Link>
+            ))}
+            {postHref && (
+              <Link
+                href={postHref}
+                onClick={() => setMobileMenuOpen(false)}
+                className={buttonClasses('primary', 'md', 'w-full mt-2')}
+              >
+                <Plus className="w-4 h-4" aria-hidden />
+                {t('Post opportunity', 'ប្រកាសឱកាស')}
+              </Link>
+            )}
           </nav>
 
           {currentUser ? (
-            <div className="pt-2 border-t border-slate-200/80 space-y-2">
-              <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200/70">
-                <div className="flex items-center space-x-2 min-w-0">
-                  <div className="w-7 h-7 rounded-full bg-blue-600 text-white flex items-center justify-center text-xs font-bold shrink-0">
-                    {currentUser.full_name.charAt(0)}
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-xs font-bold text-slate-900 truncate">{currentUser.full_name}</p>
-                    <div className="flex flex-wrap items-center gap-1 mt-0.5">
-                      <span className="text-[0.65rem] px-1.5 py-0.2 rounded-full bg-blue-100 text-blue-800 font-bold uppercase">
-                        {roleLabel(currentUser.role, activeLang)}
-                      </span>
-                      {currentUser.requested_role && (
-                        <span className="text-[0.65rem] px-1.5 py-0.2 rounded-full bg-amber-100 text-amber-800 font-bold uppercase">
-                          {t(`${currentUser.requested_role} pending`, `${roleLabel(currentUser.requested_role, 'km')} កំពុងរង់ចាំ`)}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                {currentUser.role === 'admin' && (
-                  <Link
-                    href="/admin"
-                    onClick={() => setMobileMenuOpen(false)}
-                    className="px-3 py-2 rounded-xl text-xs font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200/80 flex items-center justify-center space-x-1"
-                  >
-                    <span>Admin</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </Link>
-                )}
-                {currentUser.role === 'staff' && (
-                  <Link
-                    href="/staff"
-                    onClick={() => setMobileMenuOpen(false)}
-                    className="px-3 py-2 rounded-xl text-xs font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/80 flex items-center justify-center space-x-1"
-                  >
-                    <span>Staff</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </Link>
-                )}
-                {currentUser.role === 'teacher' && (
-                  <Link
-                    href="/teacher"
-                    onClick={() => setMobileMenuOpen(false)}
-                    className="px-3 py-2 rounded-xl text-xs font-bold text-purple-700 bg-purple-50 hover:bg-purple-100 border border-purple-200/80 flex items-center justify-center space-x-1"
-                  >
-                    <span>Teacher</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </Link>
-                )}
-                {(currentUser.role === 'student' || currentUser.role === 'public') && (
-                  <Link
-                    href="/profile"
-                    onClick={() => setMobileMenuOpen(false)}
-                    className="px-3 py-2 rounded-xl text-xs font-bold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200/80 flex items-center justify-center space-x-1"
-                  >
-                    <span>Profile</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </Link>
-                )}
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    handleLogout();
-                    setMobileMenuOpen(false);
-                  }}
-                  className="px-3 py-2 rounded-xl text-xs font-bold text-rose-600 bg-slate-100 hover:bg-rose-50 border border-slate-200/80 flex items-center justify-center space-x-1.5"
-                >
-                  <LogOut className="w-3.5 h-3.5" />
-                  <span>{t('Sign Out', 'ចាកចេញ')}</span>
-                </button>
-              </div>
+            <div className="pt-3 border-t border-line flex items-center gap-3">
+              <Link href="/profile" onClick={() => setMobileMenuOpen(false)} className="flex items-center gap-3 min-w-0 flex-1">
+                <span className="w-9 h-9 rounded-md bg-neutral-100 text-ink font-semibold flex items-center justify-center shrink-0">
+                  {currentUser.full_name.charAt(0)}
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-sm font-medium text-ink truncate">{currentUser.full_name}</span>
+                  <span className="block text-xs text-muted">
+                    {roleLabel(currentUser.role, language)}
+                    {currentUser.requested_role &&
+                      t(` · ${roleLabel(currentUser.requested_role, 'en')} pending`, ` · ${roleLabel(currentUser.requested_role, 'km')} កំពុងរង់ចាំ`)}
+                  </span>
+                </span>
+              </Link>
+              <button type="button" onClick={handleLogout} className={buttonClasses('secondary', 'sm')}>
+                <LogOut className="w-4 h-4" aria-hidden />
+                {t('Sign Out', 'ចាកចេញ')}
+              </button>
             </div>
           ) : (
-            <div className="pt-2 border-t border-slate-200/80">
+            <div className="pt-3 border-t border-line grid grid-cols-2 gap-2">
+              <Link href="/login" onClick={() => setMobileMenuOpen(false)} className={buttonClasses('secondary', 'md')}>
+                {t('Sign in', 'ចូលគណនី')}
+              </Link>
               <Link
-                href="/login"
+                href="/login?mode=register&role=student"
                 onClick={() => setMobileMenuOpen(false)}
-                className="w-full py-2.5 px-4 rounded-xl bg-blue-600 text-white text-xs font-bold flex items-center justify-center space-x-2"
+                className={buttonClasses('primary', 'md')}
               >
-                <LogIn className="w-3.5 h-3.5" />
-                <span>{activeLang === 'km' ? 'ចូលគណនី' : 'Sign In'}</span>
+                {t('Create account', 'បង្កើតគណនី')}
               </Link>
             </div>
           )}
@@ -421,3 +272,13 @@ export const Navbar: React.FC<NavbarProps> = ({
     </header>
   );
 };
+
+/** Keeps the active nav item right when only the query changes (e.g. /staff → /staff?tab=analytics). */
+function SearchSync({ onChange }: { onChange: (search: string) => void }) {
+  const params = useSearchParams();
+  const search = params?.toString() ?? '';
+  useEffect(() => {
+    onChange(search ? `?${search}` : '');
+  }, [search, onChange]);
+  return null;
+}

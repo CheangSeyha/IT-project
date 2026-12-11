@@ -42,9 +42,26 @@
 - ✅ The teacher/staff role needs admin approval at sign-up (`api/v1/auth.py:76-83`)
 - ❌ A post needs admin review: posts are verified the moment they are made (`api/v1/opportunities.py:279`). There is no pending state and no admin review queue.
 
+## UI refresh (frontend, 2026-12-10)
+Paths in this section are relative to `frontend/src/`. Tests: `docs/testing/ui-refresh-test-plan.md` (UI-01 to UI-16, all ✅).
+- ✅ New look: colors as CSS variables (`app/globals.css:10`), Tailwind tokens (`../tailwind.config.ts`), self-hosted fonts (`app/layout.tsx`), shared parts in `components/ui/`
+- ✅ Nav per role: public, student, teacher, staff (`components/Navbar.tsx:30`); sign out goes to `/`
+- ✅ Short landing page `/` and catalogue `/opportunities` with filters in the URL (`lib/catalogue.ts:27,44`, `app/opportunities/page.tsx`)
+- ✅ Deadline shown on every card, red under 7 days (`lib/deadline.ts:21`, `components/OpportunityCard.tsx:214`)
+- ✅ Signed-out Track / Bookmark / Apply ask to sign in instead of failing (`hooks/useOpportunityActions.tsx:88`)
+- ✅ Student onboarding after email check: field, level, skills or CV, then matches (`components/Onboarding.tsx:40`)
+- ✅ Profile shows the server's match scores, no made-up numbers (`app/profile/page.tsx:61`)
+- ✅ Teacher/staff "My postings": only own listings, edit, delete with confirm (`components/PostingsWorkspace.tsx:28`, `hooks/useMyPostings.ts:58`)
+- ✅ One post form for teacher and staff (`components/OpportunityForm.tsx:92`); `?new=1` opens it (`components/PostingsWorkspace.tsx:54`)
+- ✅ A pending teacher/staff request is told it is waiting, not "no access" (`components/RoleGuard.tsx:39`)
+- ⚠️ Khmer text is machine-written; a native speaker should review it
+- ❌ Admin has no list of pending role requests (out of scope; admin page only took the new colors)
+
 ## To do next
 1. Hide expired listings in the catalogue, and skip them in the crawler.
 2. Make new teacher/staff posts pending (`is_verified=False`), and add an admin review queue.
 3. Make the public role search-only.
 4. Add more sources, including social media where the site's terms allow it.
 5. Let a user fix a mistyped sign-up email (today an admin must fix it).
+6. Admin queue for pending teacher/staff requests.
+7. Native Khmer review of the new UI text.

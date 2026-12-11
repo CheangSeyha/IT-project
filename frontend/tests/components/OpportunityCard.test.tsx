@@ -40,7 +40,7 @@ describe('<OpportunityCard>', () => {
 
   it('calls onApply and onTrack', async () => {
     const { user, onApply, onTrack, onSelect } = setup();
-    await user.click(screen.getByRole('button', { name: /apply as student/i }));
+    await user.click(screen.getByRole('button', { name: /^apply$/i }));
     await user.click(screen.getByTitle('Track in Pipeline'));
     expect(onApply).toHaveBeenCalledTimes(1);
     expect(onTrack).toHaveBeenCalledTimes(1);
@@ -50,7 +50,7 @@ describe('<OpportunityCard>', () => {
   it('shows "Applied" instead of the Apply button once applied', () => {
     setup({ isApplied: true });
     expect(screen.getByText('Applied')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /apply as student/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^apply$/i })).not.toBeInTheDocument();
   });
 
   it('marks deadlines within 14 days as closing soon', () => {
@@ -62,5 +62,27 @@ describe('<OpportunityCard>', () => {
   it('does not mark far or past deadlines as closing soon', () => {
     setup({ opportunity: makeOpportunity({ deadline: new Date(Date.now() + 40 * 86400000).toISOString() }) });
     expect(screen.queryByText(/closing soon/i)).not.toBeInTheDocument();
+  });
+
+  it('leaves sign-in prompts to the caller: Track shows no toast of its own (UI-03)', async () => {
+    const toast = await import('sonner');
+    const success = vi.spyOn(toast.toast, 'success');
+    const { user, onTrack } = setup();
+    await user.click(screen.getByTitle('Track in Pipeline'));
+    expect(onTrack).toHaveBeenCalledTimes(1);
+    expect(success).not.toHaveBeenCalled();
+  });
+
+  it('hides Apply, Track and Save for teachers and staff (UI-04)', () => {
+    setup({ showStudentActions: false });
+    expect(screen.queryByRole('button', { name: /^apply$/i })).not.toBeInTheDocument();
+    expect(screen.queryByTitle('Track in Pipeline')).not.toBeInTheDocument();
+    expect(screen.queryByTitle('Save Bookmark')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /details/i })).toBeInTheDocument();
+  });
+
+  it('shows days left on the deadline stub', () => {
+    setup({ opportunity: makeOpportunity({ deadline: new Date(Date.now() + 20 * 86400000).toISOString() }) });
+    expect(screen.getByText('days left')).toBeInTheDocument();
   });
 });

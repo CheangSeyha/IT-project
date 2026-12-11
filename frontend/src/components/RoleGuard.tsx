@@ -36,6 +36,22 @@ export const RoleGuard: React.FC<RoleGuardProps> = ({ allow, children }) => {
     if (roles && !roles.includes(user.role)) {
       // Read the stored choice directly: this runs on mount, possibly before the provider has loaded it.
       const lang = getStoredLanguage();
+      if (user.requested_role && roles.includes(user.requested_role)) {
+        // Asked for this role, but an admin has not approved it yet: say so instead of "no access".
+        toast.info(
+          lang === 'km'
+            ? `សំណើគណនី${roleLabel(user.requested_role, 'km')}របស់អ្នក កំពុងរង់ចាំការអនុម័តពីអ្នកគ្រប់គ្រង`
+            : `Your ${roleLabel(user.requested_role, 'en').toLowerCase()} request is waiting for admin approval`,
+          {
+            description:
+              lang === 'km'
+                ? 'អ្នកអាចប្រើមុខងារសិស្សបានរហូតដល់វាត្រូវបានអនុម័ត។'
+                : 'You can use the student features until it is approved.',
+          }
+        );
+        router.replace('/opportunities');
+        return;
+      }
       toast.error(lang === 'km' ? 'អ្នកមិនមានសិទ្ធិចូលទំព័រនោះទេ' : 'You don’t have access to that page', {
         description:
           lang === 'km'
@@ -50,9 +66,9 @@ export const RoleGuard: React.FC<RoleGuardProps> = ({ allow, children }) => {
 
   if (!allowed) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center" aria-busy="true">
-        <div className="flex items-center space-x-2 text-xs font-bold text-slate-500">
-          <ShieldCheck className="w-4 h-4 text-blue-600 animate-pulse" />
+      <div className="min-h-screen bg-paper flex items-center justify-center" aria-busy="true">
+        <div className="flex items-center gap-2 text-sm font-medium text-muted">
+          <ShieldCheck className="w-4 h-4 text-primary-600 animate-pulse" />
           <span>{t('Checking access…', 'កំពុងពិនិត្យសិទ្ធិ…')}</span>
         </div>
       </div>
