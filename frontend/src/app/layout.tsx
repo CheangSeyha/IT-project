@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Bricolage_Grotesque, Hanken_Grotesk, Kantumruy_Pro } from "next/font/google";
+import localFont from "next/font/local";
 import { Toaster } from "sonner";
 import "./globals.css";
 import { SessionWatcher } from "@/components/SessionWatcher";
@@ -8,21 +8,22 @@ import { PendingRoleBanner } from "@/components/PendingRoleBanner";
 import { LanguageProvider } from "@/lib/i18n";
 
 // Headings: a characterful grotesque. Body: a calm, open grotesque. Khmer glyphs: Kantumruy Pro.
-const display = Bricolage_Grotesque({
-  subsets: ["latin"],
-  weight: ["600", "700"],
+// Self-hosted variable fonts (see fonts/README.md): the build never calls Google Fonts.
+const display = localFont({
+  src: "./fonts/bricolage-grotesque-latin-wght-normal.woff2",
+  weight: "200 800",
   variable: "--font-display",
   display: "swap",
 });
-const body = Hanken_Grotesk({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+const body = localFont({
+  src: "./fonts/hanken-grotesk-latin-wght-normal.woff2",
+  weight: "100 900",
   variable: "--font-body",
   display: "swap",
 });
-const khmer = Kantumruy_Pro({
-  subsets: ["khmer"],
-  weight: ["400", "500", "600", "700"],
+const khmer = localFont({
+  src: "./fonts/kantumruy-pro-khmer-wght-normal.woff2",
+  weight: "100 700",
   variable: "--font-khmer",
   display: "swap",
 });
