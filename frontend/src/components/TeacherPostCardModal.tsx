@@ -167,7 +167,7 @@ export const TeacherPostCardModal: React.FC<TeacherPostCardModalProps> = ({
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block font-bold text-slate-700 mb-1">
                 {t('Faculty / Department / Lab *', 'មហាវិទ្យាល័យ / ដេប៉ាតឺម៉ង់ / មន្ទីរពិសោធន៍ *')}
@@ -197,7 +197,7 @@ export const TeacherPostCardModal: React.FC<TeacherPostCardModalProps> = ({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block font-bold text-slate-700 mb-1">{t('Scope', 'វិសាលភាព')}</label>
               <select
@@ -233,7 +233,7 @@ export const TeacherPostCardModal: React.FC<TeacherPostCardModalProps> = ({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block font-bold text-slate-700 mb-1">
                 {t('Academic Credits / Stipend', 'ក្រេឌីតសិក្សា / ប្រាក់ឧបត្ថម្ភ')}
@@ -301,7 +301,7 @@ export const TeacherPostCardModal: React.FC<TeacherPostCardModalProps> = ({
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block font-bold text-slate-700 mb-1">
                 {t('Department Bulletin / Lab URL', 'តំណព្រឹត្តិបត្រដេប៉ាតឺម៉ង់ / មន្ទីរពិសោធន៍')}

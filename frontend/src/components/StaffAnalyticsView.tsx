@@ -107,7 +107,7 @@ export const StaffAnalyticsView: React.FC = () => {
   }
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+    <div className="max-w-6xl mx-auto px-2 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
       <div>
         <div className="flex items-center space-x-2">
           <BarChart3 className="w-5 h-5 text-blue-600" />
@@ -118,7 +118,7 @@ export const StaffAnalyticsView: React.FC = () => {
         </p>
       </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
         <Kpi
           label={t('Views (7 days)', 'ការមើល (៧ ថ្ងៃ)')}
           value={data.views_last_7_days}
@@ -161,16 +161,18 @@ export const StaffAnalyticsView: React.FC = () => {
         <Panel title={t('Top Student Searches (30 days)', 'ការស្វែងរកកំពូលរបស់សិស្ស (៣០ ថ្ងៃ)')} empty={data.top_searches.length === 0 && t('No searches recorded yet.', 'មិនទាន់មានការស្វែងរកនៅឡើយទេ។')}>
           <ul className="space-y-2">
             {data.top_searches.map(item => (
-              <li key={item.query} className="flex items-center justify-between p-3 rounded-xl bg-gray-50 text-xs">
-                <div>
-                  <span className="font-bold text-gray-800">&ldquo;{item.query}&rdquo;</span>
+              <li key={item.query} className="flex items-center justify-between gap-2 p-3 rounded-xl bg-gray-50 text-xs">
+                <div className="min-w-0">
+                  <span className="font-bold text-gray-800 block truncate">&ldquo;{item.query}&rdquo;</span>
                   <span className="text-gray-400 block text-[0.75rem] mt-0.5">
                     {isKm ? `ស្វែងរក ${item.count} ដង` : `${item.count} ${item.count === 1 ? 'search' : 'searches'}`}
                     {item.previous_count > 0 &&
                       (isKm ? ` · ${item.previous_count} ដងក្នុងខែមុន` : ` · ${item.previous_count} the month before`)}
                   </span>
                 </div>
-                <ChangeBadge pct={item.change_pct} />
+                <span className="shrink-0">
+                  <ChangeBadge pct={item.change_pct} />
+                </span>
               </li>
             ))}
           </ul>

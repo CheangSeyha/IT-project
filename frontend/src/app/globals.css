@@ -12,6 +12,11 @@
   --foreground: #0f172a;
 }
 
+html,
+body {
+  overflow-x: clip;
+}
+
 body {
   color: var(--foreground);
   background: var(--background);
@@ -23,7 +28,12 @@ body {
 /* Modern, Clean Khmer Typography */
 [lang="km"],
 .font-khmer,
-html[lang="km"] body {
+html[lang="km"] html,
+body {
+  overflow-x: clip;
+}
+
+body {
   font-family: 'Kantumruy Pro', -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
@@ -113,6 +123,30 @@ body *::-webkit-scrollbar {
 
 .animate-shimmer {
   animation: shimmer 3.5s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+@keyframes partner-marquee {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.partner-marquee-track {
+  animation: partner-marquee 44s linear infinite;
+  will-change: transform;
+}
+
+.partner-marquee-container:hover .partner-marquee-track {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .partner-marquee-track {
+    animation-play-state: paused;
+  }
 }
 
 @layer utilities {

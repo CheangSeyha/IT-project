@@ -9,6 +9,7 @@ import { Opportunity, ApplicationStatus, Language } from '@/types';
 import { getStoredUser, recordOpportunityView } from '@/services/api';
 import { matchTier } from '@/components/MatchBadge';
 import { categoryLabel, workFormatLabel, statusLabel, dateLocale } from '@/lib/i18n';
+import { CustomSelect, SelectOption } from '@/components/CustomSelect';
 import {
   X,
   ExternalLink,
@@ -153,8 +154,8 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
           className="relative bg-white rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-hidden shadow-2xl border border-slate-200/80 flex flex-col z-10"
         >
           {/* Header */}
-          <div className="p-6 border-b border-slate-100 flex items-start justify-between sticky top-0 bg-white/95 backdrop-blur-sm z-10">
-            <div>
+          <div className="p-4 sm:p-6 border-b border-slate-100 flex items-start justify-between gap-3 sticky top-0 bg-white/95 backdrop-blur-sm z-10">
+            <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-1.5 mb-2">
                 <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 uppercase tracking-wide">
                   {categoryLabel(opportunity.category, language)}
@@ -200,14 +201,14 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
             <button
               onClick={onClose}
               aria-label={t('Close', 'បិទ')}
-              className="p-2 rounded-2xl hover:bg-slate-100 text-slate-400 hover:text-slate-700 transition-colors"
+              className="p-2 rounded-2xl hover:bg-slate-100 text-slate-400 hover:text-slate-700 transition-colors shrink-0"
             >
               <X className="w-5 h-5" />
             </button>
           </div>
 
           {/* Animated Tab Navigation */}
-          <div className="px-6 pt-2 border-b border-slate-100 flex space-x-2 text-xs font-bold text-slate-500 bg-slate-50/70 overflow-x-auto">
+          <div className="px-4 sm:px-6 pt-2 border-b border-slate-100 flex space-x-2 text-xs font-bold text-slate-500 bg-slate-50/70 overflow-x-auto">
             {tabs.map(tab => {
               const TabIcon = tab.icon;
               const isActive = activeTab === tab.id;
@@ -233,11 +234,11 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
           </div>
 
           {/* Tab Content */}
-          <div className="p-6 space-y-6 text-sm text-slate-700 flex-1 overflow-y-auto">
+          <div className="p-4 sm:p-6 space-y-6 text-sm text-slate-700 flex-1 overflow-y-auto">
             {activeTab === 'overview' && (
               <div className="space-y-4">
                 {/* Metric Summary Grid */}
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 bg-slate-50 p-4 rounded-2xl border border-slate-100 text-xs">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-50 p-4 rounded-2xl border border-slate-100 text-xs">
                   <div>
                     <span className="text-slate-400 block font-medium">{t('Location', 'ទីតាំង')}</span>
                     <span className="font-bold text-slate-800">
@@ -257,7 +258,7 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
                     </span>
                   </div>
                   {opportunity.salary_or_funding && (
-                    <div className="col-span-2">
+                    <div className="sm:col-span-2">
                       <span className="text-slate-400 block font-medium">{t('Funding / Salary', 'មូលនិធិ / ប្រាក់បៀវត្ស')}</span>
                       <span className="font-bold text-emerald-700">
                         {opportunity.salary_or_funding}
@@ -423,24 +424,29 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
                 <span className="block text-xs font-bold text-slate-800">{t('Application Pipeline Stage', 'ដំណាក់កាលពាក្យស្នើសុំ')}</span>
                 <span className="text-[0.75rem] text-slate-500">{t('Advance status as you prepare or interview', 'ធ្វើបច្ចុប្បន្នភាពស្ថានភាពពេលអ្នករៀបចំ ឬសម្ភាសន៍')}</span>
               </div>
-              <select
-                value={currentStatus}
-                onChange={(e) => handleStatusSelect(e.target.value as ApplicationStatus)}
-                className="bg-white border border-slate-300 rounded-xl text-xs font-bold py-1.5 px-3 focus:outline-none focus:border-blue-500 cursor-pointer shadow-xs"
-              >
-                <option value="saved">{t('Saved', 'បានរក្សាទុក')}</option>
-                <option value="preparing">{t('Preparing Application', 'កំពុងរៀបចំពាក្យស្នើសុំ')}</option>
-                <option value="applied">{t('Applied', 'បានដាក់ពាក្យ')}</option>
-                <option value="interviewing">{t('Interviewing', 'សម្ភាសន៍')}</option>
-                <option value="offered">{t('Offered', 'ទទួលបានការផ្តល់ជូន')}</option>
-                <option value="rejected">{t('Archived', 'បានទុកក្នុងបណ្ណសារ')}</option>
-              </select>
+              <div className="w-52 shrink-0">
+                <CustomSelect<ApplicationStatus>
+                  value={currentStatus}
+                  onChange={handleStatusSelect}
+                  size="sm"
+                  dropdownClassName="min-w-[210px]"
+                  ariaLabel={t('Application Pipeline Stage', 'ដំណាក់កាលពាក្យស្នើសុំ')}
+                  options={[
+                    { value: 'saved', label: t('Saved', 'បានរក្សាទុក') },
+                    { value: 'preparing', label: t('Preparing Application', 'កំពុងរៀបចំពាក្យស្នើសុំ') },
+                    { value: 'applied', label: t('Applied', 'បានដាក់ពាក្យ') },
+                    { value: 'interviewing', label: t('Interviewing', 'សម្ភាសន៍') },
+                    { value: 'offered', label: t('Offered', 'ទទួលបានការផ្តល់ជូន') },
+                    { value: 'rejected', label: t('Archived', 'បានទុកក្នុងបណ្ណសារ') },
+                  ] satisfies SelectOption<ApplicationStatus>[]}
+                />
+              </div>
             </div>
           </div>
 
           {/* Footer Actions */}
-          <div className="p-6 border-t border-slate-100 bg-slate-50/50 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center space-x-2">
+          <div className="p-4 sm:p-6 border-t border-slate-100 bg-slate-50/50 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 onClick={handleBookmarkToggle}
                 className={`px-3.5 py-2 text-xs font-semibold rounded-2xl border flex items-center space-x-1.5 transition-colors ${
@@ -478,7 +484,7 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
               </button>
             </div>
 
-            <div className="flex items-center space-x-2">
+            <div className="flex flex-wrap items-center gap-2">
               {isApplied ? (
                 <span className="px-4 py-2 text-xs font-bold rounded-2xl bg-emerald-100 text-emerald-800 border border-emerald-200 flex items-center space-x-1.5">
                   <Check className="w-3.5 h-3.5 text-emerald-700" />

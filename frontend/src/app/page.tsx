@@ -1,10 +1,10 @@
 'use client';
 
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import Link from 'next/link';
-import { motion, AnimatePresence } from 'framer-motion';
+import { useRouter } from 'next/navigation';
+import { motion } from 'framer-motion';
 import { toast } from 'sonner';
-import { Opportunity, ApplicationStatus, UserRole, FilterState, User } from '@/types';
+import { Opportunity, ApplicationStatus, UserRole, FilterState, User, OpportunityCategory } from '@/types';
 import { useLanguage, roleLabel, categoryLabel } from '@/lib/i18n';
 import {
   fetchOpportunities,
@@ -21,19 +21,15 @@ import {
 } from '@/services/api';
 import { Navbar } from '@/components/Navbar';
 import { HeroSection } from '@/components/HeroSection';
-import { RolePathwaysSection } from '@/components/RolePathwaysSection';
+import { OpportunityTracksSection } from '@/components/OpportunityTracksSection';
+import { GlobalLocalShowcaseSection } from '@/components/GlobalLocalShowcaseSection';
 import { FilterSidebar } from '@/components/FilterSidebar';
 import { OpportunityCard } from '@/components/OpportunityCard';
 import { OpportunityModal } from '@/components/OpportunityModal';
 import { AuthPromptModal } from '@/components/AuthPromptModal';
 import { StudentApplyModal } from '@/components/StudentApplyModal';
-import { TeacherPostCardModal } from '@/components/TeacherPostCardModal';
-import { StaffPostModal } from '@/components/StaffPostModal';
-import { ApplicationTrackerView } from '@/components/ApplicationTrackerView';
-import { TeacherCurationView } from '@/components/TeacherCurationView';
 import { PartnerEcosystemSection } from '@/components/PartnerEcosystemSection';
 import { PlatformFeaturesSection } from '@/components/PlatformFeaturesSection';
-import { HowItWorksSection } from '@/components/HowItWorksSection';
 import { FaqSection } from '@/components/FaqSection';
 import { CtaSection } from '@/components/CtaSection';
 import { Footer } from '@/components/Footer';
@@ -41,18 +37,13 @@ import {
   Compass,
   RefreshCw,
   X,
-  GraduationCap,
-  Users,
-  ShieldCheck,
-  Plus,
-  ArrowRight,
-  UserCheck,
 } from 'lucide-react';
 
 const SEARCH_DEBOUNCE_MS = 400;
+const VALID_CATEGORIES: OpportunityCategory[] = ['job', 'internship', 'scholarship', 'upskilling', 'school_work'];
 
 export default function HomePage() {
-  const [currentView, setCurrentView] = useState<'opportunities' | 'tracker' | 'curation'>('opportunities');
+  const router = useRouter();
   const [activeRole, setActiveRole] = useState<UserRole>('student');
   const { language, setLanguage, toggleLanguage, t } = useLanguage();
   // Read inside loadOpportunities so its toasts follow the language without refetching on a toggle.
@@ -68,8 +59,6 @@ export default function HomePage() {
   const [targetApplyOpportunity, setTargetApplyOpportunity] = useState<Opportunity | null>(null);
   const [showAuthPrompt, setShowAuthPrompt] = useState(false);
   const [showApplyModal, setShowApplyModal] = useState(false);
-  const [showTeacherCardModal, setShowTeacherCardModal] = useState(false);
-  const [showStaffPostModal, setShowStaffPostModal] = useState(false);
 
   // Filters state
   const [filters, setFilters] = useState<FilterState>({
@@ -104,8 +93,6 @@ export default function HomePage() {
 
   // Kept separately so neither depends on which page of listings is loaded.
   const [bookmarkIds, setBookmarkIds] = useState<Set<number>>(new Set());
-  const [bookmarkedOpportunities, setBookmarkedOpportunities] = useState<Opportunity[]>([]);
-  const [trackedOpportunities, setTrackedOpportunities] = useState<Opportunity[]>([]);
   const canMatch = canGetMatchScores(currentUser);
 
   // The match filter means nothing without a score (e.g. after signing out).
@@ -129,34 +116,42 @@ export default function HomePage() {
       document.documentElement.lang = savedLang;
       const params = new URLSearchParams(window.location.search);
       const view = params.get('view');
-      if (view === 'tracker' || view === 'curation') {
-        setCurrentView(view);
+      if (view === 'tracker') {
+        router.replace('/applications');
+        return;
+      }
+      if (view === 'curation') {
+        router.replace('/curated');
+        return;
+      }
+      const catParam = params.get('category') as OpportunityCategory | null;
+      if (catParam && VALID_CATEGORIES.includes(catParam)) {
+        setFilters(prev => ({ ...prev, category: catParam }));
+        setTimeout(() => {
+          document.getElementById('work-catalog')?.scrollIntoView({ behavior: 'smooth' });
+        }, 100);
       }
     }
 
     fetchCategoryCounts().then(counts => {
       if (counts) setCategoryCounts(counts);
     });
-  }, [setLanguage]);
+  }, [setLanguage, router]);
 
   // Fetch the signed-in user's applications and bookmarks (all of them, not just this page's)
   useEffect(() => {
     if (!currentUser) {
       setTrackers({});
-      setTrackedOpportunities([]);
       setBookmarkIds(new Set());
-      setBookmarkedOpportunities([]);
       return;
     }
     fetchTrackedApplications()
-      .then(({ statuses, opportunities: tracked }) => {
+      .then(({ statuses }) => {
         setTrackers(statuses);
-        setTrackedOpportunities(tracked);
       })
       .catch((err: Error) => toast.error(err.message));
     fetchBookmarks()
       .then(list => {
-        setBookmarkedOpportunities(list);
         setBookmarkIds(new Set(list.map(o => o.id)));
       })
       .catch(() => {});
@@ -249,14 +244,8 @@ export default function HomePage() {
       return next;
     };
     // Keep the listing itself too, so it shows under "Saved for Later" even if it isn't on a loaded page.
-    const flipList = (list: Opportunity[]) => {
-      if (list.some(o => o.id === id)) return list.filter(o => o.id !== id);
-      const opp = opportunities.find(o => o.id === id) ?? (selectedOpportunity?.id === id ? selectedOpportunity : null);
-      return opp ? [...list, { ...opp, is_bookmarked: true }] : list;
-    };
     setOpportunities(prev => prev.map(flip));
     setBookmarkIds(flipIds);
-    setBookmarkedOpportunities(flipList);
     if (selectedOpportunity && selectedOpportunity.id === id) {
       setSelectedOpportunity(prev => prev ? flip(prev) : null);
     }
@@ -266,7 +255,6 @@ export default function HomePage() {
       // Put it back the way it was, so the screen matches the server.
       setOpportunities(prev => prev.map(flip));
       setBookmarkIds(flipIds);
-      setBookmarkedOpportunities(flipList);
       if (selectedOpportunity && selectedOpportunity.id === id) {
         setSelectedOpportunity(prev => prev ? flip(prev) : null);
       }
@@ -313,12 +301,6 @@ export default function HomePage() {
     }));
   };
 
-  // Handle card created by teacher or staff
-  const handleCardCreated = (newOpp: Opportunity) => {
-    setOpportunities(prev => [newOpp, ...prev]);
-    setTotalMatching(n => n + 1);
-  };
-
   const handleResetFilters = () => {
     setSearchText('');
     setFilters({
@@ -348,22 +330,6 @@ export default function HomePage() {
   }, [trackers, bookmarkIds]);
   const pipelineCount = Object.keys(pipelineStatuses).length;
 
-  // The tracker board needs every tracked listing, including ones not on the loaded pages.
-  const trackerOpportunities = useMemo(() => {
-    const seen = new Set(opportunities.map(o => o.id));
-    const extra = [...trackedOpportunities, ...bookmarkedOpportunities].filter(o => {
-      if (seen.has(o.id)) return false;
-      seen.add(o.id);
-      return true;
-    });
-    return [...opportunities, ...extra];
-  }, [opportunities, trackedOpportunities, bookmarkedOpportunities]);
-
-  // A new view starts at the top, not wherever the catalogue was scrolled to.
-  useEffect(() => {
-    window.scrollTo({ top: 0 });
-  }, [currentView]);
-
   const scrollToCatalog = () => {
     const el = document.getElementById('work-catalog');
     if (el) {
@@ -380,8 +346,6 @@ export default function HomePage() {
     >
       {/* Top Navbar */}
       <Navbar
-        currentView={currentView}
-        setCurrentView={setCurrentView}
         activeRole={activeRole}
         setActiveRole={setActiveRole}
         bookmarkCount={pipelineCount}
@@ -391,42 +355,8 @@ export default function HomePage() {
         setLanguage={setLanguage}
       />
 
-      {/* Main View Switcher with Animated Transitions */}
-      <AnimatePresence mode="wait">
-        {currentView === 'tracker' ? (
-          <motion.div
-            key="tracker"
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}
-            transition={{ duration: 0.2 }}
-            className="flex-1"
-          >
-            <ApplicationTrackerView
-              opportunities={trackerOpportunities}
-              trackers={pipelineStatuses}
-              onUpdateStatus={handleUpdateStatus}
-              onSelect={setSelectedOpportunity}
-              language={language}
-            />
-          </motion.div>
-        ) : currentView === 'curation' ? (
-          <motion.div
-            key="curation"
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}
-            transition={{ duration: 0.2 }}
-            className="flex-1"
-          >
-            <TeacherCurationView
-              opportunities={opportunities}
-              onSelect={setSelectedOpportunity}
-            />
-          </motion.div>
-        ) : (
-          /* Default Client Catalog View */
-          <main key="opportunities" className="flex-1">
+      {/* Default Client Catalog View */}
+      <main className="flex-1">
             {/* 1. Hero Section */}
             <HeroSection
               searchQuery={searchText}
@@ -447,150 +377,7 @@ export default function HomePage() {
               }}
             />
 
-            {/* Institutional Partner Network & Official Sponsors */}
-            <PartnerEcosystemSection language={language} />
-
-            {/* 2. Customized Role Ecosystem Section (Requested by User) */}
-            <RolePathwaysSection
-              currentUser={currentUser}
-              language={language}
-              onOpenTeacherPostModal={() => setShowTeacherCardModal(true)}
-              onOpenStaffPostModal={() => setShowStaffPostModal(true)}
-              onScrollToCatalog={scrollToCatalog}
-            />
-
-            {/* 3. Interactive Role Status & Action Banner */}
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-2 pb-4">
-              <div className="p-4 rounded-3xl bg-gradient-to-r from-blue-600/10 via-indigo-600/10 to-violet-600/10 border border-blue-200/80 flex flex-col md:flex-row items-center justify-between gap-4">
-                <div className="flex items-center space-x-3 text-xs">
-                  <div className="w-10 h-10 rounded-2xl bg-blue-600 text-white flex items-center justify-center font-bold shrink-0 shadow-sm">
-                    {currentUser ? (
-                      currentUser.role === 'teacher' ? (
-                        <Users className="w-5 h-5" />
-                      ) : currentUser.role === 'staff' ? (
-                        <ShieldCheck className="w-5 h-5" />
-                      ) : (
-                        <GraduationCap className="w-5 h-5" />
-                      )
-                    ) : (
-                      <GraduationCap className="w-5 h-5" />
-                    )}
-                  </div>
-                  <div>
-                    {currentUser ? (
-                      <div>
-                        <p className="font-extrabold text-slate-900 text-sm">
-                          {currentUser.role === 'student' && (language === 'km' ? `គណនីសិស្ស៖ ${currentUser.full_name}` : `Logged in as Student: ${currentUser.full_name}`)}
-                          {currentUser.role === 'public' && (language === 'km' ? `គណនីបេក្ខជន៖ ${currentUser.full_name}` : `Logged in as Applicant: ${currentUser.full_name}`)}
-                          {currentUser.role === 'teacher' && (language === 'km' ? `សិទ្ធិគ្រូបង្រៀន៖ ${currentUser.full_name}` : `Teacher Privileges: ${currentUser.full_name}`)}
-                          {currentUser.role === 'staff' && (language === 'km' ? `សិទ្ធិមន្ត្រីការងារ៖ ${currentUser.full_name}` : `Career Staff Privileges: ${currentUser.full_name}`)}
-                          {currentUser.role === 'admin' && (language === 'km' ? `អ្នកគ្រប់គ្រងប្រព័ន្ធ៖ ${currentUser.full_name}` : `System Administrator: ${currentUser.full_name}`)}
-                        </p>
-                        <p className="text-[11px] text-slate-600">
-                          {(currentUser.role === 'student' || currentUser.role === 'public') &&
-                            (language === 'km'
-                              ? 'ស្វែងរកឱកាសខាងក្រោម ជ្រើសរើសកាតដើម្បីដាក់ពាក្យស្នើសុំ និងតាមដានដំណាក់កាលនៅក្នុងទំព័រពាក្យស្នើសុំ។'
-                              : 'Browse below, select any card to apply directly, and monitor your milestones in My Applications.')}
-                          {currentUser.role === 'teacher' &&
-                            (language === 'km'
-                              ? 'អ្នកមានសិទ្ធិបង្កើតកាតកិច្ចការសាលា និងគ្រប់គ្រងបណ្តុំឱកាសសម្រាប់ថ្នាក់រៀន។'
-                              : 'You have access to create school work cards and manage class collections from your dashboard.')}
-                          {currentUser.role === 'staff' &&
-                            (language === 'km'
-                              ? 'អ្នកអាចផ្សព្វផ្សាយឱកាសផ្លូវការ និងពិនិត្យទិន្នន័យស្ថិតិនៃការចូលរួមរបស់សិស្ស។'
-                              : 'You can publish verified institutional opportunities and monitor live student engagement metrics.')}
-                          {currentUser.role === 'admin' &&
-                            (language === 'km'
-                              ? 'ការគ្រប់គ្រងពេញលេញលើដំណើរការស្រង់ទិន្នន័យ ប្រភព និងសិទ្ធិអ្នកប្រើប្រាស់។'
-                              : 'Full administrative control over scrapers, sources, and user privileges.')}
-                        </p>
-                      </div>
-                    ) : (
-                      <div>
-                        <p className="font-extrabold text-slate-900 text-sm">
-                          {language === 'km' ? 'សិស្សចង់ដាក់ពាក្យស្នើសុំ?' : 'Students: Looking to Apply for Work or Jobs?'}
-                        </p>
-                        <p className="text-[0.75rem] text-slate-600">
-                          {language === 'km'
-                            ? 'សូមបង្កើតគណនីជាសិស្ស (Student) ដើម្បីជ្រើសរើសកាតការងារ ឬកិច្ចការសាលា ហើយដាក់ពាក្យស្នើសុំភ្លាមៗ។'
-                            : 'Students must register to create an account and select a card to apply. Teachers and staff can create listings in their dashboards.'}
-                        </p>
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                <div className="flex items-center space-x-2 shrink-0">
-                  {currentUser ? (
-                    currentUser.role === 'teacher' ? (
-                      <>
-                        <button
-                          onClick={() => setShowTeacherCardModal(true)}
-                          className="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-2xl text-xs font-bold shadow-sm flex items-center space-x-1.5 transition-all"
-                        >
-                          <Plus className="w-3.5 h-3.5" />
-                          <span>{language === 'km' ? 'បង្កើតកាតកិច្ចការសាលា' : 'Create School Work Card'}</span>
-                        </button>
-                        <Link
-                          href="/teacher"
-                          className="px-3.5 py-2 bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 rounded-2xl text-xs font-bold transition-colors"
-                        >
-                          {language === 'km' ? 'ផ្ទាំងគ្រប់គ្រងគ្រូ' : 'Teacher Dashboard'}
-                        </Link>
-                      </>
-                    ) : currentUser.role === 'staff' ? (
-                      <>
-                        <button
-                          onClick={() => setShowStaffPostModal(true)}
-                          className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl text-xs font-bold shadow-sm flex items-center space-x-1.5 transition-all"
-                        >
-                          <Plus className="w-3.5 h-3.5" />
-                          <span>{language === 'km' ? 'ផ្សព្វផ្សាយឱកាសផ្លូវការ' : 'Post Verified Opportunity'}</span>
-                        </button>
-                        <Link
-                          href="/staff"
-                          className="px-3.5 py-2 bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 rounded-2xl text-xs font-bold transition-colors"
-                        >
-                          {language === 'km' ? 'ផ្ទាំងគ្រប់គ្រងបុគ្គលិក' : 'Staff Dashboard'}
-                        </Link>
-                      </>
-                    ) : (
-                      <button
-                        onClick={scrollToCatalog}
-                        className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-2xl text-xs font-bold shadow-sm transition-all flex items-center space-x-1"
-                      >
-                        <span>{language === 'km' ? 'ជ្រើសរើសឱកាសខាងក្រោម' : 'Select Cards Below'}</span>
-                        <ArrowRight className="w-3.5 h-3.5" />
-                      </button>
-                    )
-                  ) : (
-                    <>
-                      <Link
-                        href="/login?mode=register&role=student"
-                        className="px-4 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-2xl text-xs font-bold shadow-sm flex items-center space-x-1.5 transition-all"
-                      >
-                        <UserCheck className="w-3.5 h-3.5" />
-                        <span>{language === 'km' ? 'ចុះឈ្មោះជាសិស្ស' : 'Register as Student'}</span>
-                      </Link>
-                      <Link
-                        href="/login?mode=signin"
-                        className="px-3.5 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-2xl text-xs font-bold transition-colors"
-                      >
-                        {language === 'km' ? 'ចូលគណនី' : 'Sign In'}
-                      </Link>
-                    </>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            {/* Core Architectural Pillars & Features */}
-            <PlatformFeaturesSection language={language} />
-
-            {/* 3-Step Student Roadmap */}
-            <HowItWorksSection language={language} onExploreClick={scrollToCatalog} />
-
-            {/* 4. Opportunities Catalog & Work List Down */}
+            {/* 2. Opportunities Catalog & Faceted Filter Section */}
             <div id="work-catalog" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 scroll-mt-16">
               <div className="flex flex-col lg:flex-row gap-8 items-start">
                 {/* Faceted Filter Sidebar */}
@@ -605,7 +392,7 @@ export default function HomePage() {
                 {/* Opportunities Grid & Results */}
                 <div className="flex-1 w-full space-y-4">
                   {/* Result Status Bar */}
-                  <div className="flex items-center justify-between pb-3 border-b border-slate-200/80">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200/80">
                     <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-600 font-semibold">
                       <span>
                         {language === 'km' ? 'បង្ហាញ' : 'Showing'}{' '}
@@ -721,9 +508,10 @@ export default function HomePage() {
                           opportunity={opp}
                           onSelect={setSelectedOpportunity}
                           onToggleBookmark={handleToggleBookmark}
-                          onTrack={(o) => {
-                            handleUpdateStatus(o.id, 'saved');
-                            setCurrentView('tracker');
+                          onTrack={async (o) => {
+                            setTrackers(prev => ({ ...prev, [o.id]: 'saved' }));
+                            await updateApplicationTracker(o.id, 'saved');
+                            router.push('/applications');
                           }}
                           onApply={handleInitiateApply}
                           isApplied={trackers[opp.id] === 'applied'}
@@ -755,6 +543,31 @@ export default function HomePage() {
               </div>
             </div>
 
+            {/* 3. Category Deep-Dive: Jobs, Scholarships, Internships & Companion Routes */}
+            <OpportunityTracksSection
+              language={language}
+              categoryCounts={categoryCounts}
+              onSelectCategory={(cat) => {
+                setFilters(prev => ({ ...prev, category: cat }));
+                scrollToCatalog();
+              }}
+            />
+
+            {/* Local & Abroad Career Perspectives + Collaborating Cambodian Companies Slider */}
+            <GlobalLocalShowcaseSection
+              language={language}
+              onExploreScope={(scope) => {
+                setFilters(prev => ({ ...prev, locationType: scope }));
+                scrollToCatalog();
+              }}
+            />
+
+            {/* Institutional Partner Network & Official Sponsors */}
+            <PartnerEcosystemSection language={language} />
+
+            {/* Core Architectural Pillars & Features */}
+            <PlatformFeaturesSection language={language} />
+
             {/* Frequently Asked Questions */}
             <FaqSection language={language} />
 
@@ -765,8 +578,6 @@ export default function HomePage() {
               onExploreClick={scrollToCatalog}
             />
           </main>
-        )}
-      </AnimatePresence>
 
       {/* Details & Tracker Modal */}
       <OpportunityModal
@@ -794,20 +605,6 @@ export default function HomePage() {
         opportunity={targetApplyOpportunity}
         currentUser={currentUser}
         onApplicationSubmitted={handleApplicationSubmitted}
-      />
-
-      {/* Teacher Opportunity / School Work Modal */}
-      <TeacherPostCardModal
-        isOpen={showTeacherCardModal}
-        onClose={() => setShowTeacherCardModal(false)}
-        onCardCreated={handleCardCreated}
-      />
-
-      {/* Staff Opportunity Modal */}
-      <StaffPostModal
-        isOpen={showStaffPostModal}
-        onClose={() => setShowStaffPostModal(false)}
-        onAddOpportunity={handleCardCreated}
       />
 
       {/* Comprehensive Multi-Column Footer */}

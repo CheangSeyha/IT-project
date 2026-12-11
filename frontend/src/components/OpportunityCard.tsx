@@ -122,23 +122,23 @@ export const OpportunityCard: React.FC<OpportunityCardProps> = ({
     >
       <div>
         {/* Header Row: Avatar + Organization + Match Score & Actions */}
-        <div className="flex items-start justify-between gap-3 mb-3.5">
-          <div className="flex items-center space-x-3">
+        <div className="flex items-start justify-between gap-2 sm:gap-3 mb-3.5">
+          <div className="flex items-center space-x-3 min-w-0">
             <div
               className={`w-11 h-11 rounded-2xl ${theme.avatarBg} text-white font-extrabold text-xs flex items-center justify-center shrink-0 shadow-sm`}
             >
               {initials || 'OP'}
             </div>
-            <div>
+            <div className="min-w-0">
               <div className="flex items-center space-x-1.5 text-xs text-slate-500 font-medium">
-                <span className="text-slate-900 font-bold">{opportunity.organization}</span>
+                <span className="text-slate-900 font-bold truncate">{opportunity.organization}</span>
                 {opportunity.is_verified && (
-                  <span title={km ? 'ឱកាសដែលបានផ្ទៀងផ្ទាត់ដោយស្ថាប័ន' : 'Verified Institutional Listing'}>
+                  <span className="shrink-0" title={km ? 'ឱកាសដែលបានផ្ទៀងផ្ទាត់ដោយស្ថាប័ន' : 'Verified Institutional Listing'}>
                     <ShieldCheck className="w-3.5 h-3.5 text-blue-600" />
                   </span>
                 )}
               </div>
-              <div className="flex items-center space-x-1.5 mt-0.5">
+              <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
                 <span className={`text-[0.7rem] font-bold px-2 py-0.5 rounded-full border uppercase tracking-wider ${theme.badge}`}>
                   {categoryLabel(opportunity.category, language)}
                 </span>
@@ -160,7 +160,7 @@ export const OpportunityCard: React.FC<OpportunityCardProps> = ({
           </div>
 
           {/* Right Action Icons: Match Score + Share + Bookmark */}
-          <div className="flex items-center space-x-1">
+          <div className="flex items-center space-x-1 shrink-0">
             <MatchBadge score={opportunity.match_score} language={language} />
 
             <button
@@ -258,7 +258,7 @@ export const OpportunityCard: React.FC<OpportunityCardProps> = ({
           )}
         </div>
 
-        <div className="flex items-center gap-2 shrink-0 ml-auto">
+        <div className="flex flex-wrap items-center gap-2 shrink-0 ml-auto">
           {onTrack && (
             <button
               onClick={(e) => {

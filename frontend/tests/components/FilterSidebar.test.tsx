@@ -32,12 +32,21 @@ describe('<FilterSidebar>', () => {
     expect(s.filters.locationType).toBe('all');
   });
 
-  it('selects province and country', async () => {
+  it('selects and clears province and country', async () => {
     const s = setup();
-    await s.user.selectOptions(screen.getByDisplayValue('All Provinces / Nationwide'), 'Siem Reap');
+    await s.user.click(screen.getByRole('combobox', { name: 'Cambodia Province / City' }));
+    await s.user.click(await screen.findByRole('option', { name: 'Siem Reap' }));
     expect(s.filters.provinceCity).toBe('Siem Reap');
-    await s.user.selectOptions(screen.getByDisplayValue('Any Country'), 'Japan');
+
+    await s.user.click(screen.getByRole('button', { name: 'Clear province' }));
+    expect(s.filters.provinceCity).toBe('');
+
+    await s.user.click(screen.getByRole('combobox', { name: 'Overseas Host & Visa' }));
+    await s.user.click(await screen.findByRole('option', { name: 'Japan (MEXT)' }));
     expect(s.filters.country).toBe('Japan');
+
+    await s.user.click(screen.getByRole('button', { name: 'Clear country' }));
+    expect(s.filters.country).toBe('');
   });
 
   it('selects a delivery format', async () => {
@@ -69,10 +78,14 @@ describe('<FilterSidebar>', () => {
     expect(s.filters.highMatchOnly).toBe(false);
   });
 
-  it('picks an education level', async () => {
+  it('picks and clears an education level', async () => {
     const s = setup();
-    await s.user.selectOptions(screen.getByDisplayValue('Any Education Level'), 'Postgraduate');
+    await s.user.click(screen.getByRole('combobox', { name: 'Target Education Level' }));
+    await s.user.click(await screen.findByRole('option', { name: "Postgraduate / Master's / PhD" }));
     expect(s.filters.educationLevel).toBe('Postgraduate');
+
+    await s.user.click(screen.getByRole('button', { name: 'Clear education level' }));
+    expect(s.filters.educationLevel).toBe('');
   });
 
   it('calls onReset', async () => {

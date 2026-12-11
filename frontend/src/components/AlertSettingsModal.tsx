@@ -113,7 +113,7 @@ export const AlertSettingsModal: React.FC<AlertSettingsModalProps> = ({
               <label className="font-bold text-slate-800 uppercase tracking-wider text-[0.75rem] block mb-2">
                 {t('Notification Cadence', 'ភាពញឹកញាប់នៃការជូនដំណឹង')}
               </label>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 {(['instant', 'daily', 'weekly'] as const).map(freq => (
                   <button
                     key={freq}
