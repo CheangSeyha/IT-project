@@ -68,6 +68,13 @@ class Settings(BaseSettings):
     EMAIL_CODE_MAX_ATTEMPTS: int = 5
     EMAIL_RESEND_COOLDOWN_SECONDS: int = 60
 
+    # New-listing email alerts (services/alerts.py). Off by default: turn on where the server runs
+    # continuously (one instance only, or students would get each alert twice).
+    ALERTS_ENABLED: bool = False
+    ALERT_CHECK_MINUTES: int = 15
+    # The site's address, for links in emails.
+    FRONTEND_URL: str = "http://localhost:3000"
+
     # CV upload: the PDF is read in memory and never stored.
     CV_MAX_BYTES: int = 5_000_000
     CV_MAX_PAGES: int = 30
