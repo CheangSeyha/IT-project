@@ -7,6 +7,7 @@ from app.core.config import settings
 from app.core.database import init_db, async_session_maker
 from app.services.crawler import get_fetcher
 from app.services.crawler.scheduler import scheduler_loop
+from app.services.alerts import alert_loop
 from app.services.search import get_search, rebuild_on_start
 from app.api.v1.api import api_router
 
@@ -20,6 +21,8 @@ async def lifespan(app: FastAPI):
         tasks.append(asyncio.create_task(
             scheduler_loop(async_session_maker, get_fetcher(), settings.CRAWLER_SCHEDULE_CHECK_MINUTES)
         ))
+    if settings.ALERTS_ENABLED:
+        tasks.append(asyncio.create_task(alert_loop(async_session_maker, settings.ALERT_CHECK_MINUTES)))
     if get_search() is not None:
         # In the background: the API answers at once, keyword search uses the database until it is done.
         tasks.append(asyncio.create_task(rebuild_on_start()))
