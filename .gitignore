@@ -47,3 +47,6 @@ yarn-error.log*
 .vscode/
 *.swp
 *.swo
+
+# Database backups (scripts/db-backup.sh): never commit them, they hold user data
+backups/
