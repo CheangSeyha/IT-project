@@ -2,7 +2,7 @@ import pytest
 from sqlalchemy import select, func
 
 from app.core.database import engine, async_session_maker
-from app.models import Base, User, Opportunity, ScraperSource, ScraperLog, CuratedCollection
+from app.models import Base, User, Opportunity, ScraperSource, ScraperLog
 from app.services.seed_data import seed_initial_data
 
 
@@ -47,8 +47,3 @@ async def test_seed_is_idempotent(empty_session):
     await seed_initial_data(empty_session)
     assert await count(empty_session, User) == users
     assert await count(empty_session, Opportunity) == opps
-
-
-async def test_seed_creates_curated_on_first_run(empty_session):
-    await seed_initial_data(empty_session)
-    assert await count(empty_session, CuratedCollection) >= 1

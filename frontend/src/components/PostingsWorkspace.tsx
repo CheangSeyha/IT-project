@@ -23,7 +23,7 @@ export interface WorkspaceTab {
 
 /**
  * The teacher and staff workspace: "My postings" (only what this user posted, with Edit and a confirmed Delete)
- * plus one role tab. ?tab= picks the tab and ?new=1 opens the post form, so the navbar can link straight in.
+ * plus an optional role tab. ?tab= picks the tab and ?new=1 opens the post form, so the navbar can link straight in.
  */
 export function PostingsWorkspace({
   role,
@@ -34,14 +34,14 @@ export function PostingsWorkspace({
   role: PosterRole;
   title: string;
   description: string;
-  extraTab: WorkspaceTab;
+  extraTab?: WorkspaceTab;
 }) {
   const { t, language } = useLanguage();
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
   const my = useMyPostings();
-  const tab = params.get('tab') === extraTab.id ? extraTab.id : 'postings';
+  const tab = extraTab && params.get('tab') === extraTab.id ? extraTab.id : 'postings';
 
   const replaceParams = (change: (p: URLSearchParams) => void) => {
     const next = new URLSearchParams(params.toString());
@@ -77,7 +77,7 @@ export function PostingsWorkspace({
 
   const tabs: TabItem<string>[] = [
     { id: 'postings', label: t('My postings', 'ការបង្ហោះរបស់ខ្ញុំ'), icon: FileText, count: my.state === 'ready' ? my.postings.length : undefined },
-    { id: extraTab.id, label: extraTab.label, icon: extraTab.icon },
+    ...(extraTab ? [{ id: extraTab.id, label: extraTab.label, icon: extraTab.icon }] : []),
   ];
 
   return (
@@ -104,14 +104,16 @@ export function PostingsWorkspace({
           </dl>
         )}
 
-        <Tabs
-          items={tabs}
-          value={tab}
-          label={t('Workspace sections', 'ផ្នែកនៃកន្លែងធ្វើការ')}
-          onChange={id => replaceParams(p => (id === 'postings' ? p.delete('tab') : p.set('tab', id)))}
-        />
+        {tabs.length > 1 && (
+          <Tabs
+            items={tabs}
+            value={tab}
+            label={t('Workspace sections', 'ផ្នែកនៃកន្លែងធ្វើការ')}
+            onChange={id => replaceParams(p => (id === 'postings' ? p.delete('tab') : p.set('tab', id)))}
+          />
+        )}
 
-        <div role="tabpanel">
+        <div role={tabs.length > 1 ? 'tabpanel' : undefined}>
           {tab === 'postings' ? (
             <MyPostingsList
               postings={my.postings}
@@ -123,7 +125,7 @@ export function PostingsWorkspace({
               onDelete={my.askDelete}
             />
           ) : (
-            extraTab.render()
+            extraTab?.render()
           )}
         </div>
       </main>

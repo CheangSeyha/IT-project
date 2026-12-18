@@ -25,8 +25,8 @@ export function VerifyEmailBanner() {
       <div className="max-w-7xl mx-auto px-4 py-2 flex items-center justify-center gap-2 text-center">
         <MailWarning className="w-4 h-4 shrink-0" />
         <span>
-          {t('Verify your email to bookmark, track applications, upload a CV and see match scores.',
-            'សូមបញ្ជាក់អ៊ីមែល ដើម្បីចំណាំ តាមដានពាក្យសុំ ផ្ទុក CV និងមើលពិន្ទុផ្គូផ្គង។')}
+          {t('Verify your email to save listings, upload a CV and see match scores.',
+            'សូមបញ្ជាក់អ៊ីមែល ដើម្បីរក្សាទុកឱកាស ផ្ទុក CV និងមើលពិន្ទុផ្គូផ្គង។')}
         </span>
         <Link href="/verify-email" className="font-bold underline">
           {t('Verify now', 'បញ្ជាក់ឥឡូវ')}

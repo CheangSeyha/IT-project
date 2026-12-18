@@ -3,6 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { AlertTriangle, Building2, ExternalLink, Inbox, MapPin, Pencil, Plus, RotateCw, Trash2 } from 'lucide-react';
+import type { ReviewStatus } from '@/types';
 import { Opportunity } from '@/types';
 import { timeAgo } from '@/lib/utils';
 import { deadlineInfo } from '@/lib/deadline';
@@ -11,6 +12,12 @@ import { Badge, Button, EmptyState, buttonClasses } from '@/components/ui';
 import type { BadgeTone } from '@/components/ui';
 
 export type LoadState = 'loading' | 'error' | 'ready';
+
+const REVIEW_BADGE: Record<ReviewStatus, { tone: BadgeTone; en: string; km: string }> = {
+  pending: { tone: 'accent', en: 'Waiting for admin review', km: 'កំពុងរង់ចាំអ្នកគ្រប់គ្រងពិនិត្យ' },
+  approved: { tone: 'success', en: 'Live', km: 'កំពុងបង្ហាញ' },
+  rejected: { tone: 'danger', en: 'Not approved', km: 'មិនត្រូវបានអនុម័ត' },
+};
 
 interface MyPostingsListProps {
   postings: Opportunity[];
@@ -73,8 +80,8 @@ export const MyPostingsList: React.FC<MyPostingsListProps> = ({
         icon={Inbox}
         title={t("You haven't posted anything yet", 'អ្នកមិនទាន់បានបង្ហោះអ្វីនៅឡើយទេ')}
         description={t(
-          'Post a job, internship, scholarship or seminar. Students see it in Explore straight away.',
-          'បង្ហោះការងារ កម្មសិក្សា អាហារូបករណ៍ ឬសិក្ខាសាលា។ សិស្សនឹងឃើញវាភ្លាមៗក្នុងទំព័រស្វែងរក។'
+          'Post a job, internship, scholarship or seminar. Students see it in Explore after an admin approves it.',
+          'បង្ហោះការងារ កម្មសិក្សា អាហារូបករណ៍ ឬសិក្ខាសាលា។ សិស្សនឹងឃើញវាក្នុងទំព័រស្វែងរក បន្ទាប់ពីអ្នកគ្រប់គ្រងអនុម័ត។'
         )}
         action={
           <Button onClick={onCreate}>
@@ -98,6 +105,7 @@ export const MyPostingsList: React.FC<MyPostingsListProps> = ({
         {postings.map(opp => {
           const d = deadlineInfo(opp.deadline, language);
           const tone: BadgeTone = !d ? 'neutral' : d.closed ? 'neutral' : d.urgent ? 'danger' : d.closingSoon ? 'accent' : 'neutral';
+          const review = REVIEW_BADGE[opp.review_status ?? 'approved'];
           return (
             <li
               key={opp.id}
@@ -105,6 +113,7 @@ export const MyPostingsList: React.FC<MyPostingsListProps> = ({
             >
               <div className="min-w-0 space-y-1.5">
                 <div className="flex flex-wrap items-center gap-2">
+                  <Badge tone={review.tone}>{t(review.en, review.km)}</Badge>
                   <Badge tone="primary">{categoryLabel(opp.category, language)}</Badge>
                   {d && (
                     <Badge tone={tone}>
@@ -126,6 +135,18 @@ export const MyPostingsList: React.FC<MyPostingsListProps> = ({
                 <p className="text-xs text-muted">
                   {t('Posted by you', 'បង្ហោះដោយអ្នក')} · {timeAgo(opp.created_at, undefined, language)}
                 </p>
+                {opp.review_status === 'pending' && (
+                  <p className="text-xs text-muted">
+                    {t('Students will see it once an admin approves it.', 'សិស្សនឹងឃើញវា នៅពេលអ្នកគ្រប់គ្រងអនុម័ត។')}
+                  </p>
+                )}
+                {opp.review_status === 'rejected' && (
+                  <p className="text-sm text-danger-700 bg-danger-50 rounded-lg px-3 py-2">
+                    <span className="font-semibold">{t('Admin: ', 'អ្នកគ្រប់គ្រង៖ ')}</span>
+                    {opp.review_note}{' '}
+                    <span className="text-muted">{t('Edit the post to send it again.', 'កែសម្រួលការបង្ហោះ ដើម្បីផ្ញើម្តងទៀត។')}</span>
+                  </p>
+                )}
               </div>
 
               <div className="flex items-center gap-2 shrink-0">

@@ -41,9 +41,10 @@ class Settings(BaseSettings):
     CRAWLER_MAX_RETRIES: int = 3  # retries on timeouts, 429 and 5xx, with exponential backoff
     CRAWLER_MAX_BYTES: int = 5_000_000  # refuse responses larger than this
     CRAWLER_OFFLINE: bool = False  # tests set this so nothing ever touches the network
-    # Run sources on their schedule_interval in the background. Off by default: turn on where the
-    # server runs continuously (one instance only, or sources would be crawled twice).
-    CRAWLER_SCHEDULE_ENABLED: bool = False
+    # Run sources whose schedule_mode is "scheduled" on their schedule_interval, in the background.
+    # On by default; set it to false on all but one instance if several backends run (or sources
+    # would be crawled twice). CRAWLER_OFFLINE (tests) keeps it off.
+    CRAWLER_SCHEDULE_ENABLED: bool = True
     CRAWLER_SCHEDULE_CHECK_MINUTES: int = 10
 
     # Meilisearch: typo-tolerant keyword search. Empty MEILI_URL turns it off, and keyword search

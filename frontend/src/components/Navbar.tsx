@@ -11,11 +11,11 @@ import { buttonClasses } from '@/components/ui';
 import { LogOut, Menu, Plus, X } from 'lucide-react';
 
 interface NavbarProps {
-  /** Number shown on "My applications" (saved + tracked). */
+  /** Number shown on "Saved" (the student's saved listings). */
   bookmarkCount?: number;
   // Older pages still pass these; the navbar no longer needs them.
-  currentView?: 'opportunities' | 'tracker' | 'curation';
-  setCurrentView?: (view: 'opportunities' | 'tracker' | 'curation') => void;
+  currentView?: 'opportunities';
+  setCurrentView?: (view: 'opportunities') => void;
   activeRole?: UserRole;
   setActiveRole?: (role: UserRole) => void;
   locationScope?: LocationType | 'all';
@@ -29,10 +29,9 @@ type NavItem = { href: string; en: string; km: string; badge?: number; match?: (
 /** What each role sees. One list for desktop and mobile, so they can never disagree. */
 export function navItemsFor(user: User | null, bookmarkCount = 0): NavItem[] {
   const explore: NavItem = { href: '/opportunities', en: 'Explore', km: 'ស្វែងរក' };
-  const curated: NavItem = { href: '/curated', en: 'Curated lists', km: 'បញ្ជីណែនាំ' };
   switch (user?.role) {
     case 'teacher':
-      return [explore, { href: '/teacher', en: 'My postings', km: 'ការបង្ហោះរបស់ខ្ញុំ' }, curated];
+      return [explore, { href: '/teacher', en: 'My postings', km: 'ការបង្ហោះរបស់ខ្ញុំ' }];
     case 'staff':
       return [
         explore,
@@ -40,12 +39,12 @@ export function navItemsFor(user: User | null, bookmarkCount = 0): NavItem[] {
         { href: '/staff?tab=analytics', en: 'Analytics', km: 'ការវិភាគ', match: (p, s) => p === '/staff' && s.includes('tab=analytics') },
       ];
     case 'admin':
-      return [explore, { href: '/admin', en: 'Admin console', km: 'ផ្ទាំងអ្នកគ្រប់គ្រង' }, curated];
+      return [explore, { href: '/admin', en: 'Admin console', km: 'ផ្ទាំងអ្នកគ្រប់គ្រង' }];
     case 'student':
     case 'public':
-      return [explore, { href: '/applications', en: 'My applications', km: 'ពាក្យសុំរបស់ខ្ញុំ', badge: bookmarkCount || undefined }, curated];
+      return [explore, { href: '/saved', en: 'Saved', km: 'បានរក្សាទុក', badge: bookmarkCount || undefined }];
     default:
-      return [explore, curated];
+      return [explore];
   }
 }
 

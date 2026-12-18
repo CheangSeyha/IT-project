@@ -8,8 +8,8 @@ import { cn } from '@/lib/utils';
 export type SignupRole = 'student' | 'teacher' | 'staff' | 'public';
 
 const ROLES: { id: SignupRole; icon: React.ComponentType<{ className?: string }>; en: [string, string]; km: [string, string] }[] = [
-  { id: 'student', icon: GraduationCap, en: ['Student', 'Find, save and track opportunities'], km: ['សិស្ស / និស្សិត', 'ស្វែងរក រក្សាទុក និងតាមដានឱកាស'] },
-  { id: 'teacher', icon: Presentation, en: ['Teacher', 'Post school work and curate lists'], km: ['គ្រូ / សាស្ត្រាចារ្យ', 'ប្រកាសកិច្ចការសាលា និងរៀបចំបញ្ជី'] },
+  { id: 'student', icon: GraduationCap, en: ['Student', 'Find and save opportunities'], km: ['សិស្ស / និស្សិត', 'ស្វែងរក និងរក្សាទុកឱកាស'] },
+  { id: 'teacher', icon: Presentation, en: ['Teacher', 'Post school work for your students'], km: ['គ្រូ / សាស្ត្រាចារ្យ', 'ប្រកាសកិច្ចការសាលាសម្រាប់សិស្ស'] },
   { id: 'staff', icon: BriefcaseBusiness, en: ['Career staff', 'Post verified listings, see analytics'], km: ['បុគ្គលិកអាជីព', 'ប្រកាសឱកាសផ្លូវការ មើលការវិភាគ'] },
   { id: 'public', icon: UserRound, en: ['Job seeker', 'Not a student, looking for work'], km: ['អ្នកស្វែងរកការងារ', 'មិនមែនសិស្ស កំពុងរកការងារ'] },
 ];

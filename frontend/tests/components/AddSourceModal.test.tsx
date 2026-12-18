@@ -20,9 +20,22 @@ describe('<AddSourceModal>', () => {
     await user.click(screen.getByRole('button', { name: 'Add Source' }));
     expect(onAddSource).toHaveBeenCalledWith({
       name: 'Example Jobs', target_url: 'https://jobs.example/list', category: 'job', location_type: 'local',
-      schedule_interval: 'Every 6 hours', parser: 'jsonld', detail_link_pattern: '^/job/', max_items: 10,
+      schedule_interval: 'Every 6 hours', schedule_mode: 'scheduled', parser: 'jsonld', detail_link_pattern: '^/job/', max_items: 10,
     });
     expect(onClose).toHaveBeenCalled();
+  });
+
+  // SR-10 (docs/testing/scheduled-retrieval-test-plan.md)
+  it('can add a source that only runs when the admin clicks Retrieve', async () => {
+    const { onAddSource, user } = open();
+    await user.type(screen.getByLabelText('Source Name *'), 'Telegram channel');
+    await user.type(screen.getByLabelText('Feed or Listing Page URL *'), 'https://t.example/s/x');
+    await user.selectOptions(screen.getByLabelText('How often'), 'Daily');
+    await user.click(screen.getByLabelText('Only when I click Retrieve'));
+    expect(screen.queryByLabelText('How often')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Add Source' }));
+    // The frequency is kept, so switching it to automatic later starts from the admin's choice.
+    expect(onAddSource.mock.calls[0][0]).toMatchObject({ schedule_mode: 'manual', schedule_interval: 'Daily' });
   });
 
   it('hides the link pattern for feeds and never sends one', async () => {

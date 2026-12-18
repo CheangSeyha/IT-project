@@ -37,7 +37,7 @@ describe('<MatchBadge>', () => {
 });
 
 describe('<OpportunityCard> match badge', () => {
-  const handlers = { onSelect: vi.fn(), onToggleBookmark: vi.fn(), onTrack: vi.fn(), onApply: vi.fn() };
+  const handlers = { onSelect: vi.fn(), onToggleBookmark: vi.fn() };
 
   it('shows the server score', () => {
     render(<OpportunityCard opportunity={makeOpportunity({ match_score: 62 })} {...handlers} />);
@@ -52,7 +52,7 @@ describe('<OpportunityCard> match badge', () => {
 
 describe('<OpportunityModal> Profile Match tab', () => {
   const open = (opp = makeOpportunity()) =>
-    render(<OpportunityModal opportunity={opp} onClose={vi.fn()} onToggleBookmark={vi.fn()} onUpdateStatus={vi.fn()} />);
+    render(<OpportunityModal opportunity={opp} onClose={vi.fn()} onToggleBookmark={vi.fn()} />);
 
   it('shows the real score and reasons', async () => {
     open(makeOpportunity({ match_score: 62, match_details: details() }));

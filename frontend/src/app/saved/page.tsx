@@ -2,7 +2,7 @@
 
 import React, { useMemo } from 'react';
 import Link from 'next/link';
-import { LogIn, Check, Circle } from 'lucide-react';
+import { Bookmark, LogIn, Check, Circle } from 'lucide-react';
 import type { Opportunity } from '@/types';
 import { useLanguage } from '@/lib/i18n';
 import { deadlineInfo } from '@/lib/deadline';
@@ -11,46 +11,38 @@ import { cn } from '@/lib/utils';
 import { useOpportunityActions } from '@/hooks/useOpportunityActions';
 import { Navbar } from '@/components/Navbar';
 import { Footer } from '@/components/Footer';
-import { ApplicationTrackerView } from '@/components/ApplicationTrackerView';
+import { OpportunityCard } from '@/components/OpportunityCard';
 import { Card, CardHeader, EmptyState, PageHeader, Skeleton, buttonClasses } from '@/components/ui';
 
-export default function ApplicationsPage() {
+export default function SavedPage() {
   const { language, toggleLanguage, t } = useLanguage();
   const actions = useOpportunityActions();
-  const { currentUser, loaded } = actions;
+  const { currentUser, loaded, bookmarked } = actions;
 
-  // Every tracked or saved listing, once (tracked items come with their listing embedded).
-  const boardOpportunities = useMemo(() => {
-    const seen = new Set<number>();
-    return [...actions.trackedOpportunities, ...actions.bookmarked].filter(o => {
-      if (seen.has(o.id)) return false;
-      seen.add(o.id);
-      return true;
-    });
-  }, [actions.trackedOpportunities, actions.bookmarked]);
+  // Newest save first (the server returns them that way; a save made on this page is appended).
+  const saved = useMemo(() => [...bookmarked].reverse(), [bookmarked]);
 
   const upcoming = useMemo(
     () =>
-      boardOpportunities
-        .filter(o => o.id in actions.pipelineStatuses && o.deadline && !deadlineInfo(o.deadline).closed)
-        .filter(o => !['offered', 'rejected'].includes(actions.pipelineStatuses[o.id]))
+      bookmarked
+        .filter(o => o.deadline && !deadlineInfo(o.deadline).closed)
         .sort((a, b) => new Date(a.deadline as string).getTime() - new Date(b.deadline as string).getTime())
         .slice(0, 4),
-    [boardOpportunities, actions.pipelineStatuses]
+    [bookmarked]
   );
 
   const completeness = profileCompleteness(currentUser);
 
   return (
     <div lang={language} className="min-h-screen flex flex-col bg-paper text-ink">
-      <Navbar bookmarkCount={actions.pipelineCount} />
+      <Navbar bookmarkCount={actions.savedCount} />
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <PageHeader
-          title={t('My applications', 'ពាក្យសុំរបស់ខ្ញុំ')}
+          title={t('Saved', 'បានរក្សាទុក')}
           description={t(
-            'Everything you saved or applied for, from first save to final answer.',
-            'អ្វីៗដែលអ្នកបានរក្សាទុក ឬដាក់ពាក្យ ពីការរក្សាទុកដំបូង ដល់ចម្លើយចុងក្រោយ។'
+            'The opportunities you saved, with their deadlines.',
+            'ឱកាសដែលអ្នកបានរក្សាទុក ជាមួយថ្ងៃផុតកំណត់របស់វា។'
           )}
           actions={
             currentUser && (
@@ -62,23 +54,22 @@ export default function ApplicationsPage() {
         />
 
         {!loaded ? (
-          <div className="grid md:grid-cols-3 gap-4 mt-8">
-            <Skeleton className="h-64" />
-            <Skeleton className="h-64" />
-            <Skeleton className="h-64" />
+          <div className="grid md:grid-cols-2 gap-4 mt-8">
+            <Skeleton className="h-48" />
+            <Skeleton className="h-48" />
           </div>
         ) : !currentUser ? (
           <EmptyState
             className="mt-8"
             icon={LogIn}
-            title={t('Sign in to keep track of your applications', 'ចូលគណនី ដើម្បីតាមដានពាក្យសុំរបស់អ្នក')}
+            title={t('Sign in to see your saved opportunities', 'ចូលគណនី ដើម្បីមើលឱកាសដែលអ្នកបានរក្សាទុក')}
             description={t(
-              'Your saved listings and their stages are kept in your account, on every device.',
-              'ឱកាសដែលបានរក្សាទុក និងដំណាក់កាលរបស់វា ត្រូវបានរក្សាទុកក្នុងគណនីរបស់អ្នក នៅលើគ្រប់ឧបករណ៍។'
+              'Your saved listings are kept in your account, on every device.',
+              'ឱកាសដែលបានរក្សាទុក ត្រូវបានរក្សាទុកក្នុងគណនីរបស់អ្នក នៅលើគ្រប់ឧបករណ៍។'
             )}
             action={
               <div className="flex flex-wrap justify-center gap-2">
-                <Link href="/login?next=/applications" className={buttonClasses('primary')}>
+                <Link href="/login?next=/saved" className={buttonClasses('primary')}>
                   {t('Sign in', 'ចូលគណនី')}
                 </Link>
                 <Link href="/login?mode=register&role=student" className={buttonClasses('secondary')}>
@@ -90,7 +81,7 @@ export default function ApplicationsPage() {
         ) : !actions.isApplicant ? (
           <EmptyState
             className="mt-8"
-            title={t('My applications is for student accounts', '“ពាក្យសុំរបស់ខ្ញុំ” សម្រាប់គណនីសិស្ស')}
+            title={t('Saved is for student accounts', '“បានរក្សាទុក” សម្រាប់គណនីសិស្ស')}
             description={t('Your own listings are under My postings.', 'ឱកាសដែលអ្នកបានប្រកាស នៅក្នុង “ការប្រកាសរបស់ខ្ញុំ”។')}
             action={
               <Link href={currentUser.role === 'staff' ? '/staff' : currentUser.role === 'teacher' ? '/teacher' : '/admin'} className={buttonClasses('primary')}>
@@ -100,25 +91,41 @@ export default function ApplicationsPage() {
           />
         ) : (
           <>
-            <div className="-mx-4 sm:-mx-6 lg:-mx-8">
-              <ApplicationTrackerView
-                opportunities={boardOpportunities}
-                trackers={actions.pipelineStatuses}
-                onUpdateStatus={(id, status) => {
-                  const opp = boardOpportunities.find(o => o.id === id);
-                  if (opp) actions.updateStatus(opp, status);
-                }}
-                onSelect={actions.openDetails}
-                language={language}
+            {saved.length === 0 ? (
+              <EmptyState
+                className="mt-8"
+                icon={Bookmark}
+                title={t('Nothing saved yet', 'មិនទាន់មានអ្វីរក្សាទុកនៅឡើយទេ')}
+                description={t(
+                  'Tap the bookmark on any listing to keep it here.',
+                  'ចុចសញ្ញាចំណាំលើឱកាសណាមួយ ដើម្បីរក្សាវាទុកនៅទីនេះ។'
+                )}
+                action={
+                  <Link href="/opportunities" className={buttonClasses('primary')}>
+                    {t('Explore opportunities', 'ស្វែងរកឱកាស')}
+                  </Link>
+                }
               />
-            </div>
+            ) : (
+              <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 mt-8">
+                {saved.map(opp => (
+                  <OpportunityCard
+                    key={opp.id}
+                    opportunity={actions.withBookmark(opp)}
+                    onSelect={actions.openDetails}
+                    onToggleBookmark={() => actions.toggleBookmark(opp)}
+                    language={language}
+                  />
+                ))}
+              </div>
+            )}
 
-            <div className="grid gap-6 md:grid-cols-2 pb-4">
+            <div className="grid gap-6 md:grid-cols-2 py-8">
               <Card>
                 <CardHeader title={t('Next deadlines', 'ថ្ងៃផុតកំណត់បន្ទាប់')} />
                 {upcoming.length === 0 ? (
                   <p className="p-5 text-sm text-muted">
-                    {t('Nothing on your board has a deadline coming up.', 'គ្មានអ្វីនៅលើក្តាររបស់អ្នកមានថ្ងៃផុតកំណត់ជិតមកដល់ទេ។')}
+                    {t('None of your saved listings has a deadline coming up.', 'គ្មានឱកាសដែលបានរក្សាទុកណាមួយមានថ្ងៃផុតកំណត់ជិតមកដល់ទេ។')}
                   </p>
                 ) : (
                   <ul className="divide-y divide-line">

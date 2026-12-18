@@ -407,9 +407,11 @@ def test_parse_interval(text, expected):
     assert parse_interval(text) == expected
 
 
+# SR-01 (test plan: docs/testing/scheduled-retrieval-test-plan.md)
 def test_is_due():
     now = datetime(2026, 12, 1, 12)
-    src = ScraperSource(schedule_interval="Every 6 hours", status=ScraperStatus.ACTIVE, last_run_at=now - timedelta(hours=7))
+    src = ScraperSource(schedule_interval="Every 6 hours", schedule_mode="scheduled", status=ScraperStatus.ACTIVE,
+                        last_run_at=now - timedelta(hours=7))
     assert is_due(src, now)
     src.last_run_at = now - timedelta(hours=1)
     assert not is_due(src, now)
@@ -417,7 +419,11 @@ def test_is_due():
     assert is_due(src, now)
     src.status = ScraperStatus.PAUSED
     assert not is_due(src, now)
-    src.status, src.schedule_interval = ScraperStatus.ERROR, "Manual"
+    src.status = ScraperStatus.ERROR  # a failing source keeps trying on its schedule
+    assert is_due(src, now)
+    src.schedule_mode = "manual"  # the admin chose manual: never run by the scheduler, whatever the interval
+    assert not is_due(src, now)
+    src.schedule_mode, src.schedule_interval = "scheduled", "Manual"  # unreadable interval: never runs
     assert not is_due(src, now)
 
 

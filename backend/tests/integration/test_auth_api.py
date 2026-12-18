@@ -90,6 +90,69 @@ async def test_admin_declines_by_keeping_current_role(client, admin_headers):
     assert res.json()["role"] == "student" and res.json()["requested_role"] is None
 
 
+# --- account request queue: POST /users/{id}/role-request ---
+async def _decide(client, user_id, decision, headers):
+    return await client.post(f"{API}/users/{user_id}/role-request", json={"decision": decision}, headers=headers)
+
+
+async def test_admin_approves_role_request(client, outbox, admin_headers):
+    teacher = (await client.post(f"{API}/register", json=signup("teacher"))).json()
+    await verify(client, outbox, teacher["email"], "pw123456")
+    res = await _decide(client, teacher["id"], "approve", admin_headers)
+    assert res.status_code == 200
+    assert res.json()["role"] == "teacher" and res.json()["requested_role"] is None
+    assert (await client.get(f"{API}/users?pending=true", headers=admin_headers)).json() == []
+
+
+async def test_admin_declines_role_request(client, admin_headers):
+    staff = (await client.post(f"{API}/register", json=signup("staff"))).json()
+    res = await _decide(client, staff["id"], "decline", admin_headers)
+    assert res.status_code == 200
+    assert res.json()["role"] == "student" and res.json()["requested_role"] is None
+    assert (await client.get(f"{API}/users?pending=true", headers=admin_headers)).json() == []
+
+
+async def test_role_request_decision_emails_the_user(client, outbox, admin_headers):
+    teacher = (await client.post(f"{API}/register", json=signup("teacher"))).json()
+    staff = (await client.post(f"{API}/register", json=signup("staff"))).json()
+    await verify(client, outbox, teacher["email"], "pw123456")
+    before = len(outbox.sent)
+    await _decide(client, teacher["id"], "approve", admin_headers)
+    await _decide(client, staff["id"], "decline", admin_headers)
+    mails = outbox.sent[before:]
+    assert [m["to"] for m in mails] == [teacher["email"], staff["email"]]
+    assert "approved" in mails[0]["subject"].lower() and "teacher" in mails[0]["body"].lower()
+    assert "not approved" in mails[1]["subject"].lower() and "staff" in mails[1]["body"].lower()
+
+
+async def test_approve_needs_verified_email(client, admin_headers):
+    teacher = (await client.post(f"{API}/register", json=signup("teacher"))).json()
+    res = await _decide(client, teacher["id"], "approve", admin_headers)
+    assert res.status_code == 400 and res.json()["detail"] == "This user has not verified their email yet"
+    pending = (await client.get(f"{API}/users?pending=true", headers=admin_headers)).json()
+    assert [u["id"] for u in pending] == [teacher["id"]]
+    assert (await _decide(client, teacher["id"], "decline", admin_headers)).status_code == 200
+
+
+async def test_role_request_decided_once(client, admin_headers):
+    staff = (await client.post(f"{API}/register", json=signup("staff"))).json()
+    assert (await _decide(client, staff["id"], "decline", admin_headers)).status_code == 200
+    again = await _decide(client, staff["id"], "decline", admin_headers)
+    assert again.status_code == 409 and again.json()["detail"] == "This user has no pending role request"
+    student = (await client.get(f"{API}/users?q={STUDENT}", headers=admin_headers)).json()[0]
+    assert (await _decide(client, student["id"], "approve", admin_headers)).status_code == 409
+
+
+async def test_role_request_admin_only(client, student_headers, teacher_headers, staff_headers, admin_headers):
+    staff = (await client.post(f"{API}/register", json=signup("staff"))).json()
+    for headers in (student_headers, teacher_headers, staff_headers):
+        assert (await _decide(client, staff["id"], "approve", headers)).status_code == 403
+    assert (await _decide(client, staff["id"], "approve", {})).status_code == 401
+    assert (await _decide(client, 999999, "approve", admin_headers)).status_code == 404
+    assert (await _decide(client, staff["id"], "maybe", admin_headers)).status_code == 422
+    assert (await client.get(f"{API}/users?pending=true", headers=admin_headers)).json()[0]["id"] == staff["id"]
+
+
 async def test_pending_filter_is_admin_only(client, student_headers):
     assert (await client.get(f"{API}/users?pending=true", headers=student_headers)).status_code == 403
 

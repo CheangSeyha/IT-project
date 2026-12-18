@@ -33,6 +33,19 @@ describe('<MyPostingsList>', () => {
     expect(h.onRetry).toHaveBeenCalled();
   });
 
+  it('shows each post\'s review status and the reject reason (PR-16)', () => {
+    const postings = [
+      makeOpportunity({ id: 1, title: 'Waiting one', review_status: 'pending' }),
+      makeOpportunity({ id: 2, title: 'Live one', review_status: 'approved' }),
+      makeOpportunity({ id: 3, title: 'Rejected one', review_status: 'rejected', review_note: 'Add the real website.' }),
+    ];
+    render(<MyPostingsList postings={postings} state="ready" {...listHandlers()} />);
+    expect(screen.getByText('Waiting for admin review')).toBeInTheDocument();
+    expect(screen.getByText('Live')).toBeInTheDocument();
+    expect(screen.getByText('Not approved')).toBeInTheDocument();
+    expect(screen.getByText(/Add the real website\./)).toBeInTheDocument();
+  });
+
   it('lists postings with View, Edit and Delete', async () => {
     const h = listHandlers();
     const opp = makeOpportunity({ id: 7, title: 'Lab Assistant', deadline: '2099-01-01T23:59:59' });

@@ -16,7 +16,8 @@ from app.models.opportunity import Opportunity, OpportunityCategory, LocationTyp
 from app.models.scraper import ScraperSource, ScraperLog, ScraperStatus
 from app.services.crawler import get_fetcher
 from app.services.crawler.fetcher import Fetcher
-from app.services.crawler.runner import run_source, validate_source_settings
+from app.services.crawler.runner import is_running, run_source, validate_source_settings
+from app.services.crawler.scheduler import STATE as SCHEDULER, next_run_at, parse_interval
 from app.schemas.scraper import (
     ScraperSourceUpdate,
     ScraperSourceCreate,
@@ -26,6 +27,7 @@ from app.schemas.scraper import (
     ManualRetrieveRequest,
     ManualRetrievedItem,
     ManualRetrieveResponse,
+    ScheduleStatus,
 )
 
 router = APIRouter()
@@ -201,6 +203,31 @@ async def ensure_name_free(db: AsyncSession, name: str, source_id: int | None = 
         raise HTTPException(status_code=409, detail=f"A scraper source named '{name}' already exists")
 
 
+def check_schedule(mode: str, interval: str) -> None:
+    """A scheduled source needs a frequency the scheduler can read; a manual one keeps any text."""
+    if mode == "scheduled" and parse_interval(interval) is None:
+        raise HTTPException(
+            status_code=422,
+            detail="Choose how often to retrieve this source, e.g. 'Every 6 hours', 'Daily' or 'Weekly'",
+        )
+
+
+def source_response(src: ScraperSource, now: datetime, runs: int = 0, ok: int = 0) -> ScraperSourceResponse:
+    resp = ScraperSourceResponse.model_validate(src)
+    resp.next_run_at = next_run_at(src, now)
+    resp.runs = runs
+    resp.success_rate = round(100 * ok / runs, 1) if runs else None
+    return resp
+
+
+@router.get("/schedule", response_model=ScheduleStatus)
+async def get_schedule_status(current_user: User = Depends(require_role([UserRole.ADMIN]))):
+    """Whether this server runs scheduled sources by itself. If not, only Retrieve runs them."""
+    return ScheduleStatus(
+        enabled=SCHEDULER.enabled, check_minutes=SCHEDULER.check_minutes, last_check_at=SCHEDULER.last_check_at
+    )
+
+
 @router.get("/sources", response_model=List[ScraperSourceResponse])
 async def list_scraper_sources(
     category: Optional[str] = None,
@@ -227,13 +254,8 @@ async def list_scraper_sources(
         .where(ScraperLog.status == "SUCCESS")
         .group_by(ScraperLog.scraper_source_id)
     )).all())
-    out = []
-    for src in sources:
-        resp = ScraperSourceResponse.model_validate(src)
-        resp.runs = runs.get(src.id, 0)
-        resp.success_rate = round(100 * ok.get(src.id, 0) / resp.runs, 1) if resp.runs else None
-        out.append(resp)
-    return out
+    now = datetime.utcnow()
+    return [source_response(src, now, runs.get(src.id, 0), ok.get(src.id, 0)) for src in sources]
 
 
 @router.post("/sources", response_model=ScraperSourceResponse)
@@ -246,6 +268,7 @@ async def create_scraper_source(
         validate_source_settings(source_in.target_url, source_in.parser, source_in.detail_link_pattern, source_in.max_items)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc))
+    check_schedule(source_in.schedule_mode, source_in.schedule_interval)
     await ensure_name_free(db, source_in.name)
     source = ScraperSource(
         name=source_in.name,
@@ -256,6 +279,7 @@ async def create_scraper_source(
         category=source_in.category,
         location_type=source_in.location_type,
         schedule_interval=source_in.schedule_interval,
+        schedule_mode=source_in.schedule_mode,
         parser=source_in.parser,
         detail_link_pattern=source_in.detail_link_pattern or None,
         max_items=source_in.max_items,
@@ -265,7 +289,7 @@ async def create_scraper_source(
     db.add(source)
     await db.commit()
     await db.refresh(source)
-    return source
+    return source_response(source, datetime.utcnow())
 
 
 @router.put("/sources/{source_id}", response_model=ScraperSourceResponse)
@@ -284,6 +308,11 @@ async def update_scraper_source(
         validate_source_settings(merged["target_url"], merged["parser"], merged["detail_link_pattern"], merged["max_items"])
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc))
+    if changes.get("schedule_mode") is None:
+        changes.pop("schedule_mode", None)  # null means "leave it" (the column is NOT NULL)
+    if changes.get("schedule_interval") is None:
+        changes.pop("schedule_interval", None)
+    check_schedule(changes.get("schedule_mode", source.schedule_mode), changes.get("schedule_interval", source.schedule_interval))
     if "name" in changes:
         await ensure_name_free(db, changes["name"], source.id)
     if "detail_link_pattern" in changes:
@@ -292,7 +321,7 @@ async def update_scraper_source(
         setattr(source, key, value)
     await db.commit()
     await db.refresh(source)
-    return source
+    return source_response(source, datetime.utcnow())
 
 
 @router.delete("/sources/{source_id}")
@@ -399,6 +428,9 @@ async def trigger_scraper(
     source = res.scalars().first()
     if not source:
         raise HTTPException(status_code=404, detail="Scraper source not found")
+    if is_running(source.id):
+        # A scheduled run is crawling it now; a second crawl would only hit the site twice.
+        raise HTTPException(status_code=409, detail="This source is already being retrieved. Try again in a minute.")
     return await run_source(db, source, fetcher)
 
 

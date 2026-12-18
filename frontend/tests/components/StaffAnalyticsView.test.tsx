@@ -7,7 +7,7 @@ import type { StaffAnalyticsData } from '@/types';
 
 const empty: StaffAnalyticsData = {
   opportunity_views: 0, views_last_7_days: 0, views_change_pct: null, unique_viewers: 0, searches_last_30_days: 0,
-  student_bookmarks: 0, applications_started: 0, verified_postings: 13,
+  student_bookmarks: 0, verified_postings: 13,
   top_searches: [], searches_without_results: [], top_viewed: [], top_listing_skills: [],
   category_engagement: { job: 0, internship: 0, scholarship: 0, upskilling: 0, school_work: 0 },
   engagement_events: 0,
@@ -21,8 +21,8 @@ describe('<StaffAnalyticsView>', () => {
     render(<StaffAnalyticsView />);
     expect(await screen.findByText('No searches recorded yet.')).toBeInTheDocument();
     expect(screen.getByText('No listing views recorded yet.')).toBeInTheDocument();
-    expect(screen.getByText('No views, bookmarks or applications yet.')).toBeInTheDocument();
-    expect(screen.getByText('13 verified postings')).toBeInTheDocument();
+    expect(screen.getByText('No views or bookmarks yet.')).toBeInTheDocument();
+    expect(screen.getByText('Verified postings')).toBeInTheDocument();
   });
 
   it('shows real searches, views and engagement', async () => {

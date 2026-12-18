@@ -36,4 +36,14 @@ describe('catalogue URL filters (UI-01)', () => {
     expect(catalogueHref({ searchQuery: 'data', category: 'job' })).toBe('/opportunities?q=data&category=job');
     expect(activeFilterCount({ ...DEFAULT_FILTERS, searchQuery: 'x', category: 'job', verifiedOnly: true })).toBe(2);
   });
+
+  // UI-19: the sort menu is shared in the link, but it is not a filter.
+  it('keeps the sort in the URL without counting it as a filter', () => {
+    const f = { ...DEFAULT_FILTERS, sort: 'deadline' as const };
+    expect(filtersToParams(f).toString()).toBe('sort=deadline');
+    expect(paramsToFilters(filtersToParams(f))).toEqual(f);
+    expect(activeFilterCount(f)).toBe(0);
+    expect(paramsToFilters(new URLSearchParams('sort=price')).sort).toBe('newest');
+    expect(filtersToParams({ ...DEFAULT_FILTERS, sort: 'newest' }).toString()).toBe('');
+  });
 });
