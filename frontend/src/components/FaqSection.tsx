@@ -29,8 +29,8 @@ const FAQ_ITEMS = [
   {
     qEn: 'Can I keep track of deadlines?',
     qKm: 'តើខ្ញុំអាចតាមដានថ្ងៃផុតកំណត់បានទេ?',
-    aEn: 'Every listing shows how many days are left. Save or track a listing and it appears in My applications, where you can move it from Saved to Applied, Interviewing and Offered.',
-    aKm: 'ឱកាសនីមួយៗបង្ហាញចំនួនថ្ងៃដែលនៅសល់។ រក្សាទុក ឬតាមដានឱកាស នោះវានឹងបង្ហាញក្នុង “ពាក្យសុំរបស់ខ្ញុំ” ដែលអ្នកអាចប្តូរពី បានរក្សាទុក ទៅ បានដាក់ពាក្យ សម្ភាសន៍ និងទទួលបានការផ្តល់ជូន។',
+    aEn: 'Every listing shows how many days are left. Save a listing and it appears under Saved, with the next deadlines at the top.',
+    aKm: 'ឱកាសនីមួយៗបង្ហាញចំនួនថ្ងៃដែលនៅសល់។ រក្សាទុកឱកាស នោះវានឹងបង្ហាញក្នុង “បានរក្សាទុក” ជាមួយថ្ងៃផុតកំណត់បន្ទាប់នៅខាងលើ។',
   },
   {
     qEn: 'I’m a teacher or career officer. How do I post?',

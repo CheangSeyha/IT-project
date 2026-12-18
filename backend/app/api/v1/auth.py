@@ -6,7 +6,7 @@ from typing import Optional, List
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile, status, Query
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from jose import JWTError, jwt
-from sqlalchemy import select, or_, func
+from sqlalchemy import select, or_, func, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
@@ -24,6 +24,7 @@ from app.core.rate_limit import (
 )
 from app.models.user import User, UserRole, AlertSettings
 from app.services import cv_skills, email_verification
+from app.services import email as email_service
 from app.services.matching import _skills
 from app.schemas.user import (
     CvUploadResponse,
@@ -36,6 +37,7 @@ from app.schemas.user import (
     Token,
     UserProfileUpdate,
     UserRoleUpdate,
+    RoleRequestDecision,
     AdminUserCreate,
     AlertSettingsUpdate,
 )
@@ -306,6 +308,62 @@ async def update_user_role(
     user.requested_role = None
     await db.commit()
     await db.refresh(user)
+    return user
+
+
+def _role_decision_email(user: User, role: str, approved: bool) -> tuple[str, str]:
+    name = "career staff" if role == UserRole.STAFF.value else role
+    if approved:
+        subject = "OpportunityHub: your account request was approved"
+        body = (f"Hello {user.full_name},\n\nAn admin approved your request for a {name} account. "
+                f"Sign in again to use it: {settings.FRONTEND_URL}/login\n")
+    else:
+        subject = "OpportunityHub: your account request was not approved"
+        body = (f"Hello {user.full_name},\n\nAn admin did not approve your request for a {name} account. "
+                "You can keep using OpportunityHub as a student. If you think this is a mistake, "
+                "contact your school's OpportunityHub admin.\n")
+    return subject, body
+
+
+@router.post("/users/{user_id}/role-request", response_model=UserResponse)
+async def decide_role_request(
+    user_id: int,
+    body: RoleRequestDecision,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_role([UserRole.ADMIN])),
+):
+    """Approve or decline a teacher/staff request made at sign-up. Each request is decided once."""
+    user = await db.get(User, user_id)
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    requested = user.requested_role
+    if requested is None:
+        raise HTTPException(status_code=409, detail="This user has no pending role request")
+    approve = body.decision == "approve"
+    if approve and user.email_verified_at is None:
+        raise HTTPException(status_code=400, detail="This user has not verified their email yet")
+
+    values = {"requested_role": None}
+    if approve:
+        values["role"] = UserRole(requested)
+    # Only settles the request if nobody decided it in the meantime (two admins, double click).
+    res = await db.execute(
+        update(User).where(User.id == user_id, User.requested_role == requested).values(**values)
+    )
+    if res.rowcount != 1:
+        await db.rollback()
+        raise HTTPException(status_code=409, detail="This user has no pending role request")
+    await db.commit()
+    await db.refresh(user)
+    logger.info("role_request.decided user_id=%s role=%s decision=%s admin_id=%s",
+                user.id, requested, body.decision, current_user.id)
+
+    # The decision stands even if the email fails; the user also sees their role on next sign-in.
+    subject, text = _role_decision_email(user, requested, approve)
+    try:
+        await asyncio.to_thread(email_service.send_email, user.email, subject, text)
+    except Exception as exc:
+        logger.warning("role_request.email_failed user_id=%s error=%s", user.id, exc)
     return user
 
 

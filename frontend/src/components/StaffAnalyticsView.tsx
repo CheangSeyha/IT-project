@@ -107,7 +107,7 @@ export const StaffAnalyticsView: React.FC = () => {
       <div>
         <h2 className="sr-only">{t('Student engagement', 'ការចូលរួមរបស់សិស្ស')}</h2>
         <p className="text-sm text-muted">
-          {t('Counted from real activity: listing views, catalogue searches, bookmarks and tracked applications.', 'រាប់ពីសកម្មភាពពិត៖ ការមើលឱកាស ការស្វែងរក ការរក្សាទុក និងពាក្យស្នើសុំដែលបានតាមដាន។')}
+          {t('Counted from real activity: listing views, catalogue searches and bookmarks.', 'រាប់ពីសកម្មភាពពិត៖ ការមើលឱកាស ការស្វែងរក និងការរក្សាទុក។')}
         </p>
       </div>
 
@@ -143,10 +143,10 @@ export const StaffAnalyticsView: React.FC = () => {
           note={t('Saved by students', 'រក្សាទុកដោយសិស្ស')}
         />
         <Kpi
-          label={t('Applications tracked', 'ពាក្យស្នើសុំដែលបានតាមដាន')}
-          value={data.applications_started}
+          label={t('Verified postings', 'ការបង្ហោះដែលបានផ្ទៀងផ្ទាត់')}
+          value={data.verified_postings}
           icon={<ShieldCheck className="w-4 h-4" />}
-          note={t(`${data.verified_postings} verified postings`, `ការបង្ហោះដែលបានផ្ទៀងផ្ទាត់ ${data.verified_postings}`)}
+          note={t('Checked by staff or admins', 'ពិនិត្យដោយបុគ្គលិក ឬអ្នកគ្រប់គ្រង')}
         />
       </div>
 
@@ -189,7 +189,7 @@ export const StaffAnalyticsView: React.FC = () => {
           </ul>
         </Panel>
 
-        <Panel title={t('Engagement by category', 'ការចូលរួមតាមប្រភេទ')} empty={data.engagement_events === 0 && t('No views, bookmarks or applications yet.', 'មិនទាន់មានការមើល ការរក្សាទុក ឬពាក្យស្នើសុំនៅឡើយទេ។')}>
+        <Panel title={t('Engagement by category', 'ការចូលរួមតាមប្រភេទ')} empty={data.engagement_events === 0 && t('No views or bookmarks yet.', 'មិនទាន់មានការមើល ឬការរក្សាទុកនៅឡើយទេ។')}>
           <div className="space-y-3 text-sm">
             {CATEGORY_ROWS.map(row => {
               const pct = data.category_engagement[row.id] ?? 0;
@@ -214,8 +214,8 @@ export const StaffAnalyticsView: React.FC = () => {
             })}
             <p className="text-xs text-muted pt-1">
               {isKm
-                ? `ផ្អែកលើសកម្មភាព ${data.engagement_events.toLocaleString()}៖ ការមើល ការរក្សាទុក និងពាក្យស្នើសុំដែលបានតាមដាន។`
-                : `Based on ${data.engagement_events.toLocaleString()} ${data.engagement_events === 1 ? 'action' : 'actions'}: views, bookmarks and tracked applications.`}
+                ? `ផ្អែកលើសកម្មភាព ${data.engagement_events.toLocaleString()}៖ ការមើល និងការរក្សាទុក។`
+                : `Based on ${data.engagement_events.toLocaleString()} ${data.engagement_events === 1 ? 'action' : 'actions'}: views and bookmarks.`}
             </p>
           </div>
         </Panel>

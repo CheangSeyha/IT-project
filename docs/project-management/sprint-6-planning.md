@@ -52,14 +52,14 @@ Sprint 6 runs two weeks, from 14 Dec 2026 to 25 Dec 2026. That gives 10 working 
 | PB-22 | As a user, I can reset a forgotten password by email | Could | 5 | To do | Backlog |
 | PB-23 | As an admin, the crawler can read sites that load listings with JavaScript | Could | 8 | To do | Backlog |
 | PB-01 | As a teacher or staff member, I can post, edit and delete my own listings | Must | – | Done | 1 |
-| PB-02 | As an admin, I approve teacher/staff sign-ups and manage user roles | Must | – | Done | 2 |
+| PB-02 | As an admin, I approve or decline teacher/staff sign-ups from an Account Requests queue and manage user roles | Must | – | Done | 2 (queue 2026-12-18) |
 | PB-03 | As a student, I see how well each listing matches my skills, field and education | Should | – | Done | 3 |
-| PB-04 | As staff, I see real engagement analytics (views, searches, bookmarks, applications) | Should | – | Done | 4 |
+| PB-04 | As staff, I see real engagement analytics (views, searches, bookmarks) | Should | – | Done | 4 |
 | PB-05 | As an admin, I manage crawler sources; crawling respects robots.txt and removes duplicates | Must | – | Done | 5 |
 | PB-06 | As a visitor, I search and filter by category, location, field, education level, format and deadline | Must | – | Done | 1–5 |
 | PB-07 | As a visitor, keyword search tolerates typos (Meilisearch) | Should | – | Done | After 5 |
-| PB-08 | As a student, I bookmark listings and track applications from saved to offer | Must | – | Done | 1–5 |
-| PB-09 | As a teacher, I publish curated lists of opportunities for my students | Should | – | Done | 1–5 |
+| PB-08 | As a student, I save (bookmark) listings and see them on a Saved page (application tracker removed 2026-12-18) | Must | – | Done | 1–5 |
+| PB-09 | As a teacher, I publish curated lists of opportunities for my students | Should | – | Removed 2026-12-18 (out of scope: no teacher↔student link) | 1–5 |
 | PB-10 | As a user, I can use the site in Khmer or English | Should | – | Done | 1–5 |
 | PB-11 | As the team, we have an automated API test collection for sign-in, roles and CRUD (Postman) | Should | – | Done | After 5 |
 

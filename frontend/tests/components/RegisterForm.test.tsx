@@ -56,8 +56,8 @@ describe('<RegisterForm>', () => {
     expect(routerMock.push).toHaveBeenCalledWith('/verify-email?next=%2Fonboarding');
   });
 
-  // Known issue: RegisterForm hint/validation uses 6 characters while the backend enforces 8 (422).
-  it.fails('requires at least 8 characters client-side to match the backend password rule', async () => {
+  // Fixed 2026-12-18: the form now uses the backend's 8-character rule.
+  it('requires at least 8 characters client-side to match the backend password rule', async () => {
     const regSpy = vi.spyOn(api, 'registerUser').mockResolvedValue({ ...student, email_verified: false, verification_sent: true });
     vi.spyOn(api, 'loginUser').mockResolvedValue({ access_token: 'tok', token_type: 'bearer', user: student });
 

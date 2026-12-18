@@ -28,8 +28,8 @@ const STEPS = [
     km: ['ស្វែងរក និងតម្រង', 'ជ្រើសប្រភេទ កម្ពុជា ឬបរទេស ជំនាញ និងកម្រិត។ ចែករំលែកតំណជាមួយមិត្តភក្តិ តម្រងនឹងទៅជាមួយ។'],
   },
   {
-    en: ['Save and track', 'Save what interests you. My applications keeps every listing and its deadline in one board.'],
-    km: ['រក្សាទុក និងតាមដាន', 'រក្សាទុកអ្វីដែលអ្នកចាប់អារម្មណ៍។ “ពាក្យសុំរបស់ខ្ញុំ” រក្សាឱកាស និងថ្ងៃផុតកំណត់ទាំងអស់នៅកន្លែងតែមួយ។'],
+    en: ['Save for later', 'Save what interests you. Saved keeps every listing and its deadline in one place.'],
+    km: ['រក្សាទុកសម្រាប់ពេលក្រោយ', 'រក្សាទុកអ្វីដែលអ្នកចាប់អារម្មណ៍។ “បានរក្សាទុក” រក្សាឱកាស និងថ្ងៃផុតកំណត់ទាំងអស់នៅកន្លែងតែមួយ។'],
   },
   {
     en: ['Apply in time', 'See how well you match, then apply on the original site before the stub turns red.'],
@@ -48,8 +48,8 @@ export default function LandingPage() {
     // Old links (/?view=tracker, /?category=job) still work.
     const params = new URLSearchParams(window.location.search);
     const view = params.get('view');
-    if (view === 'tracker') return router.replace('/applications');
-    if (view === 'curation') return router.replace('/curated');
+    if (view === 'tracker') return router.replace('/saved');
+    if (view === 'curation') return router.replace('/opportunities');
     const category = params.get('category') as OpportunityCategory | null;
     if (category && CATEGORIES.includes(category)) return router.replace(catalogueHref({ category }));
 
@@ -135,8 +135,8 @@ export default function LandingPage() {
                 </h2>
                 <p className="mt-3 text-primary-100 max-w-xl">
                   {t(
-                    'Post school projects, internships and scholarships, keep curated lists for your classes, and see how students engage. An admin approves teacher and staff accounts.',
-                    'ប្រកាសគម្រោងសាលា កម្មសិក្សា និងអាហារូបករណ៍ រៀបចំបញ្ជីណែនាំសម្រាប់ថ្នាក់ និងមើលការចូលរួមរបស់សិស្ស។ អ្នកគ្រប់គ្រងនឹងអនុម័តគណនីគ្រូ និងបុគ្គលិក។'
+                    'Post school projects, internships and scholarships for your students, and see how they engage. An admin checks and approves each teacher and staff account.',
+                    'ប្រកាសគម្រោងសាលា កម្មសិក្សា និងអាហារូបករណ៍សម្រាប់សិស្សរបស់អ្នក និងមើលការចូលរួមរបស់ពួកគេ។ អ្នកគ្រប់គ្រងនឹងពិនិត្យ និងអនុម័តគណនីគ្រូ និងបុគ្គលិកនីមួយៗ។'
                   )}
                 </p>
               </div>

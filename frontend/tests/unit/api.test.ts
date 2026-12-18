@@ -68,6 +68,15 @@ describe('fetchOpportunities', () => {
     });
   });
 
+  it('sends the sort order, but not the default one (UI-19)', async () => {
+    await api.fetchOpportunities(emptyFilters({ sort: 'title_desc' }));
+    expect(lastCall().url.searchParams.get('sort')).toBe('title_desc');
+    await api.fetchOpportunities(emptyFilters({ sort: 'newest' }));
+    expect(lastCall().url.searchParams.has('sort')).toBe(false);
+    await api.fetchCategoryCounts(emptyFilters({ sort: 'deadline' }));
+    expect(lastCall().url.searchParams.has('sort')).toBe(false); // counts don't depend on the order
+  });
+
   it('returns items and total', async () => {
     const opp = makeOpportunity();
     fetchMock.mockResolvedValueOnce(jsonResponse({ items: [opp], total: 13 }));
@@ -159,32 +168,53 @@ describe('auth', () => {
     expect(lastCall().url.pathname).toBe('/api/v1/auth/users/1/role');
     expect(JSON.parse(lastCall().init.body as string)).toEqual({ role: 'teacher' });
   });
+
+  it('fetchRoleRequests asks only for pending users', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse([]));
+    await api.fetchRoleRequests();
+    expect(lastCall().url.pathname).toBe('/api/v1/auth/users');
+    expect(lastCall().url.searchParams.get('pending')).toBe('true');
+  });
+
+  // RQ-15
+  it('decideRoleRequest POSTs the decision and throws the server detail', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse({ ...student, requested_role: null }));
+    await api.decideRoleRequest(5, 'decline');
+    expect(lastCall().url.pathname).toBe('/api/v1/auth/users/5/role-request');
+    expect(lastCall().init.method).toBe('POST');
+    expect(JSON.parse(lastCall().init.body as string)).toEqual({ decision: 'decline' });
+
+    fetchMock.mockResolvedValueOnce(jsonResponse({ detail: 'This user has not verified their email yet' }, 400));
+    await expect(api.decideRoleRequest(5, 'approve')).rejects.toThrow('This user has not verified their email yet');
+  });
 });
 
-// ---------- tracking ----------
-describe('tracking', () => {
-  it('fetchApplications turns the list into an {opportunityId: status} map', async () => {
-    fetchMock.mockResolvedValueOnce(jsonResponse([
-      { id: 9, opportunity_id: 3, status: 'applied' }, { id: 10, opportunity_id: 5, status: 'saved' },
-    ]));
-    expect(await api.fetchApplications()).toEqual({ 3: 'applied', 5: 'saved' });
+// ---------- post review (PR-17) ----------
+describe('post review', () => {
+  it('fetchPostReviewQueue GETs the pending posts', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse([]));
+    await api.fetchPostReviewQueue();
+    expect(lastCall().url.pathname).toBe('/api/v1/opportunities/pending');
   });
 
-  it('applyToOpportunity posts status "applied" with a default note', async () => {
-    fetchMock.mockResolvedValueOnce(jsonResponse({ id: 1 }));
-    await api.applyToOpportunity(3);
-    expect(JSON.parse(lastCall().init.body as string)).toEqual({
-      opportunity_id: 3, status: 'applied', notes: 'Submitted directly via OpportunityHub Student Portal',
-    });
-  });
+  it('reviewPosting POSTs the decision and reason, and throws the server detail', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse(makeOpportunity({ id: 3 })));
+    await api.reviewPosting(3, 'reject', 'Wrong date');
+    expect(lastCall().url.pathname).toBe('/api/v1/opportunities/3/review');
+    expect(lastCall().init.method).toBe('POST');
+    expect(JSON.parse(lastCall().init.body as string)).toEqual({ decision: 'reject', note: 'Wrong date' });
 
-  it('FE-03 fixed: a stage change must not erase notes (sends no notes to the upsert)', async () => {
-    fetchMock.mockResolvedValueOnce(jsonResponse({}));
-    await api.updateApplicationTracker(3, 'interviewing');
-    const body = JSON.parse(lastCall().init.body as string);
-    expect(lastCall().init.method === 'PUT' || 'notes' in body).toBe(true);
-  });
+    fetchMock.mockResolvedValueOnce(jsonResponse(makeOpportunity({ id: 3 })));
+    await api.reviewPosting(3, 'approve');
+    expect(JSON.parse(lastCall().init.body as string)).toEqual({ decision: 'approve' });
 
+    fetchMock.mockResolvedValueOnce(jsonResponse({ detail: 'This post is not waiting for review' }, 409));
+    await expect(api.reviewPosting(3, 'approve')).rejects.toThrow('This post is not waiting for review');
+  });
+});
+
+// ---------- bookmarks ----------
+describe('bookmarks', () => {
   it('toggleBookmarkApi returns the new bookmarked state', async () => {
     fetchMock.mockResolvedValueOnce(jsonResponse({ bookmarked: true }));
     expect(await api.toggleBookmarkApi(2)).toBe(true);
@@ -192,27 +222,13 @@ describe('tracking', () => {
     expect(await api.toggleBookmarkApi(2)).toBe(false);
   });
 
-  it('fetchCuratedCollections parses the comma-separated ids', async () => {
-    fetchMock.mockResolvedValueOnce(jsonResponse([
-      { id: 1, title: 'T', opportunity_ids: '6, 7,x,8', created_at: '2026-11-01T00:00:00' },
-    ]));
-    const [col] = await api.fetchCuratedCollections();
-    expect(col.opportunityIds).toEqual([6, 7, 8]);
-    expect(col.targetGroup).toBe('University Cohort');
-  });
-
   it('list endpoints return [] when the server fails', async () => {
     fetchMock.mockResolvedValue(new Response('', { status: 500 }));
-    expect(await api.fetchCuratedCollections()).toEqual([]);
     expect(await api.fetchNotifications()).toEqual([]);
     expect(await api.fetchScraperSources()).toEqual([]);
     expect(await api.fetchScraperLogs()).toEqual([]);
   });
 
-  it('FE-04 fixed: an expired session (401) is reported, not shown as an empty board', async () => {
-    fetchMock.mockResolvedValueOnce(new Response('', { status: 401 }));
-    await expect(api.fetchApplications()).rejects.toThrow();
-  });
 });
 
 // ---------- scrapers ----------
@@ -385,15 +401,7 @@ describe('recordOpportunityView', () => {
   });
 });
 
-describe('tracker and bookmark helpers', () => {
-  it('fetchTrackedApplications returns statuses and the embedded listings', async () => {
-    const opp = makeOpportunity({ id: 42 });
-    fetchMock.mockResolvedValueOnce(jsonResponse([
-      { id: 1, user_id: 1, opportunity_id: 42, status: 'interviewing', updated_at: '2026-11-01T00:00:00', opportunity: opp },
-    ]));
-    expect(await api.fetchTrackedApplications()).toEqual({ statuses: { 42: 'interviewing' }, opportunities: [opp] });
-  });
-
+describe('bookmark helpers', () => {
   it('fetchBookmarkIds returns every bookmarked id', async () => {
     fetchMock.mockResolvedValueOnce(jsonResponse([makeOpportunity({ id: 3 }), makeOpportunity({ id: 9 })]));
     expect(await api.fetchBookmarkIds()).toEqual([3, 9]);
@@ -410,6 +418,27 @@ describe('crawler source API', () => {
     expect(url.pathname).toBe('/api/v1/scrapers/sources/4');
     expect(init.method).toBe('PUT');
     expect(JSON.parse(init.body as string)).toEqual({ status: 'paused' });
+  });
+
+  // SR-11 (docs/testing/scheduled-retrieval-test-plan.md)
+  it('changes a source between scheduled and manual, and shows why a change is refused', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse({ id: 4, schedule_mode: 'scheduled', schedule_interval: 'Daily' }));
+    await api.updateScraperSource(4, { schedule_mode: 'scheduled', schedule_interval: 'Daily' });
+    expect(JSON.parse(lastCall().init.body as string)).toEqual({ schedule_mode: 'scheduled', schedule_interval: 'Daily' });
+
+    fetchMock.mockResolvedValueOnce(jsonResponse({ detail: 'Choose how often to retrieve this source' }, 422));
+    await expect(api.updateScraperSource(4, { schedule_mode: 'scheduled' })).rejects.toThrow('Choose how often');
+  });
+
+  it('says when a source is already being retrieved, and reads the scheduler status', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse({ detail: 'This source is already being retrieved. Try again in a minute.' }, 409));
+    await expect(api.triggerScraperSource(4)).rejects.toThrow('already being retrieved');
+
+    fetchMock.mockResolvedValueOnce(jsonResponse({ enabled: true, check_minutes: 10, last_check_at: null }));
+    expect(await api.fetchScheduleStatus()).toEqual({ enabled: true, check_minutes: 10, last_check_at: null });
+    expect(lastCall().url.pathname).toBe('/api/v1/scrapers/schedule');
+    fetchMock.mockResolvedValueOnce(jsonResponse({ detail: 'nope' }, 403));
+    expect(await api.fetchScheduleStatus()).toBeNull();
   });
 
   it('passes validation errors through', async () => {

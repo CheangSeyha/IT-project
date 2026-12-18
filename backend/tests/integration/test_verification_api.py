@@ -139,10 +139,6 @@ async def test_unverified_user_can_only_browse(client, outbox):
     blocked = [
         await client.get(f"{TRACK}/bookmarks", headers=headers),
         await client.post(f"{TRACK}/bookmarks/1", headers=headers),
-        await client.get(f"{TRACK}/applications", headers=headers),
-        await client.post(f"{TRACK}/applications", json={"opportunity_id": 1}, headers=headers),
-        await client.put(f"{TRACK}/applications/1", json={"status": "applied"}, headers=headers),
-        await client.delete(f"{TRACK}/applications/1", headers=headers),
         await client.post(f"{AUTH}/cv", files={"file": ("cv.pdf", text_pdf("Python"), "application/pdf")},
                           headers=headers),
     ]

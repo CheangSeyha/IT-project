@@ -96,14 +96,16 @@ async def test_is_bookmarked_flag_for_logged_in_user(client, student_headers):
 
 
 # --- CRUD + RBAC ---
-@pytest.mark.parametrize("who", [TEACHER, STAFF, ADMIN])
-async def test_staff_roles_can_create_and_it_is_verified(client, who):
+@pytest.mark.parametrize("who,live", [(TEACHER, False), (STAFF, False), (ADMIN, True)])
+async def test_poster_roles_can_create(client, who, live):
+    # Teacher/staff posts wait for admin review (tests/integration/test_post_review_api.py).
     headers = await auth_headers(client, who)
     res = await client.post(API, json=new_opportunity(), headers=headers)
     assert res.status_code == 200
     body = res.json()
-    assert body["id"] and body["is_verified"] is True
-    assert (await client.get(f"{API}/{body['id']}")).status_code == 200
+    assert body["id"] and body["is_verified"] is live
+    assert (await client.get(f"{API}/{body['id']}")).status_code == (200 if live else 404)
+    assert (await client.get(f"{API}/{body['id']}", headers=headers)).status_code == 200
 
 
 async def test_student_cannot_create(client, student_headers):
@@ -171,7 +173,7 @@ async def test_poster_cannot_touch_someone_elses_listing(client, teacher_headers
     assert res.status_code == 403
     assert res.json()["detail"] == "You can only change listings you posted"
     assert (await client.delete(f"{API}/{staff_opp['id']}", headers=teacher_headers)).status_code == 403
-    assert (await client.get(f"{API}/{staff_opp['id']}")).json()["title"] == "Test Backend Intern"
+    assert (await client.get(f"{API}/{staff_opp['id']}", headers=staff_headers)).json()["title"] == "Test Backend Intern"
 
 
 async def test_admin_can_manage_any_listing(client, teacher_headers, admin_headers):
@@ -190,10 +192,10 @@ async def test_created_by_cannot_be_spoofed(client, teacher_headers, admin_heade
 
 async def test_non_admin_cannot_change_verification(client, teacher_headers, admin_headers):
     opp = (await client.post(API, json=new_opportunity(), headers=teacher_headers)).json()
-    res = await client.put(f"{API}/{opp['id']}", json={"is_verified": False}, headers=teacher_headers)
-    assert res.json()["is_verified"] is True
-    res = await client.put(f"{API}/{opp['id']}", json={"is_verified": False}, headers=admin_headers)
+    res = await client.put(f"{API}/{opp['id']}", json={"is_verified": True}, headers=teacher_headers)
     assert res.json()["is_verified"] is False
+    res = await client.put(f"{API}/{opp['id']}", json={"is_verified": True}, headers=admin_headers)
+    assert res.json()["is_verified"] is True
 
 
 async def test_mine_lists_only_my_postings(client, teacher_headers, staff_headers):
@@ -217,3 +219,55 @@ async def test_seeded_faculty_listings_belong_to_the_teacher(client, teacher_hea
 async def test_mine_requires_poster_role(client, student_headers):
     assert (await client.get(f"{API}/mine")).status_code == 401
     assert (await client.get(f"{API}/mine", headers=student_headers)).status_code == 403
+
+
+# --- sort (UI-19: the sort menu next to the filter button) ---
+async def sorted_items(client, **params):
+    res = await client.get(API, params={"page_size": 100, **params})
+    assert res.status_code == 200, res.text
+    return res.json()["items"]
+
+
+async def test_sort_by_title_a_to_z_and_z_to_a(client):
+    az = [o["title"] for o in await sorted_items(client, sort="title_asc")]
+    assert az == sorted(az, key=str.lower) and len(az) > 3
+    za = [o["title"] for o in await sorted_items(client, sort="title_desc")]
+    assert za == sorted(za, key=str.lower, reverse=True)
+
+
+async def test_sort_by_deadline_puts_the_soonest_open_deadline_first(client, admin_headers):
+    now = datetime.utcnow()
+    for title, deadline in [("Sort later", now + timedelta(days=40)), ("Sort soon", now + timedelta(days=2)),
+                            ("Sort closed", now - timedelta(days=3)), ("Sort rolling", None)]:
+        body = new_opportunity(title=title, deadline=deadline.isoformat() if deadline else None)
+        assert (await client.post(API, json=body, headers=admin_headers)).status_code == 200
+    items = await sorted_items(client, sort="deadline")
+    kinds = ["open" if o["deadline"] and datetime.fromisoformat(o["deadline"]) >= now
+             else "none" if not o["deadline"] else "closed" for o in items]
+    # open deadlines first (soonest first), then listings with no deadline, then closed ones
+    assert kinds == sorted(kinds, key=["open", "none", "closed"].index)
+    open_dates = [o["deadline"] for o, k in zip(items, kinds) if k == "open"]
+    assert open_dates == sorted(open_dates)
+    titles = [o["title"] for o in items]
+    assert titles.index("Sort soon") < titles.index("Sort later") < titles.index("Sort rolling") < titles.index("Sort closed")
+
+
+async def test_sort_defaults_to_newest_and_pages_keep_the_order(client):
+    newest = [o["id"] for o in await sorted_items(client)]
+    assert newest == [o["id"] for o in await sorted_items(client, sort="newest")]
+    full = [o["id"] for o in await sorted_items(client, sort="title_asc")]
+    paged = []
+    for page in (1, 2, 3):
+        res = await client.get(API, params={"sort": "title_asc", "page": page, "page_size": 5})
+        paged += [o["id"] for o in res.json()["items"]]
+    assert paged == full[:15]
+
+
+async def test_sort_rejects_unknown_values(client):
+    assert (await client.get(API, params={"sort": "price"})).status_code == 422
+
+
+async def test_sort_works_with_python_side_filters(client):
+    items = await sorted_items(client, sort="title_asc", education_level="Undergraduate")
+    titles = [o["title"] for o in items]
+    assert titles == sorted(titles, key=str.lower)

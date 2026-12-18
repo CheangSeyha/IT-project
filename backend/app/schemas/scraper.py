@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Optional, List
+from typing import Literal, Optional, List
 from pydantic import BaseModel
 from app.models.scraper import ScraperStatus
 
@@ -12,6 +12,8 @@ class ScraperSourceCreate(BaseModel):
     category: str
     location_type: str = "local"
     schedule_interval: str = "Every 6 hours"
+    # scheduled: the crawler runs it every schedule_interval; manual: only the Retrieve button runs it.
+    schedule_mode: Literal["scheduled", "manual"] = "scheduled"
     description: Optional[str] = None
     parser: str = "auto"  # auto | rss | jsonld
     detail_link_pattern: Optional[str] = None
@@ -26,6 +28,7 @@ class ScraperSourceUpdate(BaseModel):
     category: Optional[str] = None
     location_type: Optional[str] = None
     schedule_interval: Optional[str] = None
+    schedule_mode: Optional[Literal["scheduled", "manual"]] = None
     description: Optional[str] = None
     parser: Optional[str] = None
     detail_link_pattern: Optional[str] = None
@@ -42,6 +45,8 @@ class ScraperSourceResponse(BaseModel):
     category: str
     location_type: str
     schedule_interval: str
+    schedule_mode: str = "scheduled"
+    next_run_at: Optional[datetime] = None  # None: the scheduler will not run it (manual or paused)
     description: Optional[str] = None
     last_run_at: Optional[datetime] = None
     status: ScraperStatus
@@ -101,9 +106,17 @@ class ScraperLogResponse(BaseModel):
     new_items: int
     duplicates: int
     error_message: Optional[str] = None
+    triggered_by: str = "manual"  # scheduled | manual
 
     class Config:
         from_attributes = True
+
+
+class ScheduleStatus(BaseModel):
+    """Whether automatic retrieval runs on this server (CRAWLER_SCHEDULE_ENABLED)."""
+    enabled: bool
+    check_minutes: int
+    last_check_at: Optional[datetime] = None
 
 
 class ScraperHealthMetrics(BaseModel):

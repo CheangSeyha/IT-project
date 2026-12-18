@@ -1,15 +1,20 @@
-"""Run active sources when their schedule_interval says they are due."""
+"""Run scheduled sources when their schedule_interval says they are due.
+
+The admin picks per source: schedule_mode 'scheduled' (this loop runs it) or 'manual' (only the
+Retrieve button runs it). The loop runs inside the API process, so it assumes one backend instance.
+"""
 from __future__ import annotations
 
 import asyncio
 import logging
 import re
 from datetime import datetime, timedelta
+from dataclasses import dataclass
 from typing import Optional
 
 from sqlalchemy import select
 
-from app.models.scraper import ScraperSource, ScraperStatus
+from app.models.scraper import RunTrigger, ScheduleMode, ScraperSource, ScraperStatus
 from app.services.crawler.fetcher import Fetcher
 from app.services.crawler.runner import run_source
 
@@ -32,13 +37,33 @@ def parse_interval(text: Optional[str]) -> Optional[timedelta]:
     return max(delta, timedelta(minutes=15))  # never hammer a site
 
 
-def is_due(source: ScraperSource, now: datetime) -> bool:
-    if source.status == ScraperStatus.PAUSED:
-        return False
+@dataclass
+class SchedulerState:
+    """What GET /scrapers/schedule reports, so the admin page can say if automatic runs happen."""
+    enabled: bool = False
+    check_minutes: int = 0
+    last_check_at: Optional[datetime] = None
+
+
+STATE = SchedulerState()
+
+
+def next_run_at(source: ScraperSource, now: datetime) -> Optional[datetime]:
+    """When the scheduler will next run this source; None if it never will (manual or paused).
+    A source that never ran, or is overdue, is due now (the next check picks it up)."""
+    if source.schedule_mode != ScheduleMode.SCHEDULED.value or source.status == ScraperStatus.PAUSED:
+        return None
     interval = parse_interval(source.schedule_interval)
     if interval is None:
-        return False
-    return source.last_run_at is None or source.last_run_at + interval <= now
+        return None
+    if source.last_run_at is None:
+        return now
+    return max(source.last_run_at + interval, now)
+
+
+def is_due(source: ScraperSource, now: datetime) -> bool:
+    due = next_run_at(source, now)
+    return due is not None and due <= now
 
 
 async def run_due_sources(session_maker, fetcher: Fetcher, now: Optional[datetime] = None) -> int:
@@ -48,13 +73,15 @@ async def run_due_sources(session_maker, fetcher: Fetcher, now: Optional[datetim
         sources = (await db.execute(select(ScraperSource).order_by(ScraperSource.id))).scalars().all()
         due = [s for s in sources if is_due(s, now)]
         for source in due:
-            entry = await run_source(db, source, fetcher)
+            entry = await run_source(db, source, fetcher, triggered_by=RunTrigger.SCHEDULED)
             log.info("Scheduled crawl of %s: %s (%s new)", source.name, entry.status, entry.new_items)
         return len(due)
 
 
 async def scheduler_loop(session_maker, fetcher: Fetcher, check_minutes: int) -> None:
+    STATE.enabled, STATE.check_minutes = True, check_minutes
     while True:
+        STATE.last_check_at = datetime.utcnow()
         try:
             await run_due_sources(session_maker, fetcher)
         except Exception:

@@ -132,14 +132,14 @@ All routes start with `/api/v1`.
 | Auth | `POST /auth/register`, `POST /auth/login`, `GET /auth/me`, `PUT /auth/profile`, `GET/PUT /auth/alert-settings` | everyone / logged-in users |
 | Email check | `POST /auth/verify-email` (6-digit code), `POST /auth/resend-code` | logged-in users |
 | CV | `POST /auth/cv` (PDF → suggested skills; the file is not stored), `DELETE /auth/cv` | verified users |
-| User admin | `GET /auth/users`, `PUT /auth/users/{id}/role` | admin |
-| Opportunities | `GET /opportunities` (search, filters, pages), `GET /opportunities/{id}` | everyone |
-| | `POST`, `PUT /{id}`, `DELETE /{id}` | teacher, staff, admin |
-| Tracking | `/tracking/bookmarks`, `/tracking/applications` | verified users (403 until the email is confirmed) |
-| Curation | `GET /tracking/curated` (everyone), `POST` / `DELETE` | teacher, staff, admin |
+| User admin | `GET /auth/users` (`?pending=true` = account requests), `PUT /auth/users/{id}/role`, `POST /auth/users/{id}/role-request` (`approve` / `decline`, emails the user) | admin |
+| Opportunities | `GET /opportunities` (search, filters, pages, `sort=newest|deadline|title_asc|title_desc`), `GET /opportunities/{id}` | everyone |
+| | `POST`, `PUT /{id}`, `DELETE /{id}` (teacher/staff posts and edits wait for admin review; only approved posts are public) | teacher, staff, admin |
+| Post review | `GET /opportunities/pending`, `POST /opportunities/{id}/review` (`approve` / `reject` + reason, emails the poster) | admin |
+| Tracking | `/tracking/bookmarks` | verified users (403 until the email is confirmed) |
 | Analytics | `GET /tracking/analytics` | staff, admin |
-| Notifications | `GET /tracking/notifications` | everyone |
-| Scrapers | `/scrapers/sources` (`GET`, `POST`, `PUT /{id}`, `DELETE /{id}`), `/scrapers/sources/{id}/run`, `/scrapers/logs`, `/scrapers/health-metrics` | admin |
+| Notifications | `GET /tracking/notifications` (admins also get "account requests" and "posts waiting for review") | everyone |
+| Scrapers | `/scrapers/sources` (`GET`, `POST`, `PUT /{id}`, `DELETE /{id}`), `/scrapers/sources/{id}/run` (409 if already running), `/scrapers/schedule`, `/scrapers/logs`, `/scrapers/health-metrics` | admin |
 
 ### Crawler
 
@@ -157,7 +157,7 @@ deadline and description of listings the source created. Listings posted by staf
 
 | Setting | Default | Meaning |
 | :--- | :--- | :--- |
-| `CRAWLER_SCHEDULE_ENABLED` | `false` | Run sources on their schedule in the background. Turn on where the server runs continuously, on **one** instance only. |
+| `CRAWLER_SCHEDULE_ENABLED` | `true` | Run sources whose schedule is automatic (`schedule_mode=scheduled`) in the background. Keep it on for **one** instance only; `CRAWLER_OFFLINE` keeps it off. Sources set to manual only run when an admin clicks Retrieve. |
 | `CRAWLER_SCHEDULE_CHECK_MINUTES` | `10` | How often the scheduler looks for due sources. |
 | `CRAWLER_DELAY_SECONDS` | `2.0` | Minimum gap between requests to one site (longer if robots.txt asks). |
 | `CRAWLER_OFFLINE` | `false` | Never touch the network (the tests set this). |

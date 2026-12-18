@@ -94,26 +94,6 @@ export function roleLabel(role: string, language: Language): string {
   return (language === 'km' ? km[role] : en[role]) ?? role;
 }
 
-export function statusLabel(status: string, language: Language): string {
-  const km: Record<string, string> = {
-    saved: 'បានរក្សាទុក',
-    preparing: 'កំពុងរៀបចំ',
-    applied: 'បានដាក់ពាក្យ',
-    interviewing: 'សម្ភាសន៍',
-    offered: 'ទទួលបានការផ្តល់ជូន',
-    rejected: 'បានបដិសេធ',
-  };
-  const en: Record<string, string> = {
-    saved: 'Saved',
-    preparing: 'Preparing',
-    applied: 'Applied',
-    interviewing: 'Interviewing',
-    offered: 'Offered',
-    rejected: 'Rejected',
-  };
-  return (language === 'km' ? km[status] : en[status]) ?? status;
-}
-
 /** Locale for toLocaleDateString / toLocaleString. */
 export function dateLocale(language: Language): string {
   return language === 'km' ? 'km-KH' : 'en-US';

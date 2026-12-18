@@ -4,11 +4,9 @@ import pytest
 from pydantic import ValidationError
 
 from app.models.opportunity import OpportunityCategory, LocationType, WorkFormat
-from app.models.tracking import ApplicationStatus
 from app.models.user import UserRole
 from app.schemas.opportunity import OpportunityCreate, OpportunityUpdate
 from app.schemas.scraper import ScraperSourceCreate
-from app.schemas.tracking import ApplicationTrackerCreate, ApplicationTrackerUpdate, CuratedCollectionCreate
 from app.schemas.user import UserCreate, UserProfileUpdate, UserRoleUpdate, AlertSettingsUpdate
 
 
@@ -87,21 +85,6 @@ def test_opportunity_create_parses_deadline():
 
 def test_opportunity_update_only_sets_given_fields():
     assert OpportunityUpdate(title="New").model_dump(exclude_unset=True) == {"title": "New"}
-
-
-# --- Tracking ---
-def test_tracker_create_default_status_saved():
-    assert ApplicationTrackerCreate(opportunity_id=1).status == ApplicationStatus.SAVED
-
-
-def test_tracker_update_requires_valid_status():
-    with pytest.raises(ValidationError):
-        ApplicationTrackerUpdate(status="hired")
-
-
-def test_curated_requires_int_ids():
-    with pytest.raises(ValidationError):
-        CuratedCollectionCreate(title="T", opportunity_ids=["abc"])
 
 
 # --- Scrapers ---

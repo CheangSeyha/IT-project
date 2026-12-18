@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { ScraperParser, ScraperSourceInput } from '@/types';
 import { X, Server, Plus } from 'lucide-react';
 import { useLanguage } from '@/lib/i18n';
+import { DEFAULT_INTERVAL, SCHEDULE_INTERVALS, type ScheduleMode } from '@/lib/schedule';
 
 interface AddSourceModalProps {
   isOpen: boolean;
@@ -34,7 +35,8 @@ export const AddSourceModal: React.FC<AddSourceModalProps> = ({ isOpen, onClose,
   const [targetUrl, setTargetUrl] = useState('');
   const [category, setCategory] = useState('job');
   const [locationType, setLocationType] = useState('local');
-  const [scheduleInterval, setScheduleInterval] = useState('Every 6 hours');
+  const [scheduleMode, setScheduleMode] = useState<ScheduleMode>('scheduled');
+  const [scheduleInterval, setScheduleInterval] = useState(DEFAULT_INTERVAL);
   const [parser, setParser] = useState<ScraperParser>('auto');
   const [detailLinkPattern, setDetailLinkPattern] = useState('');
   const [maxItems, setMaxItems] = useState(20);
@@ -48,7 +50,8 @@ export const AddSourceModal: React.FC<AddSourceModalProps> = ({ isOpen, onClose,
     setTargetUrl('');
     setCategory('job');
     setLocationType('local');
-    setScheduleInterval('Every 6 hours');
+    setScheduleMode('scheduled');
+    setScheduleInterval(DEFAULT_INTERVAL);
     setParser('auto');
     setDetailLinkPattern('');
     setMaxItems(20);
@@ -69,6 +72,7 @@ export const AddSourceModal: React.FC<AddSourceModalProps> = ({ isOpen, onClose,
         category,
         location_type: locationType,
         schedule_interval: scheduleInterval,
+        schedule_mode: scheduleMode,
         parser,
         detail_link_pattern: parser === 'rss' ? null : detailLinkPattern.trim() || null,
         max_items: maxItems,
@@ -91,7 +95,7 @@ export const AddSourceModal: React.FC<AddSourceModalProps> = ({ isOpen, onClose,
             </div>
             <div>
               <h3 className="text-sm font-bold text-gray-900">{t('Add New Crawler Source', 'បន្ថែមប្រភពប្រមូលទិន្នន័យថ្មី')}</h3>
-              <p className="text-[0.75rem] text-gray-500">{t('A feed or job page the crawler reads on a schedule', 'Feed ឬទំព័រការងារដែលម៉ាស៊ីនប្រមូលអានតាមកាលវិភាគ')}</p>
+              <p className="text-[0.75rem] text-gray-500">{t('A feed or job page the crawler reads on a schedule or when you ask', 'Feed ឬទំព័រការងារដែលម៉ាស៊ីនប្រមូលអានតាមកាលវិភាគ ឬពេលអ្នកស្នើ')}</p>
             </div>
           </div>
           <button onClick={onClose} className="p-1 rounded-lg text-gray-400 hover:text-gray-700" aria-label={t('Close', 'បិទ')}>
@@ -153,17 +157,44 @@ export const AddSourceModal: React.FC<AddSourceModalProps> = ({ isOpen, onClose,
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label htmlFor="src-schedule" className="block font-bold text-gray-700 mb-1">{t('Crawl frequency', 'ភាពញឹកញាប់នៃការប្រមូល')}</label>
-              <select id="src-schedule" value={scheduleInterval} onChange={(e) => setScheduleInterval(e.target.value)} className={inputClass}>
-                <option value="Every 3 hours">{t('Every 3 hours', 'រៀងរាល់ ៣ ម៉ោង')}</option>
-                <option value="Every 6 hours">{t('Every 6 hours', 'រៀងរាល់ ៦ ម៉ោង')}</option>
-                <option value="Daily">{t('Daily', 'ប្រចាំថ្ងៃ')}</option>
-                <option value="Weekly">{t('Weekly', 'ប្រចាំសប្តាហ៍')}</option>
-                <option value="Manual">{t('Manual only', 'ដោយដៃប៉ុណ្ណោះ')}</option>
-              </select>
+          <fieldset>
+            <legend className="block font-bold text-gray-700 mb-1">{t('When to retrieve', 'ពេលទាញយក')}</legend>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {([
+                ['scheduled', t('Automatically on a schedule', 'ដោយស្វ័យប្រវត្តតាមកាលវិភាគ')],
+                ['manual', t('Only when I click Retrieve', 'តែពេលខ្ញុំចុច ទាញយក')],
+              ] as const).map(([value, label]) => (
+                <label
+                  key={value}
+                  className={`flex items-center gap-2 px-3 py-2 rounded-xl border cursor-pointer ${
+                    scheduleMode === value ? 'border-purple-500 bg-purple-50 text-purple-900' : 'border-gray-200'
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="src-mode"
+                    value={value}
+                    checked={scheduleMode === value}
+                    onChange={() => setScheduleMode(value)}
+                    className="accent-purple-600"
+                  />
+                  <span className="font-semibold">{label}</span>
+                </label>
+              ))}
             </div>
+          </fieldset>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {scheduleMode === 'scheduled' && (
+              <div>
+                <label htmlFor="src-schedule" className="block font-bold text-gray-700 mb-1">{t('How often', 'ញឹកញាប់ប៉ុណ្ណា')}</label>
+                <select id="src-schedule" value={scheduleInterval} onChange={(e) => setScheduleInterval(e.target.value)} className={inputClass}>
+                  {SCHEDULE_INTERVALS.map(i => (
+                    <option key={i.value} value={i.value}>{language === 'km' ? i.km : i.en}</option>
+                  ))}
+                </select>
+              </div>
+            )}
             <div>
               <label htmlFor="src-max" className="block font-bold text-gray-700 mb-1">{t('Max items per run', 'ចំនួនអតិបរមាក្នុងមួយដំណើរការ')}</label>
               <input id="src-max" type="number" min={1} max={100} value={maxItems}

@@ -11,13 +11,13 @@ const signIn = (overrides: Partial<User>) => api.saveAuthSession('tok', { ...stu
 const mainNav = () => screen.getAllByRole('navigation', { name: 'Main' })[0];
 
 describe('<Navbar>', () => {
-  it('shows visitors Explore, Curated lists, Sign in and Create account (UI-05)', async () => {
+  it('shows visitors Explore, Sign in and Create account, no Curated lists (UI-05, RQ-16)', async () => {
     const user = userEvent.setup();
     render(<Navbar />);
     const nav = within(mainNav());
     expect(nav.getByRole('link', { name: 'Explore' })).toHaveAttribute('href', '/opportunities');
-    expect(nav.getByRole('link', { name: 'Curated lists' })).toHaveAttribute('href', '/curated');
-    expect(nav.queryByRole('link', { name: /my applications/i })).not.toBeInTheDocument();
+    expect(nav.queryByRole('link', { name: 'Curated lists' })).not.toBeInTheDocument();
+    expect(nav.queryByRole('link', { name: /saved/i })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login');
     expect(screen.getByRole('link', { name: 'Create account' })).toHaveAttribute('href', '/login?mode=register&role=student');
 
@@ -28,31 +28,31 @@ describe('<Navbar>', () => {
     expect(screen.getAllByRole('link', { name: 'Explore' })).toHaveLength(2);
   });
 
-  it('shows students My applications with the saved count (UI-06)', () => {
+  it('shows students Saved with the saved count (UI-06)', () => {
     signIn({ role: 'student' });
     render(<Navbar bookmarkCount={3} />);
-    const link = within(mainNav()).getByRole('link', { name: /my applications/i });
-    expect(link).toHaveAttribute('href', '/applications');
+    const link = within(mainNav()).getByRole('link', { name: /saved/i });
+    expect(link).toHaveAttribute('href', '/saved');
     expect(link).toHaveTextContent('3');
   });
 
-  it('shows staff My postings, Analytics and Post opportunity, not My applications (UI-07)', () => {
+  it('shows staff My postings, Analytics and Post opportunity, not Saved (UI-07)', () => {
     signIn({ role: 'staff', full_name: 'Bopha Chea' });
     render(<Navbar />);
     const nav = within(mainNav());
     expect(nav.getByRole('link', { name: 'My postings' })).toHaveAttribute('href', '/staff');
     expect(nav.getByRole('link', { name: 'Analytics' })).toHaveAttribute('href', '/staff?tab=analytics');
-    expect(nav.queryByRole('link', { name: /my applications/i })).not.toBeInTheDocument();
+    expect(nav.queryByRole('link', { name: /saved/i })).not.toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: /post opportunity/i })[0]).toHaveAttribute('href', '/staff?new=1');
     expect(screen.getAllByText('Bopha Chea').length).toBeGreaterThanOrEqual(1);
   });
 
-  it('shows teachers My postings and Curated lists', () => {
+  it('shows teachers My postings and no Curated lists (RQ-16)', () => {
     signIn({ role: 'teacher' });
     render(<Navbar />);
     const nav = within(mainNav());
     expect(nav.getByRole('link', { name: 'My postings' })).toHaveAttribute('href', '/teacher');
-    expect(nav.getByRole('link', { name: 'Curated lists' })).toBeInTheDocument();
+    expect(nav.queryByRole('link', { name: 'Curated lists' })).not.toBeInTheDocument();
   });
 
   it('marks a pending role request next to the name (UI-08)', () => {

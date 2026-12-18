@@ -7,11 +7,12 @@ from tests.conftest import auth_headers, new_opportunity, register, verify
     strict=True,
     reason="Known gap (requirements-progress.md): catalogue still returns expired listings",
 )
-async def test_expired_listings_hidden_from_catalogue(client, teacher_headers):
+async def test_expired_listings_hidden_from_catalogue(client, admin_headers):
+    # Posted by an admin, so it is live without review and only the deadline can hide it.
     created = await client.post(
         "/api/v1/opportunities",
         json=new_opportunity(title="Expired QA Listing", deadline="2020-01-01T00:00:00"),
-        headers=teacher_headers,
+        headers=admin_headers,
     )
     assert created.status_code == 200, created.text
     opp_id = created.json()["id"]
@@ -46,10 +47,7 @@ async def test_public_role_cannot_bookmark(client, outbox, admin_headers):
     assert bookmark.status_code == 403
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="Known gap (requirements-progress.md): teacher/staff posts are auto-verified without admin review",
-)
+# Fixed 2026-12-18: posts wait for admin review (tests/integration/test_post_review_api.py).
 async def test_teacher_post_requires_admin_review(client, teacher_headers):
     res = await client.post(
         "/api/v1/opportunities",

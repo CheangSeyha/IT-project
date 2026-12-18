@@ -77,17 +77,17 @@ When they get stuck: wait 30 seconds, then ask "What are you looking for?". Give
 
 | # | Task | Success means |
 | --- | --- | --- |
-| T1 | "Create an account as a teacher." (Moderator approves it as admin.) "Now sign in again and open your teacher page." | Teacher page opens after approval |
-| T2 | "Post a training opportunity for your students, with a deadline next month." | The listing appears in My postings |
+| T1 | "Create an account as a teacher." (Moderator approves it as admin in Admin console → Account Requests.) "Now sign in again and open your teacher page." | Teacher page opens after approval |
+| T2 | "Post a training opportunity for your students, with a deadline next month." | The listing appears in My postings as "Waiting for admin review" |
 | T3 | "You made a typo. Change the title of that posting." | The title is updated |
-| T4 | "Make a list of 3 opportunities for your Year 4 class." | A curated list with 3 listings exists |
+| T4 | "Your post shows 'Waiting for admin review'." (Moderator approves it as admin in Post Reviews.) "Now find it in Explore." | Pending badge shown; after approval the posting is found in the catalogue |
 | T5 | "Delete the posting you made in T2." | Deleted after the "Are you sure?" dialog |
 
 ### Staff (P6)
 
 | # | Task | Success means |
 | --- | --- | --- |
-| F1 | "Create an account as career staff." (Moderator approves it.) "Then open your staff page." | Staff page opens after approval |
+| F1 | "Create an account as career staff." (Moderator approves it in Account Requests.) "Then open your staff page." | Staff page opens after approval |
 | F2 | "Post a job opening from a partner company." | The listing appears in My postings |
 | F3 | "Which opportunity have students looked at most this month, and what do they search for most?" | Names both from the Analytics page |
 | F4 | "Find the listing you posted as a student would see it, and check it looks right." | Opens it in the public catalog |
@@ -159,7 +159,7 @@ Log each problem as a GitHub issue titled `UAT: <short problem>`, with the label
 | T1 Sign up, approval | | | F1 Sign up, approval | |
 | T2 Post | | | F2 Post | |
 | T3 Edit | | | F3 Analytics | |
-| T4 Curated list | | | F4 Public view | |
+| T4 Find own posting | | | F4 Public view | |
 | T5 Delete | | | | |
 
 **Problems found:**

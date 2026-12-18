@@ -130,16 +130,12 @@ async def test_admin_user_management():
 
 
 @pytest.mark.asyncio
-async def test_notifications_and_curated():
+async def test_notifications():
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         notifs = await client.get("/api/v1/tracking/notifications")
         assert notifs.status_code == 200
         assert len(notifs.json()) > 0
-
-        curated = await client.get("/api/v1/tracking/curated")
-        assert curated.status_code == 200
-        assert len(curated.json()) >= 1
 
 
 @pytest.mark.asyncio

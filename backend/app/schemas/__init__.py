@@ -4,13 +4,6 @@ from app.schemas.opportunity import (
     OpportunityResponse,
     OpportunityListResponse,
 )
-from app.schemas.tracking import (
-    ApplicationTrackerCreate,
-    ApplicationTrackerUpdate,
-    ApplicationTrackerResponse,
-    CuratedCollectionCreate,
-    CuratedCollectionResponse,
-)
 from app.schemas.scraper import (
     ScraperSourceResponse,
     ScraperLogResponse,
@@ -25,11 +18,6 @@ __all__ = [
     "OpportunityCreate",
     "OpportunityResponse",
     "OpportunityListResponse",
-    "ApplicationTrackerCreate",
-    "ApplicationTrackerUpdate",
-    "ApplicationTrackerResponse",
-    "CuratedCollectionCreate",
-    "CuratedCollectionResponse",
     "ScraperSourceResponse",
     "ScraperLogResponse",
     "ScraperHealthMetrics",
