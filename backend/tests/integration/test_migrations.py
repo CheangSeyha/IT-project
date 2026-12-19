@@ -91,7 +91,7 @@ def test_duplicate_trackers_are_merged_keeping_the_latest(engine):
                 {"id": tracker_id, "user": user_id, "status": status, "updated": updated},
             )
 
-    upgrade_to(engine, "head")
+    upgrade_to(engine, "0006")  # 0007 drops the table
 
     with engine.connect() as conn:
         kept = conn.execute(text("SELECT id, status FROM application_trackers ORDER BY id")).all()
@@ -109,10 +109,8 @@ def test_new_constraints_reject_bad_rows(engine):
             "work_format, description, source_url, source_name) "
             "VALUES (1, 'Job', 'Org', 'JOB', 'LOCAL', 'Cambodia', 'ON_SITE', 'd', 'https://x.kh/1', 'Test')"
         ))
-        conn.execute(text("INSERT INTO application_trackers (user_id, opportunity_id, status) VALUES (1, 1, 'SAVED')"))
 
     bad_rows = [
-        "INSERT INTO application_trackers (user_id, opportunity_id, status) VALUES (1, 1, 'APPLIED')",
         "INSERT INTO scraper_logs (source_name, status) VALUES ('Test', 'DONE')",
         "INSERT INTO scraper_logs (source_name, status, items_found) VALUES ('Test', 'SUCCESS', -1)",
         "INSERT INTO search_logs (query, results, searched_at) VALUES ('python', -1, '2026-12-01')",
@@ -171,7 +169,7 @@ def test_collections_and_sources_move_to_ids(engine):
         conn.execute(text("INSERT INTO scraper_logs (id, source_name, status) "
                           "VALUES (1, 'Board A', 'SUCCESS'), (2, 'Board B', 'ERROR'), (3, 'Deleted board', 'SUCCESS')"))
 
-    upgrade_to(engine, "head")
+    upgrade_to(engine, "0007")  # 0008 drops the collection tables
 
     with engine.connect() as conn:
         items = conn.execute(text("SELECT collection_id, opportunity_id, sort_order FROM collection_items "
@@ -186,7 +184,7 @@ def test_collections_and_sources_move_to_ids(engine):
 
 
 def test_collection_items_and_source_links_follow_deletes(engine):
-    upgrade_to(engine, "head")
+    upgrade_to(engine, "0007")
     with engine.begin() as conn:
         conn.execute(text("PRAGMA foreign_keys = ON"))  # how PostgreSQL always behaves
         conn.execute(text(
@@ -220,7 +218,7 @@ def test_collection_items_and_source_links_follow_deletes(engine):
 
 
 def test_downgrade_puts_collection_ids_back_as_text(engine):
-    upgrade_to(engine, "head")
+    upgrade_to(engine, "0007")
     with engine.begin() as conn:
         conn.execute(text(
             "INSERT INTO users (id, email, hashed_password, full_name, role) VALUES (1, 't@x.kh', 'x', 'T', 'TEACHER')"
@@ -234,6 +232,78 @@ def test_downgrade_puts_collection_ids_back_as_text(engine):
     with engine.connect() as conn:
         rows = conn.execute(text("SELECT id, opportunity_ids FROM curated_collections ORDER BY id")).all()
     assert rows == [(1, "3,1"), (2, "")]
+
+
+# PR-12 (test plan: docs/testing/post-review-test-plan.md)
+def test_0009_existing_listings_stay_approved(engine):
+    upgrade_to(engine, "0008")
+    with engine.begin() as conn:
+        add_listing(conn, 1)
+    upgrade_to(engine, "head")
+    with engine.begin() as conn:
+        assert conn.execute(text("SELECT review_status, review_note, reviewed_at FROM opportunities")).all() == [
+            ("approved", None, None)
+        ]
+        add_listing(conn, 2)  # rows written without the column (e.g. old code) are live too
+        assert conn.execute(text("SELECT review_status FROM opportunities WHERE id = 2")).scalar() == "approved"
+        with pytest.raises(IntegrityError):
+            with conn.begin_nested():
+                conn.execute(text("UPDATE opportunities SET review_status = 'maybe' WHERE id = 1"))
+
+
+# SR-09 (test plan: docs/testing/scheduled-retrieval-test-plan.md)
+def test_0010_sources_get_a_schedule_mode(engine):
+    upgrade_to(engine, "0009")
+    with engine.begin() as conn:
+        for sid, name, interval in [(1, "Daily feed", "Daily"), (2, "Hand only", "Manual Only"), (3, "Six", "every 6 hours")]:
+            conn.execute(
+                text("INSERT INTO scraper_sources (id, name, target_url, category, location_type, schedule_interval, "
+                     "status, parser, max_items) VALUES (:id, :name, 'https://x.kh', 'job', 'local', :iv, 'ACTIVE', 'auto', 20)"),
+                {"id": sid, "name": name, "iv": interval},
+            )
+        conn.execute(text("INSERT INTO scraper_logs (source_name, status, items_found, new_items, duplicates) "
+                          "VALUES ('Daily feed', 'SUCCESS', 1, 1, 0)"))
+    upgrade_to(engine, "head")
+    with engine.begin() as conn:
+        assert conn.execute(text("SELECT id, schedule_mode, schedule_interval FROM scraper_sources ORDER BY id")).all() == [
+            (1, "scheduled", "Daily"), (2, "manual", "Manual Only"), (3, "scheduled", "every 6 hours")
+        ]
+        assert conn.execute(text("SELECT triggered_by FROM scraper_logs")).scalar() == "manual"
+        for bad in ("UPDATE scraper_sources SET schedule_mode = 'sometimes' WHERE id = 1",
+                    "UPDATE scraper_logs SET triggered_by = 'robot'"):
+            with pytest.raises(IntegrityError):
+                with conn.begin_nested():
+                    conn.execute(text(bad))
+    upgrade_to(engine, "head")  # no-op
+    with engine.begin() as conn:
+        command.downgrade(_alembic_config(conn), "0009")
+    with engine.begin() as conn:
+        assert conn.execute(text("SELECT schedule_interval FROM scraper_sources ORDER BY id")).scalars().all() == [
+            "Daily", "Manual Only", "every 6 hours"
+        ]
+
+
+# RQ-09 (test plan: docs/testing/role-request-queue-test-plan.md)
+def test_0008_drops_curated_tables(engine):
+    upgrade_to(engine, "0007")
+    with engine.begin() as conn:
+        conn.execute(text(
+            "INSERT INTO users (id, email, hashed_password, full_name, role) VALUES (1, 't@x.kh', 'x', 'T', 'TEACHER')"
+        ))
+        add_listing(conn, 1)
+        conn.execute(text("INSERT INTO curated_collections (id, teacher_id, title) VALUES (1, 1, 'Picks')"))
+        conn.execute(text("INSERT INTO collection_items VALUES (1, 1, 0)"))
+    upgrade_to(engine, "head")
+    with engine.connect() as conn:
+        tables = set(inspect(conn).get_table_names())
+        assert not {"curated_collections", "collection_items"} & tables
+        assert conn.execute(text("SELECT COUNT(*) FROM opportunities")).scalar() == 1  # listings stay
+    with engine.begin() as conn:
+        command.downgrade(_alembic_config(conn), "0007")
+    with engine.connect() as conn:
+        tables = set(inspect(conn).get_table_names())
+        assert {"curated_collections", "collection_items"} <= tables
+        assert conn.execute(text("SELECT COUNT(*) FROM curated_collections")).scalar() == 0
 
 
 # US-07 (test plan: docs/testing/student-verify-cv-test-plan.md)

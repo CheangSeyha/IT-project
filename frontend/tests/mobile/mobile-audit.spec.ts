@@ -172,7 +172,6 @@ for (const lang of ['en', 'km'] as const) {
         ['login', '/login'],
         ['signin', '/signin'],
         ['opportunity-detail', `/opportunities/${opportunityId}`],
-        ['curated', '/curated'],
       ] as const) {
         await page.goto(url);
         await audit(page, info, 'visitor', lang, name, errors);
@@ -184,9 +183,8 @@ for (const lang of ['en', 'km'] as const) {
       await login(page, 'student@opphub.kh');
       for (const [name, url] of [
         ['home', '/'],
-        ['applications', '/applications'],
+        ['saved', '/saved'],
         ['profile', '/profile'],
-        ['curated', '/curated'],
         ['opportunity-detail', `/opportunities/${opportunityId}`],
       ] as const) {
         await page.goto(url);
@@ -197,7 +195,7 @@ for (const lang of ['en', 'km'] as const) {
     // Dashboards: open each section. Labels are matched loosely so Khmer text still finds them
     // where a section has no English text; a section that can't be found is skipped.
     const sections: Record<'teacher' | 'staff', [string, RegExp][]> = {
-      teacher: [['collections', /Curated Lists|បញ្ជី/], ['events', /Academic Events|ព្រឹត្តិការណ៍/]],
+      teacher: [['events', /Academic Events|ព្រឹត្តិការណ៍/]],
       staff: [['postings', /Verified Postings|ការប្រកាស/]],
     };
     for (const [role, url] of [['teacher', '/teacher'], ['staff', '/staff']] as const) {

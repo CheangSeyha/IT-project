@@ -27,9 +27,9 @@ function AuthPage() {
   }, [searchParams]);
 
   return (
-    <div lang={language} className="min-h-screen grid lg:grid-cols-[1fr_minmax(0,34rem)] bg-paper text-ink">
+    <div lang={language} className="min-h-screen grid lg:grid-cols-[2fr_3fr] bg-paper text-ink">
       {/* Brand panel (desktop) */}
-      <aside className="hidden lg:flex flex-col justify-between bg-primary-800 text-white p-12">
+      <aside className="hidden lg:flex flex-col justify-between bg-primary-800 text-white p-10 xl:p-12">
         <Link href="/" className="flex items-center gap-2 w-fit">
           <span aria-hidden className="w-8 h-8 rounded-lg bg-primary-600 flex items-center justify-center">
             <span className="w-3 h-4 rounded-sm bg-accent-500" />
@@ -41,7 +41,7 @@ function AuthPage() {
             {t('One account for every deadline.', 'គណនីតែមួយ សម្រាប់គ្រប់ថ្ងៃផុតកំណត់។')}
           </h2>
           <ul className="mt-6 space-y-3 text-primary-100">
-            <li>{t('Save listings and track each application from saved to offered.', 'រក្សាទុកឱកាស និងតាមដានពាក្យសុំនីមួយៗ ពីរក្សាទុក ដល់ទទួលបានការផ្តល់ជូន។')}</li>
+            <li>{t('Save listings and keep their deadlines in one place.', 'រក្សាទុកឱកាស និងរក្សាថ្ងៃផុតកំណត់របស់វានៅកន្លែងតែមួយ។')}</li>
             <li>{t('See how well each listing matches your skills and studies.', 'មើលថាឱកាសនីមួយៗត្រូវនឹងជំនាញ និងការសិក្សារបស់អ្នកប៉ុណ្ណា។')}</li>
             <li>{t('Teachers and career staff post opportunities for their students.', 'គ្រូ និងបុគ្គលិកអាជីពប្រកាសឱកាសសម្រាប់សិស្សរបស់ពួកគេ។')}</li>
           </ul>
@@ -65,8 +65,8 @@ function AuthPage() {
           </button>
         </div>
 
-        <div className="flex-1 px-5 sm:px-8 py-8 sm:py-12">
-          <div className="max-w-md mx-auto">
+        <div className="flex-1 px-5 sm:px-8 lg:px-12 py-8 sm:py-12">
+          <div className="max-w-lg mx-auto">
             <h1 className="text-2xl sm:text-3xl font-bold">
               {mode === 'signin' ? t('Sign in', 'ចូលគណនី') : t('Create your account', 'បង្កើតគណនីរបស់អ្នក')}
             </h1>

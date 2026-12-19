@@ -2,10 +2,10 @@ import {
   Opportunity,
   ScraperSource,
   ScraperLog,
+  ScheduleStatus,
   ManualRetrieveResponse,
   FilterState,
   NotificationItem,
-  CuratedCollection,
   User,
   AuthResponse,
   RegisterResult,
@@ -13,9 +13,8 @@ import {
   AlertSettings,
   StaffAnalyticsData,
   UserRole,
-  ApplicationStatus,
-  ApplicationTrackerItem,
   OpportunityPage,
+  ReviewQueueItem,
 } from '@/types';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
@@ -191,7 +190,7 @@ function filterParams(filters?: Partial<FilterState>, { includeCategory = true }
   return params;
 }
 
-export const CATALOGUE_PAGE_SIZE = 24;
+export const CATALOGUE_PAGE_SIZE = 10; // UI-20: the explore page loads 10 cards at a time
 const MAX_PAGE_SIZE = 100; // the API's limit
 
 /**
@@ -203,6 +202,7 @@ export async function fetchOpportunities(
   { page = 1, pageSize = MAX_PAGE_SIZE, logSearch = false }: { page?: number; pageSize?: number; logSearch?: boolean } = {}
 ): Promise<OpportunityPage> {
   const params = filterParams(filters);
+  if (filters?.sort && filters.sort !== 'newest') params.append('sort', filters.sort);
   params.append('page', String(page));
   params.append('page_size', String(Math.min(pageSize, MAX_PAGE_SIZE)));
   if (logSearch) params.append('log_search', 'true');
@@ -273,6 +273,33 @@ export async function fetchOpportunityById(id: number): Promise<Opportunity | nu
   });
   if (!res.ok) {
     return null;
+  }
+  return await res.json();
+}
+
+/** Teacher/staff posts waiting for an admin, oldest first (admin only). */
+export async function fetchPostReviewQueue(): Promise<ReviewQueueItem[]> {
+  const res = await fetch(`${API_BASE_URL}/opportunities/pending`, {
+    headers: getAuthHeaders(),
+  });
+  if (!res.ok) {
+    throw new Error('Failed to load posts waiting for review');
+  }
+  return await res.json();
+}
+
+export type PostReviewDecision = 'approve' | 'reject';
+
+/** Approve (publish) or reject a post. A rejection needs a reason; the poster is emailed either way. */
+export async function reviewPosting(id: number, decision: PostReviewDecision, note?: string): Promise<Opportunity> {
+  const res = await fetch(`${API_BASE_URL}/opportunities/${id}/review`, {
+    method: 'POST',
+    headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify(note === undefined ? { decision } : { decision, note }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(typeof err.detail === 'string' ? err.detail : 'Failed to save the review');
   }
   return await res.json();
 }
@@ -493,6 +520,37 @@ export async function updateUserRole(userId: number, newRole: UserRole): Promise
   return await res.json();
 }
 
+/** Teacher/staff account requests waiting for an admin, oldest first. */
+export async function fetchRoleRequests(): Promise<User[]> {
+  const res = await fetch(`${API_BASE_URL}/auth/users?pending=true`, {
+    headers: getAuthHeaders(),
+  });
+
+  if (!res.ok) {
+    throw new Error('Failed to load account requests');
+  }
+
+  return await res.json();
+}
+
+export type RoleRequestDecision = 'approve' | 'decline';
+
+/** Approve (the user gets the requested role) or decline (they stay a student). Each request is decided once. */
+export async function decideRoleRequest(userId: number, decision: RoleRequestDecision): Promise<User> {
+  const res = await fetch(`${API_BASE_URL}/auth/users/${userId}/role-request`, {
+    method: 'POST',
+    headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ decision }),
+  });
+
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || 'Failed to save the decision');
+  }
+
+  return await res.json();
+}
+
 export async function adminCreateUser(userData: {
   email: string;
   password: string;
@@ -528,52 +586,8 @@ export async function adminDeleteUser(userId: number): Promise<void> {
   }
 }
 
-// ----------------- Tracking & Applications -----------------
+// ----------------- Bookmarks (saved listings) -----------------
 
-export async function fetchApplications(): Promise<Record<number, ApplicationStatus>> {
-  const res = await fetch(`${API_BASE_URL}/tracking/applications`, {
-    headers: getAuthHeaders(),
-  });
-
-  if (res.status === 401) {
-    throw new Error('Your session has expired. Please log in again.');
-  }
-  if (!res.ok) {
-    return {};
-  }
-
-  const list = await res.json();
-  const map: Record<number, ApplicationStatus> = {};
-  for (const item of list) {
-    map[item.opportunity_id] = item.status;
-  }
-  return map;
-}
-
-/**
- * The student's tracked applications with their listings embedded, so the tracker board works
- * even for listings that aren't on the catalogue page currently loaded.
- */
-export async function fetchTrackedApplications(): Promise<{
-  statuses: Record<number, ApplicationStatus>;
-  opportunities: Opportunity[];
-}> {
-  const res = await fetch(`${API_BASE_URL}/tracking/applications`, { headers: getAuthHeaders() });
-  if (res.status === 401) {
-    throw new Error('Your session has expired. Please log in again.');
-  }
-  if (!res.ok) return { statuses: {}, opportunities: [] };
-  const list: ApplicationTrackerItem[] = await res.json();
-  const statuses: Record<number, ApplicationStatus> = {};
-  const opportunities: Opportunity[] = [];
-  for (const item of list) {
-    statuses[item.opportunity_id] = item.status;
-    if (item.opportunity) opportunities.push(item.opportunity);
-  }
-  return { statuses, opportunities };
-}
-
-/** Ids of every listing the user bookmarked (not just the ones on the loaded page). */
 /** Every listing the signed-in user bookmarked (empty when signed out or on error). */
 export async function fetchBookmarks(): Promise<Opportunity[]> {
   const res = await fetch(`${API_BASE_URL}/tracking/bookmarks`, { headers: getAuthHeaders() });
@@ -583,51 +597,6 @@ export async function fetchBookmarks(): Promise<Opportunity[]> {
 
 export async function fetchBookmarkIds(): Promise<number[]> {
   return (await fetchBookmarks()).map(o => o.id);
-}
-
-export async function applyToOpportunity(
-  opportunityId: number,
-  notes?: string
-): Promise<{ success: boolean; data?: unknown }> {
-  const res = await fetch(`${API_BASE_URL}/tracking/applications`, {
-    method: 'POST',
-    headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
-    body: JSON.stringify({
-      opportunity_id: opportunityId,
-      status: 'applied',
-      notes: notes || 'Submitted directly via OpportunityHub Student Portal',
-    }),
-  });
-
-  await throwIfNotVerified(res);
-  if (!res.ok) {
-    throw new Error('Failed to submit application');
-  }
-
-  const data = await res.json();
-  return { success: true, data };
-}
-
-export async function updateApplicationTracker(
-  opportunityId: number,
-  status: ApplicationStatus,
-  notes?: string
-): Promise<void> {
-  const res = await fetch(`${API_BASE_URL}/tracking/applications`, {
-    method: 'POST',
-    headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
-    body: JSON.stringify({
-      opportunity_id: opportunityId,
-      status: status,
-      // null tells the server to keep the existing notes (undefined would drop the key).
-      notes: notes ?? null,
-    }),
-  });
-
-  await throwIfNotVerified(res);
-  if (!res.ok) {
-    throw new Error('Failed to update application tracker');
-  }
 }
 
 export async function toggleBookmarkApi(opportunityId: number): Promise<boolean> {
@@ -643,66 +612,6 @@ export async function toggleBookmarkApi(opportunityId: number): Promise<boolean>
 
   const data = await res.json();
   return !!data.bookmarked;
-}
-
-export async function fetchCuratedCollections(): Promise<CuratedCollection[]> {
-  const res = await fetch(`${API_BASE_URL}/tracking/curated`, {
-    headers: getAuthHeaders(),
-  });
-
-  if (!res.ok) {
-    return [];
-  }
-
-  const list = await res.json();
-  return list.map((c: { id: number; title: string; target_group?: string; description?: string; opportunity_ids?: string; created_at?: string }) => ({
-    id: c.id,
-    title: c.title,
-    author: 'Faculty & Career Services',
-    targetGroup: c.target_group || 'University Cohort',
-    description: c.description || '',
-    opportunityIds: c.opportunity_ids ? c.opportunity_ids.split(',').map((x: string) => parseInt(x, 10)).filter((n: number) => !isNaN(n)) : [],
-    createdAt: c.created_at ? new Date(c.created_at).toLocaleDateString() : 'Recent',
-  }));
-}
-
-export async function createCuratedCollection(data: {
-  title: string;
-  description?: string;
-  opportunity_ids: number[];
-  target_group?: string;
-}): Promise<CuratedCollection> {
-  const res = await fetch(`${API_BASE_URL}/tracking/curated`, {
-    method: 'POST',
-    headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
-    body: JSON.stringify(data),
-  });
-
-  if (!res.ok) {
-    throw new Error('Failed to create curated collection');
-  }
-
-  const c = await res.json();
-  return {
-    id: c.id,
-    title: c.title,
-    author: 'Teacher / Faculty',
-    targetGroup: c.target_group || 'All Cohorts',
-    description: c.description || '',
-    opportunityIds: c.opportunity_ids ? c.opportunity_ids.split(',').map((x: string) => parseInt(x, 10)).filter((n: number) => !isNaN(n)) : [],
-    createdAt: 'Just now',
-  };
-}
-
-export async function deleteCuratedCollection(collectionId: number): Promise<void> {
-  const res = await fetch(`${API_BASE_URL}/tracking/curated/${collectionId}`, {
-    method: 'DELETE',
-    headers: getAuthHeaders(),
-  });
-
-  if (!res.ok) {
-    throw new Error('Failed to delete curated collection');
-  }
 }
 
 export async function fetchStaffAnalytics(): Promise<StaffAnalyticsData> {
@@ -753,6 +662,7 @@ export async function createScraperSource(data: {
   category: string;
   location_type?: string;
   schedule_interval?: string;
+  schedule_mode?: 'scheduled' | 'manual';
   description?: string;
 }): Promise<ScraperSource> {
   const res = await fetch(`${API_BASE_URL}/scrapers/sources`, {
@@ -780,7 +690,8 @@ export async function updateScraperSource(
   });
 
   if (!res.ok) {
-    throw new Error('Failed to update scraper source');
+    const err = await res.json().catch(() => ({}));
+    throw new Error(errorDetail(err.detail) || 'Failed to update scraper source');
   }
 
   const s = await res.json();
@@ -829,9 +740,17 @@ export async function triggerScraperSource(sourceId: number): Promise<ScraperLog
   });
 
   if (!res.ok) {
-    throw new Error('Failed to trigger scraper run');
+    const err = await res.json().catch(() => ({}));
+    throw new Error(errorDetail(err.detail) || 'Failed to trigger scraper run');
   }
 
+  return await res.json();
+}
+
+/** Whether the server runs scheduled sources by itself; null if it can't be read. */
+export async function fetchScheduleStatus(): Promise<ScheduleStatus | null> {
+  const res = await fetch(`${API_BASE_URL}/scrapers/schedule`, { headers: getAuthHeaders() });
+  if (!res.ok) return null;
   return await res.json();
 }
 

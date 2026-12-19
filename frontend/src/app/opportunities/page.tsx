@@ -2,11 +2,10 @@
 
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { toast } from 'sonner';
-import { Compass, Search, SlidersHorizontal, X } from 'lucide-react';
-import type { FilterState, Opportunity, OpportunityCategory } from '@/types';
+import { ArrowUpDown, ChevronDown, Compass, Search, SlidersHorizontal, X } from 'lucide-react';
+import type { FilterState, Opportunity, OpportunityCategory, SortOrder } from '@/types';
 import { useLanguage, categoryLabel } from '@/lib/i18n';
-import { CATEGORIES, DEFAULT_FILTERS, activeFilterCount, filtersToParams, paramsToFilters } from '@/lib/catalogue';
+import { CATEGORIES, DEFAULT_FILTERS, SORT_ORDERS, activeFilterCount, filtersToParams, paramsToFilters } from '@/lib/catalogue';
 import { cn } from '@/lib/utils';
 import {
   CATALOGUE_PAGE_SIZE,
@@ -16,11 +15,12 @@ import {
   fetchOpportunities,
 } from '@/services/api';
 import { useOpportunityActions } from '@/hooks/useOpportunityActions';
+import { useLoadOnScroll } from '@/hooks/useLoadOnScroll';
 import { Navbar } from '@/components/Navbar';
 import { Footer } from '@/components/Footer';
 import { FilterSidebar } from '@/components/FilterSidebar';
 import { OpportunityCard } from '@/components/OpportunityCard';
-import { Button, CardSkeleton, EmptyState, Sheet } from '@/components/ui';
+import { Button, CardSkeleton, EmptyState, Modal } from '@/components/ui';
 
 const SEARCH_DEBOUNCE_MS = 400;
 
@@ -37,8 +37,6 @@ function Catalogue() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const { language, toggleLanguage, t } = useLanguage();
-  const tRef = useRef(t);
-  tRef.current = t;
 
   const actions = useOpportunityActions();
   const canMatch = canGetMatchScores(actions.currentUser);
@@ -85,6 +83,7 @@ function Catalogue() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [loadMoreError, setLoadMoreError] = useState(false);
   const latestRequest = useRef(0);
 
   const load = useCallback(async () => {
@@ -101,6 +100,7 @@ function Catalogue() {
       setTotal(data.total);
       setCounts(nextCounts);
       setPage(1);
+      setLoadMoreError(false);
     } catch {
       if (request === latestRequest.current) setLoadError(true);
     } finally {
@@ -114,9 +114,11 @@ function Catalogue() {
 
   const hasMore = opportunities.length < total;
 
-  const loadMore = async () => {
+  // UI-20: the next 10 load when the sentinel under the grid scrolls into view.
+  const loadMore = useCallback(async () => {
     const request = latestRequest.current;
     setLoadingMore(true);
+    setLoadMoreError(false);
     try {
       const next = await fetchOpportunities(filters, { page: page + 1, pageSize: CATALOGUE_PAGE_SIZE });
       if (request !== latestRequest.current) return;
@@ -127,15 +129,26 @@ function Catalogue() {
       setTotal(next.total);
       setPage(page + 1);
     } catch {
-      toast.error(tRef.current("Couldn't load more listings. Check your connection and try again.", 'មិនអាចផ្ទុកបញ្ជីបន្ថែមបានទេ។ សូមពិនិត្យការតភ្ជាប់ ហើយព្យាយាមម្តងទៀត។'));
+      // Stop auto-loading (no retry loop while offline); the "Try again" button takes over.
+      if (request === latestRequest.current) setLoadMoreError(true);
     } finally {
       setLoadingMore(false);
     }
-  };
+  }, [filters, page]);
 
+  const sentinelRef = useLoadOnScroll<HTMLDivElement>(loadMore, hasMore && !loading && !loadingMore && !loadMoreError);
+
+  // Clearing filters keeps the chosen order: sorting is not a filter.
   const resetFilters = () => {
     setSearchText('');
-    setFilters(DEFAULT_FILTERS);
+    setFilters(prev => ({ ...DEFAULT_FILTERS, sort: prev.sort }));
+  };
+
+  const sortLabels: Record<SortOrder, string> = {
+    newest: t('Newest first', 'ថ្មីបំផុតមុន'),
+    deadline: t('Deadline: soonest first', 'ថ្ងៃផុតកំណត់៖ ជិតបំផុតមុន'),
+    title_asc: t('Title: A to Z', 'ចំណងជើង៖ A ដល់ Z'),
+    title_desc: t('Title: Z to A', 'ចំណងជើង៖ Z ដល់ A'),
   };
 
   const setCategory = (category: OpportunityCategory | 'all') => setFilters(prev => ({ ...prev, category }));
@@ -159,20 +172,11 @@ function Catalogue() {
       clear: () => setFilters(p => ({ ...p, highMatchOnly: false })),
     });
 
-  const sidebar = (embedded: boolean) => (
-    <FilterSidebar
-      filters={filters}
-      setFilters={setFilters}
-      onReset={resetFilters}
-      language={language}
-      canMatch={canMatch}
-      embedded={embedded}
-    />
-  );
+  const closeFilters = useCallback(() => setFiltersOpen(false), []);
 
   return (
     <div lang={language} className="min-h-screen flex flex-col bg-paper text-ink">
-      <Navbar bookmarkCount={actions.pipelineCount} />
+      <Navbar bookmarkCount={actions.savedCount} />
 
       <main className="flex-1">
         {/* Search header */}
@@ -246,17 +250,37 @@ function Catalogue() {
         </section>
 
         <div id="work-catalog" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 scroll-mt-16">
-          <div className="flex gap-8 items-start">
-            <div className="hidden lg:block sticky top-20 max-h-[calc(100vh-6rem)] overflow-y-auto shrink-0">{sidebar(false)}</div>
-
-            <div className="flex-1 min-w-0 space-y-4">
-              {/* Result bar */}
+          <div className="space-y-4">
+              {/* Result bar: filter button (opens the modal), result count and chips, then the sort menu */}
               <div className="flex flex-wrap items-center gap-2">
-                <Button variant="secondary" size="sm" className="lg:hidden" onClick={() => setFiltersOpen(true)}>
-                  <SlidersHorizontal className="w-4 h-4" aria-hidden />
-                  {t('Filters', 'តម្រង')}
-                  {filterCount > 0 && <span className="tabular-nums">({filterCount})</span>}
-                </Button>
+                <button
+                  type="button"
+                  onClick={() => setFiltersOpen(true)}
+                  aria-haspopup="dialog"
+                  aria-expanded={filtersOpen}
+                  aria-label={
+                    filterCount > 0
+                      ? t(`Filters (${filterCount} on)`, `តម្រង (បើក ${filterCount})`)
+                      : t('Filters', 'តម្រង')
+                  }
+                  title={t('Filters', 'តម្រង')}
+                  className={cn(
+                    'relative h-10 w-10 shrink-0 inline-flex items-center justify-center rounded-lg border transition-colors',
+                    filterCount > 0
+                      ? 'bg-primary-50 border-primary-600 text-primary-700'
+                      : 'bg-surface border-line text-neutral-700 hover:border-neutral-400 hover:text-ink'
+                  )}
+                >
+                  <SlidersHorizontal className="w-[18px] h-[18px]" aria-hidden />
+                  {filterCount > 0 && (
+                    <span
+                      aria-hidden
+                      className="absolute -top-1.5 -right-1.5 min-w-[1.25rem] h-5 px-1 rounded-full bg-primary-600 text-white text-[0.7rem] font-bold leading-5 text-center tabular-nums"
+                    >
+                      {filterCount}
+                    </span>
+                  )}
+                </button>
                 <p className="text-sm text-muted" aria-live="polite">
                   {loading ? (
                     t('Loading listings…', 'កំពុងផ្ទុកបញ្ជី…')
@@ -285,10 +309,31 @@ function Catalogue() {
                     </button>
                   </span>
                 ))}
+
+                <label className="ml-auto relative inline-flex items-center">
+                  <span className="sr-only">{t('Sort listings', 'តម្រៀបឱកាស')}</span>
+                  <ArrowUpDown className="pointer-events-none absolute left-3 w-4 h-4 text-muted" aria-hidden />
+                  <select
+                    value={filters.sort ?? 'newest'}
+                    onChange={e => setFilters(prev => ({ ...prev, sort: e.target.value as SortOrder }))}
+                    className={cn(
+                      'h-10 appearance-none rounded-lg border bg-surface pl-9 pr-9 text-sm font-medium text-ink cursor-pointer',
+                      'focus:outline-none focus:border-primary-600 focus:ring-2 focus:ring-primary-600/20',
+                      filters.sort && filters.sort !== 'newest' ? 'border-primary-600' : 'border-line hover:border-neutral-400'
+                    )}
+                  >
+                    {SORT_ORDERS.map(order => (
+                      <option key={order} value={order}>
+                        {sortLabels[order]}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="pointer-events-none absolute right-3 w-4 h-4 text-muted" aria-hidden />
+                </label>
               </div>
 
               {loading && opportunities.length === 0 ? (
-                <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                   {Array.from({ length: 4 }, (_, i) => (
                     <CardSkeleton key={i} />
                   ))}
@@ -311,17 +356,13 @@ function Catalogue() {
                   action={<Button onClick={resetFilters}>{t('Clear all filters', 'លុបតម្រងទាំងអស់')}</Button>}
                 />
               ) : (
-                <div className={cn('grid grid-cols-1 xl:grid-cols-2 gap-4 transition-opacity', loading && 'opacity-60')}>
+                <div className={cn('grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 transition-opacity', loading && 'opacity-60')}>
                   {opportunities.map(opp => (
                     <OpportunityCard
                       key={opp.id}
                       opportunity={actions.withBookmark(opp)}
                       onSelect={actions.openDetails}
                       onToggleBookmark={() => actions.toggleBookmark(opp)}
-                      onTrack={actions.track}
-                      onApply={actions.apply}
-                      isApplied={actions.trackers[opp.id] === 'applied'}
-                      isTracked={opp.id in actions.trackers}
                       showStudentActions={actions.isApplicant}
                       language={language}
                     />
@@ -330,38 +371,58 @@ function Catalogue() {
               )}
 
               {hasMore && !loading && (
-                <div className="pt-2 flex flex-col items-center gap-1">
-                  <Button variant="secondary" onClick={loadMore} disabled={loadingMore}>
-                    {loadingMore
-                      ? t('Loading…', 'កំពុងផ្ទុក…')
-                      : t(
-                          `Load ${Math.min(CATALOGUE_PAGE_SIZE, total - opportunities.length)} more`,
-                          `បង្ហាញបន្ថែម (${Math.min(CATALOGUE_PAGE_SIZE, total - opportunities.length)})`
-                        )}
-                  </Button>
-                  <span className="text-xs text-muted tabular-nums">
-                    {opportunities.length} / {total}
-                  </span>
-                </div>
+                <>
+                  {loadingMore && (
+                    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4" aria-hidden>
+                      <CardSkeleton />
+                      <CardSkeleton />
+                      <CardSkeleton />
+                    </div>
+                  )}
+                  {loadMoreError ? (
+                    <div className="pt-2 flex flex-col items-center gap-2" role="alert">
+                      <p className="text-sm text-muted">
+                        {t("Couldn't load more listings. Check your connection.", 'មិនអាចផ្ទុកបញ្ជីបន្ថែមបានទេ។ សូមពិនិត្យការតភ្ជាប់។')}
+                      </p>
+                      <Button variant="secondary" onClick={loadMore}>
+                        {t('Try again', 'ព្យាយាមម្តងទៀត')}
+                      </Button>
+                    </div>
+                  ) : (
+                    <div ref={sentinelRef} className="h-px" aria-hidden />
+                  )}
+                </>
               )}
-            </div>
           </div>
         </div>
       </main>
 
-      <Sheet
+      <Modal
         open={filtersOpen}
-        onClose={() => setFiltersOpen(false)}
+        onClose={closeFilters}
         title={t('Filters', 'តម្រង')}
+        description={t('Results update as you choose.', 'លទ្ធផលធ្វើបច្ចុប្បន្នភាពពេលអ្នកជ្រើសរើស។')}
         closeLabel={t('Close filters', 'បិទតម្រង')}
         footer={
-          <Button className="w-full" onClick={() => setFiltersOpen(false)}>
-            {loading ? t('Loading…', 'កំពុងផ្ទុក…') : t(`Show ${total} listings`, `បង្ហាញ ${total} ឱកាស`)}
-          </Button>
+          <div className="flex items-center justify-between gap-3">
+            <Button variant="ghost" onClick={resetFilters} disabled={filterCount === 0 && !filters.searchQuery && filters.category === 'all'}>
+              {t('Clear all', 'លុបទាំងអស់')}
+            </Button>
+            <Button onClick={closeFilters} className="min-w-[10rem]">
+              {loading ? t('Loading…', 'កំពុងផ្ទុក…') : t(`Show ${total} listings`, `បង្ហាញ ${total} ឱកាស`)}
+            </Button>
+          </div>
         }
       >
-        {sidebar(true)}
-      </Sheet>
+        <FilterSidebar
+          filters={filters}
+          setFilters={setFilters}
+          onReset={resetFilters}
+          language={language}
+          canMatch={canMatch}
+          embedded
+        />
+      </Modal>
 
       {actions.modals}
       <Footer language={language} onLanguageToggle={toggleLanguage} />

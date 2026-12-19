@@ -54,3 +54,5 @@ class AlertSettings(Base):
     deadline_alerts = Column(Boolean, default=True, nullable=False)
     scholarship_alerts = Column(Boolean, default=True, nullable=False)
     job_alerts = Column(Boolean, default=True, nullable=False)
+    # When the last new-listing alert email went out. NULL = never: the first one looks back one period.
+    last_email_alert_at = Column(DateTime, nullable=True)

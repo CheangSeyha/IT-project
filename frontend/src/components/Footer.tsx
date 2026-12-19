@@ -48,8 +48,7 @@ export const Footer: React.FC<FooterProps> = ({ language = 'en', onLanguageToggl
         <nav aria-label={t('Your account', 'គណនីរបស់អ្នក')}>
           <h2 className="font-display text-base font-semibold text-white">{t('Your account', 'គណនីរបស់អ្នក')}</h2>
           <ul className="mt-3 space-y-2">
-            <li><Link href="/applications" className="hover:text-white">{t('My applications', 'ពាក្យសុំរបស់ខ្ញុំ')}</Link></li>
-            <li><Link href="/curated" className="hover:text-white">{t('Curated lists', 'បញ្ជីណែនាំ')}</Link></li>
+            <li><Link href="/saved" className="hover:text-white">{t('Saved', 'បានរក្សាទុក')}</Link></li>
             <li><Link href="/profile" className="hover:text-white">{t('Your profile', 'ប្រវត្តិរូបរបស់អ្នក')}</Link></li>
             <li><Link href="/login?mode=register&role=teacher" className="hover:text-white">{t('Join as a teacher or career staff', 'ចុះឈ្មោះជាគ្រូ ឬបុគ្គលិកអាជីព')}</Link></li>
           </ul>

@@ -1,17 +1,22 @@
+import asyncio
+import enum
+import logging
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from sqlalchemy import delete, select, func, or_, and_
+from sqlalchemy import select, func, or_, and_, case, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import settings
 from app.core.database import get_db
 from app.core.rate_limit import ANON_VIEWS_PER_IP, ANON_VIEWS_PER_LISTING, client_ip
 from app.api.v1.auth import get_current_user, require_role
 from app.models.user import User, UserRole
-from app.models.opportunity import Opportunity, OpportunityCategory, LocationType, WorkFormat
-from app.models.tracking import Bookmark, CollectionItem
+from app.models.opportunity import Opportunity, OpportunityCategory, LocationType, WorkFormat, ReviewStatus
+from app.models.tracking import Bookmark
 from app.models.analytics import OpportunityView
+from app.services import email as email_service
 from app.services.analytics import record_search, VIEW_DEDUPE_MINUTES
 from app.services.search import keyword_ids
 from app.services.matching import HIGH_MATCH_THRESHOLD, can_score, education_levels, score_opportunity, user_level
@@ -21,10 +26,27 @@ from app.schemas.opportunity import (
     OpportunityUpdate,
     OpportunityResponse,
     OpportunityListResponse,
+    PostReviewDecision,
+    ReviewQueueItem,
 )
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 POSTER_ROLES = [UserRole.TEACHER, UserRole.STAFF, UserRole.ADMIN]
+
+# Only listings an admin approved (or that never needed review: crawled, posted by an admin) are public.
+IS_LIVE = Opportunity.review_status == ReviewStatus.APPROVED.value
+
+
+def is_live(opp: Opportunity) -> bool:
+    return opp.review_status == ReviewStatus.APPROVED.value
+
+
+def can_see(opp: Opportunity, user: Optional[User]) -> bool:
+    """Students and the public see live listings; the poster and admins also see pending/rejected ones."""
+    if is_live(opp):
+        return True
+    return user is not None and (user.role == UserRole.ADMIN or opp.created_by == user.id)
 
 
 def to_response(opp: Opportunity, scorer: Optional[User] = None, bookmarked: bool = False) -> OpportunityResponse:
@@ -45,6 +67,33 @@ async def get_manageable_opportunity(db: AsyncSession, opportunity_id: int, user
     if user.role != UserRole.ADMIN and opp.created_by != user.id:
         raise HTTPException(status_code=403, detail="You can only change listings you posted")
     return opp
+
+
+class SortOrder(str, enum.Enum):
+    NEWEST = "newest"          # default; with a typo-tolerant keyword search, best match first instead
+    DEADLINE = "deadline"      # soonest open deadline first, then no deadline, then closed
+    TITLE_ASC = "title_asc"    # A-Z
+    TITLE_DESC = "title_desc"  # Z-A
+
+
+def sort_clauses(sort: SortOrder) -> list:
+    """ORDER BY for the catalogue. Every order ends on the id, so pages never repeat or skip a listing."""
+    if sort == SortOrder.TITLE_ASC:
+        return [func.lower(Opportunity.title).asc(), Opportunity.id.asc()]
+    if sort == SortOrder.TITLE_DESC:
+        return [func.lower(Opportunity.title).desc(), Opportunity.id.desc()]
+    if sort == SortOrder.DEADLINE:
+        now = datetime.utcnow()
+        group = case(
+            (and_(Opportunity.deadline.isnot(None), Opportunity.deadline >= now), 0),
+            (Opportunity.deadline.is_(None), 1),
+            else_=2,
+        )
+        # Open: soonest first. Closed: most recently closed first.
+        when_open = case((group == 0, Opportunity.deadline), else_=None)
+        when_closed = case((group == 2, Opportunity.deadline), else_=None)
+        return [group.asc(), when_open.asc(), when_closed.desc(), Opportunity.id.asc()]
+    return [Opportunity.created_at.desc(), Opportunity.id.desc()]
 
 
 @dataclass
@@ -72,7 +121,7 @@ class ListingFilters:
         return "meilisearch" if self.keyword_ranking is not None else "database"
 
     def conditions(self, include_category: bool = True) -> list:
-        c = []
+        c = [IS_LIVE]
         if self.q and self.keyword_ranking is not None:
             c.append(Opportunity.id.in_(self.keyword_ranking))
         elif self.q:
@@ -164,6 +213,7 @@ async def list_opportunities(
     page: int = Query(1, ge=1),
     page_size: int = Query(10, ge=1, le=100),
     log_search: bool = Query(False, description="Record `q` for search analytics (the catalogue sets this)"),
+    sort: SortOrder = Query(SortOrder.NEWEST, description="newest, deadline (soonest open first), title_asc or title_desc"),
     db: AsyncSession = Depends(get_db),
     current_user: Optional[User] = Depends(get_current_user),
 ):
@@ -171,10 +221,11 @@ async def list_opportunities(
     query = select(Opportunity)
     if conds := filters.conditions():
         query = query.where(and_(*conds))
-    query = query.order_by(Opportunity.created_at.desc(), Opportunity.id.desc())
+    query = query.order_by(*sort_clauses(sort))
     page_slice = slice((page - 1) * page_size, page * page_size)
 
-    if filters.keyword_ranking is not None:
+    # A chosen sort wins over the keyword ranking; "newest" keeps best-match-first for keyword searches.
+    if filters.keyword_ranking is not None and sort == SortOrder.NEWEST:
         # Meilisearch decided the order (best match first); SQL decides which listings pass the filters.
         rank = {oid: n for n, oid in enumerate(filters.keyword_ranking)}
         if filters.needs_python:
@@ -261,6 +312,89 @@ async def list_my_opportunities(
     return [OpportunityResponse.from_orm(o) for o in res.scalars().all()]
 
 
+@router.get("/pending", response_model=List[ReviewQueueItem])
+async def list_posts_waiting_for_review(
+    limit: int = Query(200, ge=1, le=500),
+    offset: int = Query(0, ge=0),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_role([UserRole.ADMIN])),
+):
+    """Teacher/staff posts waiting for an admin, oldest first (also after an edit sent one back)."""
+    res = await db.execute(
+        select(Opportunity, User)
+        .outerjoin(User, User.id == Opportunity.created_by)
+        .where(Opportunity.review_status == ReviewStatus.PENDING.value)
+        .order_by(Opportunity.updated_at.asc(), Opportunity.id.asc())
+        .offset(offset)
+        .limit(limit)
+    )
+    items = []
+    for opp, poster in res.all():
+        item = ReviewQueueItem.model_validate(opp)
+        if poster:
+            item.poster_name, item.poster_email, item.poster_role = poster.full_name, poster.email, poster.role.value
+        items.append(item)
+    return items
+
+
+def _review_email(opp: Opportunity, poster: User, approved: bool, note: Optional[str]) -> tuple[str, str]:
+    link = f"{settings.FRONTEND_URL}/opportunities/{opp.id}"
+    if approved:
+        subject = "OpportunityHub: your post was approved"
+        body = (f"Hello {poster.full_name},\n\nAn admin approved \"{opp.title}\". "
+                f"Students can now find it in Explore: {link}\n")
+    else:
+        subject = "OpportunityHub: your post was not approved"
+        body = (f"Hello {poster.full_name},\n\nAn admin did not approve \"{opp.title}\".\n\n"
+                f"Reason: {note}\n\nEdit the post in My postings to send it for review again: {link}\n")
+    return subject, body
+
+
+@router.post("/{opportunity_id}/review", response_model=OpportunityResponse)
+async def review_post(
+    opportunity_id: int,
+    body: PostReviewDecision,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_role([UserRole.ADMIN])),
+):
+    """Approve (publish) or reject (with a reason) a post waiting for review. Each wait is decided once."""
+    opp = await db.get(Opportunity, opportunity_id)
+    if not opp:
+        raise HTTPException(status_code=404, detail="Opportunity not found")
+    approve = body.decision == "approve"
+    now = datetime.utcnow()
+    values = {
+        "review_status": (ReviewStatus.APPROVED if approve else ReviewStatus.REJECTED).value,
+        "is_verified": approve,
+        "review_note": None if approve else body.note,
+        "reviewed_at": now,
+    }
+    # Only a post that is still pending changes: two admins or a double click give one decision.
+    res = await db.execute(
+        update(Opportunity)
+        .where(Opportunity.id == opportunity_id, Opportunity.review_status == ReviewStatus.PENDING.value)
+        .values(**values)
+        .execution_options(synchronize_session=False)
+    )
+    if res.rowcount != 1:
+        await db.rollback()
+        raise HTTPException(status_code=409, detail="This post is not waiting for review")
+    await db.commit()
+    await db.refresh(opp)
+    logger.info("post_review.decided opportunity_id=%s decision=%s admin_id=%s",
+                opp.id, body.decision, current_user.id)
+
+    poster = await db.get(User, opp.created_by) if opp.created_by else None
+    if poster:
+        # The decision stands even if the email fails; the poster also sees it in My postings.
+        subject, text = _review_email(opp, poster, approve, body.note)
+        try:
+            await asyncio.to_thread(email_service.send_email, poster.email, subject, text)
+        except Exception as exc:
+            logger.warning("post_review.email_failed opportunity_id=%s error=%s", opp.id, exc)
+    return OpportunityResponse.from_orm(opp)
+
+
 @router.get("/{opportunity_id}", response_model=OpportunityResponse)
 async def get_opportunity(
     opportunity_id: int,
@@ -269,7 +403,8 @@ async def get_opportunity(
 ):
     res = await db.execute(select(Opportunity).where(Opportunity.id == opportunity_id))
     opp = res.scalars().first()
-    if not opp:
+    # A post waiting for review looks like it does not exist, except to its poster and admins.
+    if not opp or not can_see(opp, current_user):
         raise HTTPException(status_code=404, detail="Opportunity not found")
 
     bookmarked = False
@@ -291,8 +426,11 @@ async def record_view(
 ):
     """Count that someone opened this listing, once per 30 minutes per signed-in user
     (or, for visitors, per address), so views can't be inflated by repeating the call."""
-    if await db.get(Opportunity, opportunity_id) is None:
+    opp = await db.get(Opportunity, opportunity_id)
+    if opp is None or not can_see(opp, current_user):
         raise HTTPException(status_code=404, detail="Opportunity not found")
+    if not is_live(opp):
+        return {"recorded": False}  # the poster or an admin previewing it is not a student view
     now = datetime.utcnow()
     if not current_user:
         ip = client_ip(request)
@@ -321,9 +459,14 @@ async def create_opportunity(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(require_role(POSTER_ROLES)),
 ):
-    # Only trusted roles can post, so their listings are verified by default.
     new_opp = Opportunity(**opp_in.dict(), created_by=current_user.id)
-    new_opp.is_verified = True
+    if current_user.role == UserRole.ADMIN:
+        new_opp.is_verified = True
+        new_opp.review_status = ReviewStatus.APPROVED.value
+    else:
+        # Teacher/staff posts stay hidden until an admin approves them (POST /{id}/review).
+        new_opp.is_verified = False
+        new_opp.review_status = ReviewStatus.PENDING.value
     db.add(new_opp)
     await db.commit()
     await db.refresh(new_opp)
@@ -345,6 +488,12 @@ async def update_opportunity(
         update_data.pop("is_verified", None)
     for field, val in update_data.items():
         setattr(opp, field, val)
+    if current_user.role != UserRole.ADMIN and update_data:
+        # Any change by the poster is checked again, so an approved post can't be edited into something else.
+        opp.review_status = ReviewStatus.PENDING.value
+        opp.is_verified = False
+        opp.review_note = None
+        opp.reviewed_at = None
     opp.updated_at = datetime.utcnow()
 
     await db.commit()
@@ -360,8 +509,6 @@ async def delete_opportunity(
 ):
     opp = await get_manageable_opportunity(db, opportunity_id, current_user)
 
-    # PostgreSQL does this through ON DELETE CASCADE; SQLite does not apply it, so do it here too.
-    await db.execute(delete(CollectionItem).where(CollectionItem.opportunity_id == opp.id))
     await db.delete(opp)
     await db.commit()
     return {"message": "Opportunity deleted successfully"}

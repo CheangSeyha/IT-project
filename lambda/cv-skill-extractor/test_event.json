@@ -1,0 +1,20 @@
+{
+  "Records": [
+    {
+      "eventVersion": "2.1",
+      "eventSource": "aws:s3",
+      "awsRegion": "us-east-1",
+      "eventTime": "2026-12-19T08:30:00.000Z",
+      "eventName": "ObjectCreated:Put",
+      "s3": {
+        "bucket": {
+          "name": "opphub-cv-uploads-742264501749"
+        },
+        "object": {
+          "key": "incoming/42/cv-20261219.pdf",
+          "size": 102400
+        }
+      }
+    }
+  ]
+}

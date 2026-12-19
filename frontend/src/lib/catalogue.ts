@@ -1,8 +1,11 @@
-import type { FilterState, LocationType, OpportunityCategory, WorkFormat } from '@/types';
+import type { FilterState, LocationType, OpportunityCategory, SortOrder, WorkFormat } from '@/types';
 
 export const CATEGORIES: OpportunityCategory[] = ['job', 'internship', 'scholarship', 'upskilling', 'school_work'];
 
+export const SORT_ORDERS: SortOrder[] = ['newest', 'deadline', 'title_asc', 'title_desc'];
+
 export const DEFAULT_FILTERS: FilterState = {
+  sort: 'newest',
   searchQuery: '',
   category: 'all',
   locationType: 'all',
@@ -38,6 +41,7 @@ export function filtersToParams(f: FilterState): URLSearchParams {
   if (f.closingSoonOnly) p.set('closing', '1');
   if (f.verifiedOnly) p.set('verified', '1');
   if (f.highMatchOnly) p.set('match', 'high');
+  if (f.sort && f.sort !== 'newest') p.set('sort', f.sort);
   return p;
 }
 
@@ -45,8 +49,10 @@ export function paramsToFilters(p: URLSearchParams | { get(name: string): string
   const category = p.get('category') as OpportunityCategory | null;
   const scope = p.get('scope') as LocationType | null;
   const format = p.get('format') as WorkFormat | null;
+  const sort = p.get('sort') as SortOrder | null;
   return {
     ...DEFAULT_FILTERS,
+    sort: sort && SORT_ORDERS.includes(sort) ? sort : 'newest',
     searchQuery: p.get('q') ?? '',
     category: category && CATEGORIES.includes(category) ? category : 'all',
     locationType: scope && SCOPES.includes(scope) ? scope : 'all',
@@ -68,8 +74,8 @@ export function catalogueHref(partial: Partial<FilterState> = {}): string {
   return qs ? `/opportunities?${qs}` : '/opportunities';
 }
 
-/** How many filters (besides the search text) are switched on: shown on the mobile "Filters" button. */
+/** How many filters (besides the search text and the sort order) are on: the badge on the filter button. */
 export function activeFilterCount(f: FilterState): number {
-  const p = filtersToParams({ ...f, searchQuery: '' });
+  const p = filtersToParams({ ...f, searchQuery: '', sort: 'newest' });
   return Array.from(p.keys()).length;
 }

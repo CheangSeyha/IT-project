@@ -122,39 +122,54 @@ def test_new_student_journey(http, server):
     assert http.get(f"/opportunities/{opp_id}", headers=h).json()["is_bookmarked"] is True
     assert [o["id"] for o in http.get("/tracking/bookmarks", headers=h).json()] == [opp_id]
 
-    tr = http.post("/tracking/applications", json={"opportunity_id": opp_id}, headers=h).json()
-    for status in ("preparing", "applied", "interviewing", "offered"):
-        r = http.put(f"/tracking/applications/{tr['id']}", json={"status": status}, headers=h)
-        assert r.status_code == 200 and r.json()["status"] == status
-    board = http.get("/tracking/applications", headers=h).json()
-    assert board[0]["status"] == "offered" and board[0]["opportunity"]["id"] == opp_id
-
     assert http.post(f"/tracking/bookmarks/{opp_id}", headers=h).json()["bookmarked"] is False
-    assert http.delete(f"/tracking/applications/{tr['id']}", headers=h).status_code == 200
-    assert http.get("/tracking/applications", headers=h).json() == []
+    assert http.get("/tracking/bookmarks", headers=h).json() == []
 
 
-def test_teacher_posts_and_curates_student_sees_it(http):
+def test_teacher_post_is_reviewed_before_students_see_it(http):
+    """PR-13: teacher posts -> hidden from students -> admin approves -> students find it."""
     t = login(http, "teacher@opphub.kh")
     opp = http.post("/opportunities", headers=t, json={
         "title": "E2E Capstone Lab Assistant", "organization": "Faculty", "category": "school_work",
         "location_type": "local", "description": "Help in the lab"}).json()
-    assert opp["is_verified"] is True
-
-    col = http.post("/tracking/curated", headers=t,
-                    json={"title": "E2E picks", "opportunity_ids": [opp["id"]], "target_group": "Year 5"}).json()
+    assert opp["review_status"] == "pending" and opp["is_verified"] is False
 
     s = login(http, "student@opphub.kh")
-    assert any(o["id"] == opp["id"] for o in
-               http.get("/opportunities", params={"q": "E2E Capstone"}, headers=s).json()["items"])
-    assert any(c["id"] == col["id"] for c in http.get("/tracking/curated").json())
-    assert any(n["type"] == "curation" for n in http.get("/tracking/notifications").json())
+    found = lambda: [o["id"] for o in
+                     http.get("/opportunities", params={"q": "E2E Capstone"}, headers=s).json()["items"]]
+    assert opp["id"] not in found()
+    assert http.get(f"/opportunities/{opp['id']}", headers=s).status_code == 404
+
+    a = login(http, "admin@opphub.kh")
+    assert opp["id"] in [o["id"] for o in http.get("/opportunities/pending", headers=a).json()]
+    res = http.post(f"/opportunities/{opp['id']}/review", json={"decision": "approve"}, headers=a)
+    assert res.status_code == 200 and res.json()["review_status"] == "approved"
+    assert opp["id"] in found()
     # student may not delete it
     assert http.delete(f"/opportunities/{opp['id']}", headers=s).status_code == 403
 
-    assert http.delete(f"/tracking/curated/{col['id']}", headers=t).status_code == 200
     assert http.delete(f"/opportunities/{opp['id']}", headers=t).status_code == 200
     assert http.get(f"/opportunities/{opp['id']}").status_code == 404
+
+
+def test_teacher_request_is_approved_by_admin(http, server):
+    """RQ-10: sign up as teacher -> verify -> admin sees the request -> approves -> teacher routes open."""
+    email = f"e2e-{time.time_ns()}@teacher.kh"
+    reg = http.post("/auth/register", json={"email": email, "password": "Str0ngPass!",
+                                             "full_name": "E2E Teacher", "role": "teacher"}).json()
+    assert reg["role"] == "student" and reg["requested_role"] == "teacher"
+    h = login(http, email, "Str0ngPass!")
+    verify_email(http, server, h, email)
+    assert http.get("/opportunities/mine", headers=h).status_code == 403
+
+    a = login(http, "admin@opphub.kh")
+    assert any(n["type"] == "request" for n in http.get("/tracking/notifications", headers=a).json())
+    assert reg["id"] in [u["id"] for u in http.get("/auth/users", params={"pending": True}, headers=a).json()]
+    res = http.post(f"/auth/users/{reg['id']}/role-request", json={"decision": "approve"}, headers=a)
+    assert res.status_code == 200 and res.json()["role"] == "teacher"
+
+    assert http.get("/auth/me", headers=h).json()["role"] == "teacher"
+    assert http.get("/opportunities/mine", headers=h).status_code == 200
 
 
 def test_staff_views_analytics(http):

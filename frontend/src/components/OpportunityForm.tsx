@@ -168,13 +168,31 @@ export const OpportunityForm: React.FC<OpportunityFormProps> = ({
     try {
       if (isEdit && editing) {
         const updated = await updateOpportunity(editing.id, payload);
-        toast.success(t('Changes saved', 'បានរក្សាទុកការកែប្រែ'));
+        if (updated.review_status === 'pending') {
+          toast.success(t('Changes sent for review', 'បានផ្ញើការកែប្រែដើម្បីពិនិត្យ'), {
+            description: t(
+              'Students see the post again after an admin approves it.',
+              'សិស្សនឹងឃើញការបង្ហោះម្តងទៀត បន្ទាប់ពីអ្នកគ្រប់គ្រងអនុម័ត។'
+            ),
+          });
+        } else {
+          toast.success(t('Changes saved', 'បានរក្សាទុកការកែប្រែ'));
+        }
         onUpdated?.(updated);
       } else {
         const created = await createOpportunity({ ...payload, source_name: s.sourceName });
-        toast.success(t('Opportunity posted', 'បានបង្ហោះឱកាស'), {
-          description: t('Students can find it in Explore now.', 'សិស្សអាចរកឃើញវានៅក្នុងទំព័រស្វែងរកឥឡូវនេះ។'),
-        });
+        if (created.review_status === 'pending') {
+          toast.success(t('Sent for admin review', 'បានផ្ញើទៅអ្នកគ្រប់គ្រងដើម្បីពិនិត្យ'), {
+            description: t(
+              'Students can find it in Explore once an admin approves it. We email you the decision.',
+              'សិស្សអាចរកឃើញវាក្នុងទំព័រស្វែងរក នៅពេលអ្នកគ្រប់គ្រងអនុម័ត។ យើងនឹងផ្ញើអ៊ីមែលប្រាប់អ្នក។'
+            ),
+          });
+        } else {
+          toast.success(t('Opportunity posted', 'បានបង្ហោះឱកាស'), {
+            description: t('Students can find it in Explore now.', 'សិស្សអាចរកឃើញវានៅក្នុងទំព័រស្វែងរកឥឡូវនេះ។'),
+          });
+        }
         onCreated?.(created);
       }
       onClose();

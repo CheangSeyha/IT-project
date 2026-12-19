@@ -2,7 +2,7 @@ import enum
 import re
 import unicodedata
 from datetime import datetime
-from sqlalchemy import Column, Integer, String, Text, DateTime, Boolean, Enum, ForeignKey, Index, event, text
+from sqlalchemy import CheckConstraint, Column, Integer, String, Text, DateTime, Boolean, Enum, ForeignKey, Index, event, text
 from app.core.database import Base
 
 
@@ -25,6 +25,13 @@ class WorkFormat(str, enum.Enum):
     HYBRID = "hybrid"
 
 
+class ReviewStatus(str, enum.Enum):
+    """Teacher/staff posts wait for an admin. Only APPROVED listings reach students and the public."""
+    PENDING = "pending"
+    APPROVED = "approved"
+    REJECTED = "rejected"
+
+
 def dedupe_key(title: str, organization: str) -> str:
     """Same listing from two sources: same words in title and organization, ignoring case/punctuation."""
     def norm(s: str) -> str:
@@ -41,6 +48,9 @@ class Opportunity(Base):
         Index(
             "uq_opportunities_crawled_source_url", "source_url", unique=True,
             sqlite_where=text("created_by IS NULL"), postgresql_where=text("created_by IS NULL"),
+        ),
+        CheckConstraint(
+            "review_status IN ('pending', 'approved', 'rejected')", name="ck_opportunities_review_status"
         ),
     )
 
@@ -73,6 +83,12 @@ class Opportunity(Base):
     source_url = Column(String, nullable=False, index=True)  # first duplicate check in the crawler
     source_name = Column(String, nullable=False)  # e.g., "CamHR", "BongThom", "MEXT", "Chevening"
     is_verified = Column(Boolean, default=False)
+
+    # Admin review of teacher/staff posts. Crawled and admin listings are approved from the start.
+    review_status = Column(String, nullable=False, default=ReviewStatus.APPROVED.value,
+                           server_default=ReviewStatus.APPROVED.value, index=True)
+    review_note = Column(Text, nullable=True)  # the admin's reason when a post is rejected
+    reviewed_at = Column(DateTime, nullable=True)
 
     # Who posted it (teacher/staff/admin). NULL means it came from a crawler.
     created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)

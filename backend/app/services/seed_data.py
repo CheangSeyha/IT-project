@@ -4,8 +4,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.security import get_password_hash
 from app.models.user import User, UserRole
 from app.models.opportunity import Opportunity, OpportunityCategory, LocationType, WorkFormat
-from app.models.scraper import ScraperSource, ScraperStatus
-from app.models.tracking import CuratedCollection
+from app.models.scraper import ScheduleMode, ScraperSource, ScraperStatus
+from app.services.crawler.scheduler import parse_interval
 
 
 async def _sync_researched_sources(db: AsyncSession):
@@ -149,37 +149,9 @@ async def _sync_researched_sources(db: AsyncSession):
     }
     for item in sources:
         if item["target_url"] not in existing:
-            db.add(ScraperSource(status=ScraperStatus.ACTIVE, **item))
+            mode = ScheduleMode.SCHEDULED if parse_interval(item["schedule_interval"]) else ScheduleMode.MANUAL
+            db.add(ScraperSource(status=ScraperStatus.ACTIVE, schedule_mode=mode.value, **item))
     await db.commit()
-
-
-async def _seed_curated_collections(db: AsyncSession):
-    # Seed curated collections once a teacher exists (works on first and later starts).
-    cur_res = await db.execute(select(CuratedCollection).limit(1))
-    if not cur_res.scalars().first():
-        teacher_res = await db.execute(select(User).where(User.role == UserRole.TEACHER))
-        teacher = teacher_res.scalars().first()
-        if teacher:
-            initial_collections = [
-                CuratedCollection(
-                    teacher_id=teacher.id,
-                    title="Top 2027 International Scholarships for IT Graduates",
-                    target_group="Year 4 Undergraduate Students",
-                    description="Curated list of fully funded Master's fellowships (Chevening, MEXT, Australia Awards) with visa sponsorship and English proficiency criteria.",
-                ),
-                CuratedCollection(
-                    teacher_id=teacher.id,
-                    title="High-Priority Software & AI Summer Internships (Cambodia)",
-                    target_group="Year 2 & 3 Computer Science Cohort",
-                    description="Verified tech internships in Phnom Penh with established engineering mentors and competitive stipends.",
-                ),
-            ]
-            # Only listings that still exist (a later start may run after some were deleted).
-            existing = set((await db.execute(select(Opportunity.id))).scalars())
-            for collection, ids in zip(initial_collections, [(6, 7, 8), (1, 3, 5)]):
-                collection.set_opportunities([i for i in ids if i in existing])
-            db.add_all(initial_collections)
-            await db.commit()
 
 
 # Seeded listings that were "posted" by a demo account rather than crawled.
@@ -212,7 +184,6 @@ async def seed_initial_data(db: AsyncSession, backfill_owners: bool = False):
     if res.scalars().first():
         if backfill_owners:
             await _assign_seed_owners(db)
-        await _seed_curated_collections(db)
         return  # Database already seeded
 
     # 1. Seed Users (demo accounts count as verified)
@@ -559,4 +530,3 @@ async def seed_initial_data(db: AsyncSession, backfill_owners: bool = False):
     await db.commit()
 
     await _assign_seed_owners(db)
-    await _seed_curated_collections(db)
