@@ -194,7 +194,11 @@ def find_skills(text: str, extra_terms: Iterable[str] = (), max_suggestions: int
 def _parse_upload_key(key: str, incoming_prefix: str = INCOMING_PREFIX) -> tuple[str, str, str]:
     """Parse ``incoming/<user_id>/<upload_id>.pdf`` or flat ``incoming/<upload_id>.pdf``."""
     relative = key[len(incoming_prefix):].lstrip("/")
+    if "\\" in relative or "\x00" in relative or any(ord(ch) < 32 for ch in relative):
+        raise CvError("invalid_key", "Object key contains disallowed path characters.")
     parts = [p for p in relative.split("/") if p]
+    if any(seg in {".", ".."} or ".." in seg or seg != seg.strip() for seg in parts):
+        raise CvError("invalid_key", "Object key contains disallowed path segments.")
     if len(parts) >= 2:
         user_id = parts[0]
         filename = parts[-1]
@@ -204,6 +208,8 @@ def _parse_upload_key(key: str, incoming_prefix: str = INCOMING_PREFIX) -> tuple
     else:
         raise CvError("invalid_key", "Object key does not include a filename.")
     upload_id = os.path.splitext(filename)[0] or "upload"
+    if user_id in {".", ".."} or upload_id in {".", ".."}:
+        raise CvError("invalid_key", "Object key contains disallowed path segments.")
     return user_id, upload_id, filename
 
 
@@ -251,7 +257,23 @@ def _process_record(record: dict[str, Any], s3: Any, request_id: str) -> dict[st
         logger.info("cv.skipped key_prefix_mismatch=true request_id=%s", request_id)
         return {"status": "skipped", "key": key}
 
-    user_id, upload_id, filename = _parse_upload_key(key, INCOMING_PREFIX)
+    try:
+        user_id, upload_id, filename = _parse_upload_key(key, INCOMING_PREFIX)
+    except CvError as err:
+        if DELETE_SOURCE_OBJECT:
+            try:
+                s3.delete_object(Bucket=bucket, Key=key)
+            except Exception as exc:
+                logger.warning("cv.delete_failed request_id=%s error_type=%s", request_id, type(exc).__name__)
+        logger.warning("cv.rejected_invalid_key request_id=%s error_reason=%s", request_id, err.reason)
+        return {
+            "status": "rejected",
+            "user_id": "invalid",
+            "upload_id": "invalid",
+            "output_key": "",
+            "skills_count": 0,
+            "error_reason": err.reason,
+        }
     out_key = _output_key(PROCESSED_PREFIX, user_id, upload_id)
     now_iso = datetime.now(timezone.utc).isoformat()
 

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { cn, timeAgo, toDateInputValue } from '@/lib/utils';
+import { cn, timeAgo, toDateInputValue, safeExternalUrl } from '@/lib/utils';
 
 describe('cn (class name helper)', () => {
   it('joins class names', () => {
@@ -34,5 +34,29 @@ describe('toDateInputValue', () => {
   });
   it('defaults to today as YYYY-MM-DD', () => {
     expect(toDateInputValue()).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+});
+
+describe('safeExternalUrl', () => {
+  it('allows http and https URLs', () => {
+    expect(safeExternalUrl('https://opphub.kh/apply')).toBe('https://opphub.kh/apply');
+    expect(safeExternalUrl('  http://example.com/path?a=1  ')).toBe('http://example.com/path?a=1');
+  });
+
+  it('rejects dangerous schemes and non-absolute URLs', () => {
+    for (const bad of [
+      'javascript:alert(1)',
+      'JAVASCRIPT:alert(1)',
+      'data:text/html,<script>alert(1)</script>',
+      'vbscript:msgbox(1)',
+      '//evil.example',
+      '/relative/path',
+      '',
+      '   ',
+      null,
+      undefined,
+    ]) {
+      expect(safeExternalUrl(bad)).toBeNull();
+    }
   });
 });

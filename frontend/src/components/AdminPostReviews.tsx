@@ -6,6 +6,7 @@ import { CalendarClock, Check, CheckCircle2, ExternalLink, MapPin, RefreshCw, X 
 import { toast } from 'sonner';
 import type { ReviewQueueItem } from '@/types';
 import { reviewPosting, PostReviewDecision } from '@/services/api';
+import { safeExternalUrl } from '@/lib/utils';
 
 interface AdminPostReviewsProps {
   /** Posts waiting for review; null while loading. */
@@ -186,15 +187,21 @@ export function AdminPostReviews({ posts, error, onRetry, onReviewed }: AdminPos
                   </p>
                 )}
                 <div className="flex flex-wrap gap-3">
-                  <a
-                    href={post.source_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-blue-600 hover:underline inline-flex items-center space-x-1"
-                  >
-                    <span>Source link</span>
-                    <ExternalLink className="w-3 h-3" />
-                  </a>
+                  {(() => {
+                    const externalHref = safeExternalUrl(post.source_url);
+                    if (!externalHref) return null;
+                    return (
+                      <a
+                        href={externalHref}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-blue-600 hover:underline inline-flex items-center space-x-1"
+                      >
+                        <span>Source link</span>
+                        <ExternalLink className="w-3 h-3" />
+                      </a>
+                    );
+                  })()}
                   <Link href={`/opportunities/${post.id}`} className="text-blue-600 hover:underline">
                     Preview as a listing
                   </Link>

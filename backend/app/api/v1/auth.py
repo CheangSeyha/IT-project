@@ -63,13 +63,14 @@ async def get_current_user(
         return None
     try:
         payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
-        user_id: str = payload.get("sub")
-        if user_id is None:
+        raw_sub = payload.get("sub")
+        if raw_sub is None or isinstance(raw_sub, bool):
             return None
-    except JWTError:
+        user_id = int(raw_sub)
+    except (JWTError, ValueError, TypeError):
         return None
         
-    res = await db.execute(select(User).where(User.id == int(user_id)))
+    res = await db.execute(select(User).where(User.id == user_id))
     return res.scalars().first()
 
 
@@ -114,15 +115,16 @@ def _too_many(window: SlidingWindow, key, detail: str) -> None:
 async def register(user_in: UserCreate, request: Request, db: AsyncSession = Depends(get_db)):
     ip = client_ip(request)
     _too_many(REGISTER_PER_IP, ip, "Too many sign-ups from this network. Please try again later.")
-    # Check if user already exists
-    res = await db.execute(select(User).where(User.email == user_in.email))
+    email = user_in.email.strip().lower()
+    # Check if user already exists (case-insensitive)
+    res = await db.execute(select(User).where(func.lower(User.email) == email))
     if res.scalars().first():
         raise HTTPException(status_code=400, detail="Email already registered")
         
     # Teacher/staff can post verified listings, so those start as student until an admin approves.
     # Admin is never granted (or requested) through sign-up.
     new_user = User(
-        email=user_in.email,
+        email=email,
         hashed_password=get_password_hash(user_in.password),
         full_name=user_in.full_name,
         role=user_in.role if user_in.role in SELF_SERVICE_ROLES else UserRole.STUDENT,
@@ -184,7 +186,8 @@ async def login(
     db: AsyncSession = Depends(get_db),
 ):
     ip = client_ip(request)
-    account_key = (ip, form_data.username.strip().lower())
+    email = form_data.username.strip().lower()
+    account_key = (ip, email)
     for window, key in ((LOGIN_FAILURES_PER_ACCOUNT, account_key), (LOGIN_FAILURES_PER_IP, ip)):
         if window.blocked(key):
             raise HTTPException(
@@ -193,7 +196,7 @@ async def login(
                 headers={"Retry-After": str(window.retry_after(key))},
             )
 
-    res = await db.execute(select(User).where(User.email == form_data.username))
+    res = await db.execute(select(User).where(func.lower(User.email) == email))
     user = res.scalars().first()
     if not user or not verify_password(form_data.password, user.hashed_password):
         LOGIN_FAILURES_PER_ACCOUNT.hit(account_key)
@@ -373,12 +376,13 @@ async def admin_create_user(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(require_role([UserRole.ADMIN])),
 ):
-    res = await db.execute(select(User).where(User.email == user_in.email))
+    email = user_in.email.strip().lower()
+    res = await db.execute(select(User).where(func.lower(User.email) == email))
     if res.scalars().first():
         raise HTTPException(status_code=400, detail="Email already registered")
 
     new_user = User(
-        email=user_in.email,
+        email=email,
         hashed_password=get_password_hash(user_in.password),
         full_name=user_in.full_name,
         role=user_in.role,

@@ -1,6 +1,6 @@
 from datetime import datetime, timedelta
 from typing import List, Optional
-from urllib.parse import urlparse
+from urllib.parse import urljoin, urlparse
 import re
 import asyncio
 import requests
@@ -9,13 +9,21 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select, func, update, or_
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import settings
 from app.core.database import get_db
 from app.api.v1.auth import require_role
 from app.models.user import User, UserRole
 from app.models.opportunity import Opportunity, OpportunityCategory, LocationType, WorkFormat
 from app.models.scraper import ScraperSource, ScraperLog, ScraperStatus
 from app.services.crawler import get_fetcher
-from app.services.crawler.fetcher import Fetcher
+from app.services.crawler.fetcher import (
+    BlockedHost,
+    FetchError,
+    Fetcher,
+    MAX_REDIRECTS,
+    REDIRECT_STATUSES,
+    validate_public_http_url,
+)
 from app.services.crawler.runner import is_running, run_source, validate_source_settings
 from app.services.crawler.scheduler import STATE as SCHEDULER, next_run_at, parse_interval
 from app.schemas.scraper import (
@@ -92,16 +100,47 @@ def _infer_platform(url: str, fallback_type: str, fallback_platform: str) -> tup
 
 
 def _fetch_html_metadata(url: str) -> dict:
-    """Safely fetch page metadata with a short timeout; returns fallback dict on failure."""
+    """Safely fetch page metadata with a short timeout and SSRF redirect checks; returns fallback dict on failure."""
+    if settings.CRAWLER_OFFLINE:
+        return {"ok": False, "reason": "Network access is disabled (CRAWLER_OFFLINE is set)"}
     headers = {
         "User-Agent": "Mozilla/5.0 (compatible; OpportunityHubBot/1.0; +https://opphub.kh)",
         "Accept-Language": "en-US,en;q=0.9",
     }
+    max_bytes = 2_000_000
+    current_url = url
     try:
-        resp = requests.get(url, headers=headers, timeout=5, allow_redirects=True)
-        if resp.status_code >= 400 or not resp.text:
-            return {"ok": False, "reason": f"HTTP {resp.status_code}"}
-        soup = BeautifulSoup(resp.text, "html.parser")
+        resp = None
+        for _ in range(MAX_REDIRECTS + 1):
+            validate_public_http_url(current_url)
+            resp = requests.get(current_url, headers=headers, timeout=5, allow_redirects=False, stream=True)
+            if resp.status_code in REDIRECT_STATUSES:
+                location = resp.headers.get("Location")
+                resp.close()
+                if not location:
+                    return {"ok": False, "reason": f"HTTP {resp.status_code} without Location"}
+                current_url = urljoin(current_url, location)
+                continue
+            break
+        else:
+            return {"ok": False, "reason": "Too many redirects"}
+
+        try:
+            if resp.status_code >= 400:
+                return {"ok": False, "reason": f"HTTP {resp.status_code}"}
+            body = bytearray()
+            for chunk in resp.iter_content(64 * 1024):
+                body.extend(chunk)
+                if len(body) > max_bytes:
+                    break
+            encoding = resp.encoding or resp.apparent_encoding or "utf-8"
+            html = bytes(body).decode(encoding, errors="replace")
+        finally:
+            resp.close()
+
+        if not html:
+            return {"ok": False, "reason": "Empty response"}
+        soup = BeautifulSoup(html, "html.parser")
 
         def _meta(prop: str, attr: str = "property") -> Optional[str]:
             tag = soup.find("meta", attrs={attr: prop})
@@ -350,7 +389,14 @@ async def retrieve_source_manually(
     current_user: User = Depends(require_role([UserRole.ADMIN])),
 ):
     """Manually retrieve an opportunity from a social media link, job platform, or portal URL."""
-    meta = await asyncio.to_thread(_fetch_html_metadata, req.target_url)
+    try:
+        await asyncio.to_thread(validate_public_http_url, req.target_url)
+    except (ValueError, BlockedHost) as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    except FetchError as exc:
+        meta = {"ok": False, "reason": str(exc)}
+    else:
+        meta = await asyncio.to_thread(_fetch_html_metadata, req.target_url)
     extracted = _build_extracted_item(req, meta)
     fetch_status = "live_extracted" if meta.get("ok") else "metadata_fallback"
     existing = await _check_duplicate(db, extracted.title, extracted.source_url)

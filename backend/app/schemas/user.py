@@ -83,7 +83,7 @@ class RoleRequestDecision(BaseModel):
 
 
 class AdminUserCreate(UserBase):
-    password: str
+    password: str = Field(min_length=PASSWORD_MIN_LENGTH, max_length=128)
 
 
 class AlertSettingsUpdate(BaseModel):

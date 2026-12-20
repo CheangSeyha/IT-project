@@ -8,6 +8,7 @@ import { Opportunity, Language } from '@/types';
 import { getStoredUser, recordOpportunityView } from '@/services/api';
 import { matchTier } from '@/components/MatchBadge';
 import { categoryLabel, workFormatLabel, dateLocale } from '@/lib/i18n';
+import { safeExternalUrl } from '@/lib/utils';
 import {
   X,
   ExternalLink,
@@ -420,15 +421,21 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <a
-                href={opportunity.source_url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="px-4 py-2 text-xs font-semibold rounded-2xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 flex items-center space-x-1.5 transition-all"
-              >
-                <span>{language === 'km' ? 'គេហទំព័រដើម' : 'Open original listing'}</span>
-                <ExternalLink className="w-3.5 h-3.5" />
-              </a>
+              {(() => {
+                const externalHref = safeExternalUrl(opportunity.source_url);
+                if (!externalHref) return null;
+                return (
+                  <a
+                    href={externalHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-4 py-2 text-xs font-semibold rounded-2xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 flex items-center space-x-1.5 transition-all"
+                  >
+                    <span>{language === 'km' ? 'គេហទំព័រដើម' : 'Open original listing'}</span>
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                );
+              })()}
             </div>
           </div>
         </motion.div>

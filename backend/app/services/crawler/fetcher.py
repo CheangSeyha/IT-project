@@ -26,6 +26,7 @@ RETRY_STATUSES = {429, 500, 502, 503, 504}
 MAX_RETRY_AFTER_SECONDS = 60
 REDIRECT_STATUSES = {301, 302, 303, 307, 308}
 MAX_REDIRECTS = 5
+LOCAL_HOSTNAMES = {"localhost", "localhost.localdomain"}
 
 
 class FetchError(Exception):
@@ -51,6 +52,29 @@ def is_public_ip(address: str) -> bool:
     if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped:
         ip = ip.ipv4_mapped
     return ip.is_global and not ip.is_multicast
+
+
+def validate_public_http_url(
+    url: str,
+    resolve: Callable[[str], list[str]] = resolve_host,
+) -> list[str]:
+    """Ensure an http(s) URL targets a public internet host (blocks SSRF to loopback/private IPs)."""
+    parts = urlsplit(url.strip())
+    if parts.scheme.lower() not in ("http", "https"):
+        raise ValueError(f"Only http(s) URLs are allowed: {url}")
+    host = parts.hostname
+    if not host:
+        raise ValueError(f"URL has no host: {url}")
+    normalized_host = host.rstrip(".").lower()
+    if normalized_host in LOCAL_HOSTNAMES or normalized_host.endswith((".localhost", ".local", ".internal")):
+        raise BlockedHost(f"Refusing to access {url}: {host} is not a public internet address")
+    try:
+        addresses = [host] if _is_ip_literal(host) else resolve(host)
+    except (OSError, UnicodeError) as exc:
+        raise FetchError(f"Cannot resolve {host}: {exc}") from exc
+    if not addresses or not all(is_public_ip(a) for a in addresses):
+        raise BlockedHost(f"Refusing to access {url}: {host} is not a public internet address")
+    return addresses
 
 
 @dataclass
@@ -151,18 +175,10 @@ class PoliteFetcher:
     # --- SSRF guard ---
     def _check_url(self, url: str) -> None:
         """Raise unless the URL is http(s) and its host resolves only to public addresses."""
-        parts = urlsplit(url)
-        if parts.scheme not in ("http", "https"):
-            raise FetchError(f"Only http(s) URLs can be crawled: {url}")
-        host = parts.hostname
-        if not host:
-            raise FetchError(f"URL has no host: {url}")
         try:
-            addresses = [host] if _is_ip_literal(host) else self._resolve(host)
-        except (OSError, UnicodeError) as exc:
-            raise FetchError(f"Cannot resolve {host}: {exc}") from exc
-        if not addresses or not all(is_public_ip(a) for a in addresses):
-            raise BlockedHost(f"Refusing to crawl {url}: {host} is not a public internet address")
+            validate_public_http_url(url, resolve=self._resolve)
+        except ValueError as exc:
+            raise FetchError(str(exc)) from exc
 
     # --- politeness ---
     def _headers(self) -> dict:

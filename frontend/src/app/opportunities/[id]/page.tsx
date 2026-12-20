@@ -20,6 +20,7 @@ import { Opportunity, UserRole } from '@/types';
 import { fetchOpportunityById, getStoredUser, toggleBookmarkApi, recordOpportunityView } from '@/services/api';
 import { Navbar } from '@/components/Navbar';
 import { useLanguage, categoryLabel, workFormatLabel, dateLocale } from '@/lib/i18n';
+import { safeExternalUrl } from '@/lib/utils';
 
 // Roles that have their own dashboard page.
 const DASHBOARD_PATH: Partial<Record<UserRole, string>> = {
@@ -300,15 +301,21 @@ export default function OpportunityDetailPage() {
                 {t('Original listing crawled on', 'ឱកាសដើមត្រូវបានប្រមូលនៅថ្ងៃ')} {new Date(opp.created_at).toLocaleDateString(dateLocale(language))}
               </span>
 
-              <a
-                href={opp.source_url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full sm:w-auto px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-md flex items-center justify-center space-x-2 transition-all"
-              >
-                <span>{t('Apply on Official Website', 'ដាក់ពាក្យនៅគេហទំព័រផ្លូវការ')}</span>
-                <ExternalLink className="w-3.5 h-3.5" />
-              </a>
+              {(() => {
+                const externalHref = safeExternalUrl(opp.source_url);
+                if (!externalHref) return null;
+                return (
+                  <a
+                    href={externalHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full sm:w-auto px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-md flex items-center justify-center space-x-2 transition-all"
+                  >
+                    <span>{t('Apply on Official Website', 'ដាក់ពាក្យនៅគេហទំព័រផ្លូវការ')}</span>
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                );
+              })()}
             </div>
           </div>
         </div>
