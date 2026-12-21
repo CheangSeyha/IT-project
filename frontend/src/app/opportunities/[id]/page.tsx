@@ -20,6 +20,7 @@ import { Opportunity, UserRole } from '@/types';
 import { fetchOpportunityById, getStoredUser, toggleBookmarkApi, recordOpportunityView } from '@/services/api';
 import { Navbar } from '@/components/Navbar';
 import { useLanguage, categoryLabel, workFormatLabel, dateLocale } from '@/lib/i18n';
+import { safeExternalUrl } from '@/lib/utils';
 
 // Roles that have their own dashboard page.
 const DASHBOARD_PATH: Partial<Record<UserRole, string>> = {
@@ -81,7 +82,7 @@ export default function OpportunityDetailPage() {
   const handleToggleBookmark = async () => {
     const user = getStoredUser();
     if (!user) {
-      toast.info(t('Sign in to save opportunities to your tracking pipeline', 'ចូលគណនីដើម្បីរក្សាទុកឱកាសក្នុងកម្មវិធីតាមដានរបស់អ្នក'), {
+      toast.info(t('Sign in to save opportunities', 'ចូលគណនីដើម្បីរក្សាទុកឱកាស'), {
         action: {
           label: t('Sign In', 'ចូលគណនី'),
           onClick: () => router.push('/login'),
@@ -171,6 +172,28 @@ export default function OpportunityDetailPage() {
             </button>
           </div>
         </div>
+
+        {/* Only the poster and admins can open a post that is not live yet. */}
+        {opp.review_status && opp.review_status !== 'approved' && (
+          <div
+            role="status"
+            className={`rounded-2xl border px-4 py-3 text-sm ${
+              opp.review_status === 'rejected'
+                ? 'bg-rose-50 border-rose-200 text-rose-800'
+                : 'bg-amber-50 border-amber-200 text-amber-900'
+            }`}
+          >
+            {opp.review_status === 'pending'
+              ? t(
+                  'Preview: this post is waiting for admin review. Students and the public can’t see it yet.',
+                  'មើលជាមុន៖ ការបង្ហោះនេះកំពុងរង់ចាំអ្នកគ្រប់គ្រងពិនិត្យ។ សិស្ស និងសាធារណជនមិនទាន់អាចមើលឃើញទេ។'
+                )
+              : `${t('Not approved: ', 'មិនត្រូវបានអនុម័ត៖ ')}${opp.review_note ?? ''} ${t(
+                  'Students can’t see it. Edit it in My postings to send it again.',
+                  'សិស្សមិនអាចមើលឃើញទេ។ កែសម្រួលនៅក្នុងការបង្ហោះរបស់ខ្ញុំ ដើម្បីផ្ញើម្តងទៀត។'
+                )}`}
+          </div>
+        )}
 
         {/* Opportunity Card Container */}
         <div className="bg-white rounded-3xl border border-slate-200/90 shadow-xs overflow-hidden">
@@ -278,15 +301,21 @@ export default function OpportunityDetailPage() {
                 {t('Original listing crawled on', 'ឱកាសដើមត្រូវបានប្រមូលនៅថ្ងៃ')} {new Date(opp.created_at).toLocaleDateString(dateLocale(language))}
               </span>
 
-              <a
-                href={opp.source_url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full sm:w-auto px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-md flex items-center justify-center space-x-2 transition-all"
-              >
-                <span>{t('Apply on Official Website', 'ដាក់ពាក្យនៅគេហទំព័រផ្លូវការ')}</span>
-                <ExternalLink className="w-3.5 h-3.5" />
-              </a>
+              {(() => {
+                const externalHref = safeExternalUrl(opp.source_url);
+                if (!externalHref) return null;
+                return (
+                  <a
+                    href={externalHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full sm:w-auto px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-md flex items-center justify-center space-x-2 transition-all"
+                  >
+                    <span>{t('Apply on Official Website', 'ដាក់ពាក្យនៅគេហទំព័រផ្លូវការ')}</span>
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                );
+              })()}
             </div>
           </div>
         </div>

@@ -117,18 +117,17 @@ async def test_search_change_compares_with_previous_month(client, staff_headers)
 
 
 # --- category engagement ---
-async def test_category_engagement_counts_views_bookmarks_and_applications(client, student_headers, staff_headers):
+async def test_category_engagement_counts_views_and_bookmarks(client, student_headers, staff_headers):
     items = (await client.get(f"{OPP}?page_size=100")).json()["items"]
     job = next(i["id"] for i in items if i["category"] == "job")
     scholarship = next(i["id"] for i in items if i["category"] == "scholarship")
     await client.post(f"{OPP}/{job}/view")
     await client.post(f"/api/v1/tracking/bookmarks/{job}", headers=student_headers)
-    await client.post("/api/v1/tracking/applications", json={"opportunity_id": job}, headers=student_headers)
     await client.post(f"{OPP}/{scholarship}/view")
 
     data = await analytics(client, staff_headers)
-    assert data["engagement_events"] == 4
-    assert data["category_engagement"]["job"] == 75 and data["category_engagement"]["scholarship"] == 25
+    assert data["engagement_events"] == 3
+    assert data["category_engagement"]["job"] == 67 and data["category_engagement"]["scholarship"] == 33
 
 
 @pytest.mark.parametrize("who,code", [(STUDENT, 403), (TEACHER, 403)])

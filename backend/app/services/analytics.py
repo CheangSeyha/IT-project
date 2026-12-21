@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.analytics import OpportunityView, SearchLog
 from app.models.opportunity import Opportunity, OpportunityCategory
-from app.models.tracking import ApplicationTracker, Bookmark
+from app.models.tracking import Bookmark
 from app.models.user import User
 
 VIEW_DEDUPE_MINUTES = 30  # a signed-in user re-opening a listing within this window counts once
@@ -98,11 +98,10 @@ async def staff_analytics(db: AsyncSession, now: Optional[datetime] = None) -> d
         .limit(TOP_N)
     )).all()
 
-    # Engagement per category: views + bookmarks + tracked applications on its listings.
+    # Engagement per category: views + bookmarks on its listings.
     events = union_all(
         select(OpportunityView.opportunity_id.label("oid"), literal(1).label("one")),
         select(Bookmark.opportunity_id.label("oid"), literal(1).label("one")),
-        select(ApplicationTracker.opportunity_id.label("oid"), literal(1).label("one")),
     ).subquery()
     per_category = dict((await db.execute(
         select(Opportunity.category, func.count())
@@ -132,7 +131,6 @@ async def staff_analytics(db: AsyncSession, now: Optional[datetime] = None) -> d
         "unique_viewers": unique_viewers,  # signed-in people; visitors are counted in views only
         "searches_last_30_days": searches_month,
         "student_bookmarks": await _count(db, select(func.count(Bookmark.id))),
-        "applications_started": await _count(db, select(func.count(ApplicationTracker.id))),
         "verified_postings": await _count(db, select(func.count(Opportunity.id)).where(Opportunity.is_verified.is_(True))),
         "top_searches": [
             {"query": q, "count": n, "previous_count": previous.get(q, 0), "change_pct": _change(n, previous.get(q, 0))}

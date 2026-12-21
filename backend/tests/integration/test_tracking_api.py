@@ -49,105 +49,18 @@ async def test_concurrent_bookmarks_no_duplicates(client, student_headers):
     assert n <= 1
 
 
-# --- applications ---
-async def test_application_lifecycle(client, student_headers):
-    created = await client.post(f"{API}/applications", json={"opportunity_id": 1, "notes": "CV ready"},
-                                headers=student_headers)
-    assert created.status_code == 200
-    tr = created.json()
-    assert tr["status"] == "saved" and tr["notes"] == "CV ready" and tr["applied_date"]
-
-    board = (await client.get(f"{API}/applications", headers=student_headers)).json()
-    assert len(board) == 1 and board[0]["opportunity"]["id"] == 1
-
-    upd = await client.put(f"{API}/applications/{tr['id']}", json={"status": "interviewing"}, headers=student_headers)
-    assert upd.json()["status"] == "interviewing"
-    assert upd.json()["notes"] == "CV ready"  # notes kept when not sent
-
-    assert (await client.delete(f"{API}/applications/{tr['id']}", headers=student_headers)).status_code == 200
-    assert (await client.get(f"{API}/applications", headers=student_headers)).json() == []
+# --- applications (removed: students only save listings) ---
+async def test_application_tracker_routes_are_gone(client, student_headers):
+    assert (await client.get(f"{API}/applications", headers=student_headers)).status_code == 404
+    assert (await client.post(f"{API}/applications", json={"opportunity_id": 1},
+                              headers=student_headers)).status_code == 404
 
 
-async def test_create_application_twice_updates_existing(client, student_headers):
-    a = (await client.post(f"{API}/applications", json={"opportunity_id": 1}, headers=student_headers)).json()
-    b = (await client.post(f"{API}/applications", json={"opportunity_id": 1, "status": "applied"},
-                           headers=student_headers)).json()
-    assert a["id"] == b["id"] and b["status"] == "applied"
-    assert len((await client.get(f"{API}/applications", headers=student_headers)).json()) == 1
-
-
-async def test_cannot_touch_other_users_application(client, student_headers, teacher_headers):
-    tr = (await client.post(f"{API}/applications", json={"opportunity_id": 1}, headers=student_headers)).json()
-    assert (await client.put(f"{API}/applications/{tr['id']}", json={"status": "rejected"},
-                             headers=teacher_headers)).status_code == 404
-    assert (await client.delete(f"{API}/applications/{tr['id']}", headers=teacher_headers)).status_code == 404
-
-
-async def test_application_errors(client, student_headers):
-    assert (await client.put(f"{API}/applications/99999", json={"status": "applied"},
-                             headers=student_headers)).status_code == 404
-    assert (await client.delete(f"{API}/applications/99999", headers=student_headers)).status_code == 404
-    assert (await client.post(f"{API}/applications", json={"opportunity_id": 1, "status": "hired"},
-                              headers=student_headers)).status_code == 422
-    assert (await client.get(f"{API}/applications")).status_code == 401
-
-
-async def test_application_missing_opportunity_404(client, student_headers):
-    res = await client.post(f"{API}/applications", json={"opportunity_id": 999999}, headers=student_headers)
+# --- curated lists were removed (out of scope) ---
+async def test_curated_routes_are_gone(client, teacher_headers):
+    assert (await client.get(f"{API}/curated")).status_code == 404
+    res = await client.post(f"{API}/curated", json={"title": "x", "opportunity_ids": [1]}, headers=teacher_headers)
     assert res.status_code == 404
-
-
-# --- curated collections ---
-async def test_teacher_creates_and_deletes_collection(client, teacher_headers):
-    res = await client.post(f"{API}/curated", json={"title": "AI picks", "opportunity_ids": [1, 2], "target_group": "Y4"},
-                            headers=teacher_headers)
-    assert res.status_code == 200
-    col = res.json()
-    assert col["opportunity_ids"] == "1,2"
-    assert col["id"] in [c["id"] for c in (await client.get(f"{API}/curated")).json()]  # public list
-    assert (await client.delete(f"{API}/curated/{col['id']}", headers=teacher_headers)).status_code == 200
-    assert (await client.delete(f"{API}/curated/{col['id']}", headers=teacher_headers)).status_code == 404
-
-
-
-async def test_collection_keeps_order_and_drops_repeated_ids(client, teacher_headers):
-    res = await client.post(f"{API}/curated", json={"title": "Order", "opportunity_ids": [3, 1, 3, 2]},
-                            headers=teacher_headers)
-    assert res.status_code == 200 and res.json()["opportunity_ids"] == "3,1,2"
-    listed = next(c for c in (await client.get(f"{API}/curated")).json() if c["id"] == res.json()["id"])
-    assert listed["opportunity_ids"] == "3,1,2"
-
-
-async def test_collection_with_unknown_listing_is_refused(client, teacher_headers):
-    res = await client.post(f"{API}/curated", json={"title": "Bad", "opportunity_ids": [1, 999999, 888888]},
-                            headers=teacher_headers)
-    assert res.status_code == 404 and res.json()["detail"] == "Opportunity not found: 888888, 999999"
-
-
-async def test_deleted_listing_leaves_the_collection(client, teacher_headers, admin_headers):
-    col = (await client.post(f"{API}/curated", json={"title": "Soon gone", "opportunity_ids": [2, 4]},
-                             headers=teacher_headers)).json()
-    assert (await client.delete("/api/v1/opportunities/2", headers=admin_headers)).status_code == 200
-    listed = next(c for c in (await client.get(f"{API}/curated")).json() if c["id"] == col["id"])
-    assert listed["opportunity_ids"] == "4"
-
-async def test_student_cannot_curate(client, student_headers):
-    res = await client.post(f"{API}/curated", json={"title": "x", "opportunity_ids": [1]}, headers=student_headers)
-    assert res.status_code == 403
-
-
-async def test_teacher_cannot_delete_other_teachers_collection(client, outbox, teacher_headers, admin_headers):
-    # a second teacher (admins only promote verified emails)
-    await client.post("/api/v1/auth/register", json={"email": "t2@x.com", "password": "pw123456", "full_name": "T2"})
-    await verify(client, outbox, "t2@x.com", "pw123456")
-    users = (await client.get("/api/v1/auth/users?q=t2@x.com", headers=admin_headers)).json()
-    await client.put(f"/api/v1/auth/users/{users[0]['id']}/role", json={"role": "teacher"}, headers=admin_headers)
-    t2 = await auth_headers(client, "t2@x.com", "pw123456")
-
-    col = (await client.post(f"{API}/curated", json={"title": "mine", "opportunity_ids": [1]},
-                             headers=teacher_headers)).json()
-    assert (await client.delete(f"{API}/curated/{col['id']}", headers=t2)).status_code == 403
-    assert (await client.delete(f"{API}/curated/{col['id']}", headers=admin_headers)).status_code == 200
 
 
 # --- analytics ---
@@ -175,6 +88,19 @@ async def test_notifications_public_and_typed(client):
     assert res.status_code == 200
     notes = res.json()
     assert notes
-    assert {n["type"] for n in notes} <= {"deadline", "opportunity", "curation", "system"}
+    assert {n["type"] for n in notes} <= {"deadline", "opportunity", "request", "system"}
     assert len({n["id"] for n in notes}) == len(notes)  # unique ids
     assert "deadline" in {n["type"] for n in notes}  # seed has deadlines within 14 days
+
+
+async def test_admin_notified_of_waiting_requests(client, student_headers, admin_headers):
+    def requests(notes):
+        return [n for n in notes if n["type"] == "request"]
+
+    assert requests((await client.get(f"{API}/notifications", headers=admin_headers)).json()) == []
+    await client.post("/api/v1/auth/register", json={"email": "t9@x.com", "password": "pw123456",
+                                                      "full_name": "T9", "role": "teacher"})
+    notes = requests((await client.get(f"{API}/notifications", headers=admin_headers)).json())
+    assert len(notes) == 1 and notes[0]["read"] is False and "1 account request" in notes[0]["message"]
+    assert requests((await client.get(f"{API}/notifications", headers=student_headers)).json()) == []
+    assert requests((await client.get(f"{API}/notifications")).json()) == []

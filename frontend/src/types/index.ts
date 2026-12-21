@@ -1,7 +1,6 @@
 export type OpportunityCategory = 'job' | 'internship' | 'upskilling' | 'scholarship' | 'school_work';
 export type LocationType = 'local' | 'international';
 export type WorkFormat = 'on_site' | 'remote' | 'hybrid';
-export type ApplicationStatus = 'saved' | 'preparing' | 'applied' | 'interviewing' | 'offered' | 'rejected';
 export type UserRole = 'public' | 'student' | 'teacher' | 'staff' | 'admin';
 export type Language = 'en' | 'km';
 
@@ -39,6 +38,8 @@ export interface AuthResponse {
   user: User;
 }
 
+export type ReviewStatus = 'pending' | 'approved' | 'rejected';
+
 export interface Opportunity {
   id: number;
   title: string;
@@ -62,6 +63,10 @@ export interface Opportunity {
   source_name: string;
   is_verified: boolean;
   created_by?: number | null; // user id of the poster; null for crawled listings
+  // Teacher/staff posts wait for an admin; only 'approved' listings are shown to students and the public.
+  review_status?: ReviewStatus;
+  review_note?: string | null; // the admin's reason when rejected
+  reviewed_at?: string | null;
   is_bookmarked?: boolean;
   created_at: string;
   updated_at?: string;
@@ -77,18 +82,6 @@ export interface MatchDetails {
   field_match: 'strong' | 'related' | 'none' | null;
   education_match: 'meets' | 'close' | 'no' | null;
   tips: string[];
-}
-
-export interface ApplicationTrackerItem {
-  id: number;
-  user_id: number;
-  opportunity_id: number;
-  status: ApplicationStatus;
-  notes?: string;
-  applied_date?: string;
-  interview_date?: string;
-  updated_at: string;
-  opportunity?: Opportunity;
 }
 
 export type SourcePlatformType =
@@ -108,6 +101,10 @@ export interface ScraperSource {
   category: string;
   location_type: string;
   schedule_interval: string;
+  /** scheduled: the server crawls it every schedule_interval; manual: only the Retrieve button does. */
+  schedule_mode: 'scheduled' | 'manual';
+  /** When the scheduler runs it next (UTC); null for manual or paused sources. */
+  next_run_at: string | null;
   description?: string;
   last_run_at?: string;
   status: 'active' | 'paused' | 'error';
@@ -128,6 +125,7 @@ export interface ScraperSourceInput {
   category: string;
   location_type: string;
   schedule_interval: string;
+  schedule_mode: 'scheduled' | 'manual';
   parser: ScraperParser;
   detail_link_pattern: string | null;
   max_items: number;
@@ -165,6 +163,21 @@ export interface ScraperLog {
   new_items: number;
   duplicates: number;
   error_message?: string;
+  triggered_by?: 'scheduled' | 'manual';
+}
+
+/** GET /scrapers/schedule: whether this server runs scheduled sources by itself. */
+export interface ScheduleStatus {
+  enabled: boolean;
+  check_minutes: number;
+  last_check_at: string | null;
+}
+
+/** A teacher/staff post waiting for admin review, with who posted it. */
+export interface ReviewQueueItem extends Opportunity {
+  poster_name?: string | null;
+  poster_email?: string | null;
+  poster_role?: string | null;
 }
 
 export interface NotificationItem {
@@ -173,21 +186,15 @@ export interface NotificationItem {
   message: string;
   timestamp: string;
   read: boolean;
-  type: 'opportunity' | 'deadline' | 'curation' | 'system';
+  type: 'opportunity' | 'deadline' | 'request' | 'review' | 'system';
   opportunityId?: number;
 }
 
-export interface CuratedCollection {
-  id: number;
-  title: string;
-  author: string;
-  targetGroup: string;
-  description: string;
-  opportunityIds: number[];
-  createdAt: string;
-}
+/** Catalogue order: newest first (default), soonest open deadline first, or by title. */
+export type SortOrder = 'newest' | 'deadline' | 'title_asc' | 'title_desc';
 
 export interface FilterState {
+  sort?: SortOrder; // kept in the URL with the filters, but not counted as a filter
   searchQuery: string;
   category: OpportunityCategory | 'all';
   locationType: LocationType | 'all';
@@ -210,13 +217,12 @@ export interface StaffAnalyticsData {
   unique_viewers: number; // signed-in people
   searches_last_30_days: number;
   student_bookmarks: number;
-  applications_started: number;
   verified_postings: number;
   top_searches: { query: string; count: number; previous_count: number; change_pct: number | null }[];
   searches_without_results: { query: string; count: number }[];
   top_viewed: { id: number; title: string; organization: string; views: number }[];
   top_listing_skills: { skill: string; listings: number }[];
-  category_engagement: Record<OpportunityCategory, number>; // % of views + bookmarks + applications
+  category_engagement: Record<OpportunityCategory, number>; // % of views + bookmarks
   engagement_events: number;
 }
 

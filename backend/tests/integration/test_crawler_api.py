@@ -1,10 +1,12 @@
 """Sprint 5: the Run button does a real crawl (against a fake web here) and logs what happened."""
+import asyncio
 from datetime import datetime, timedelta
 
 import pytest
 
 from app.core.database import async_session_maker
-from app.models.scraper import ScraperSource, ScraperStatus
+from app.models.scraper import ScraperLog, ScraperSource, ScraperStatus
+from app.services.crawler import runner
 from app.services.crawler.scheduler import run_due_sources
 from tests.crawler_fakes import JOB_PAGE, LISTING_PAGE, RSS, FakeWeb, job_page
 
@@ -91,15 +93,16 @@ async def test_same_job_on_another_source_is_a_duplicate(client, admin_headers, 
     assert log["new_items"] == 0 and log["duplicates"] == 1
 
 
-async def test_manual_listing_is_never_overwritten_by_the_crawler(client, admin_headers, staff_headers, fake_web):
-    await client.post(OPP, headers=staff_headers, json={
+async def test_manual_listing_is_never_overwritten_by_the_crawler(client, admin_headers, fake_web):
+    # Posted by hand (an admin, so it is live without review and the catalogue search finds it).
+    await client.post(OPP, headers=admin_headers, json={
         "title": "Accountant", "organization": "Example Tech Co., Ltd", "category": "job",
-        "location_type": "local", "description": "Posted by staff"})
+        "location_type": "local", "description": "Posted by hand"})
     serve_jobs(fake_web)
     log = await run(client, admin_headers, (await add_source(client, admin_headers, JOB_SOURCE))["id"])
     assert log["duplicates"] == 1
     [acc] = await listing(client, "Accountant")
-    assert acc["description"] == "Posted by staff"
+    assert acc["description"] == "Posted by hand"
 
 
 async def test_unreachable_site_is_logged_as_an_error_and_recovers(client, admin_headers, fake_web):
@@ -171,3 +174,109 @@ async def test_scheduler_runs_only_due_active_sources(client, admin_headers, fak
     assert await run_due_sources(async_session_maker, fake_web) == 0  # just ran: not due again for 6 hours
     later = datetime.utcnow() + timedelta(hours=7)
     assert await run_due_sources(async_session_maker, fake_web, now=later) == 1
+
+
+# --- scheduled or manual retrieval (test plan: docs/testing/scheduled-retrieval-test-plan.md) ---
+async def only_these_sources(*ids):
+    """Pause the seeded sources so the scheduler sees only the ones a test adds."""
+    async with async_session_maker() as db:
+        await db.execute(ScraperSource.__table__.update().where(ScraperSource.id.notin_(ids)).values(status=ScraperStatus.PAUSED))
+        await db.commit()
+
+
+# SR-02
+async def test_scheduler_runs_only_scheduled_sources(client, admin_headers, fake_web):
+    serve_jobs(fake_web)
+    fake_web.add(FEED_SOURCE["target_url"], RSS, "application/rss+xml")
+    auto = await add_source(client, admin_headers, {**JOB_SOURCE, "schedule_mode": "scheduled", "schedule_interval": "Daily"})
+    manual = await add_source(client, admin_headers, {**FEED_SOURCE, "schedule_mode": "manual"})
+    await only_these_sources(auto["id"], manual["id"])
+
+    assert await run_due_sources(async_session_maker, fake_web) == 1
+    assert FEED_SOURCE["target_url"] not in fake_web.requested
+    logs = (await client.get(f"{API}/logs", headers=admin_headers)).json()
+    assert [(l["source_name"], l["triggered_by"]) for l in logs if l["source_name"] in (auto["name"], manual["name"])] == [
+        (auto["name"], "scheduled")
+    ]
+    # A day later the scheduled source is due again; the manual one still never runs.
+    assert await run_due_sources(async_session_maker, fake_web, now=datetime.utcnow() + timedelta(days=1, minutes=1)) == 1
+    assert FEED_SOURCE["target_url"] not in fake_web.requested
+
+
+# SR-03
+async def test_manual_run_is_logged_as_manual(client, admin_headers, fake_web):
+    fake_web.add(FEED_SOURCE["target_url"], RSS, "application/rss+xml")
+    src = await add_source(client, admin_headers, {**FEED_SOURCE, "schedule_mode": "manual"})
+    entry = await run(client, admin_headers, src["id"])
+    assert entry["status"] == "SUCCESS" and entry["triggered_by"] == "manual"
+
+
+# SR-04
+async def test_scheduled_source_needs_a_valid_interval(client, admin_headers):
+    bad = await client.post(f"{API}/sources", json={**FEED_SOURCE, "schedule_mode": "scheduled", "schedule_interval": "sometimes"},
+                            headers=admin_headers)
+    assert bad.status_code == 422 and "how often" in bad.json()["detail"]
+    assert (await client.post(f"{API}/sources", json={**FEED_SOURCE, "schedule_mode": "often"}, headers=admin_headers)).status_code == 422
+    src = await add_source(client, admin_headers, {**FEED_SOURCE, "schedule_mode": "manual", "schedule_interval": "Manual Only"})
+    assert src["schedule_mode"] == "manual" and src["next_run_at"] is None
+    # Switching it to scheduled without a readable interval is refused too.
+    res = await client.put(f"{API}/sources/{src['id']}", json={"schedule_mode": "scheduled"}, headers=admin_headers)
+    assert res.status_code == 422
+    res = await client.put(f"{API}/sources/{src['id']}", json={"schedule_mode": "scheduled", "schedule_interval": "Weekly"},
+                           headers=admin_headers)
+    assert res.status_code == 200 and res.json()["schedule_mode"] == "scheduled"
+
+
+# SR-05
+async def test_switching_mode_keeps_the_interval(client, admin_headers):
+    src = await add_source(client, admin_headers, {**FEED_SOURCE, "schedule_interval": "Every 12 hours"})
+    assert src["schedule_mode"] == "scheduled"  # the default for a new source
+    off = (await client.put(f"{API}/sources/{src['id']}", json={"schedule_mode": "manual"}, headers=admin_headers)).json()
+    assert off["schedule_interval"] == "Every 12 hours" and off["next_run_at"] is None
+    on = (await client.put(f"{API}/sources/{src['id']}", json={"schedule_mode": "scheduled"}, headers=admin_headers)).json()
+    assert on["schedule_interval"] == "Every 12 hours" and on["next_run_at"] is not None
+    # null leaves it as it is instead of failing on the NOT NULL column
+    same = await client.put(f"{API}/sources/{src['id']}", json={"schedule_mode": None}, headers=admin_headers)
+    assert same.status_code == 200 and same.json()["schedule_mode"] == "scheduled"
+
+
+# SR-06
+async def test_next_run_at(client, admin_headers):
+    src = await add_source(client, admin_headers, {**FEED_SOURCE, "schedule_interval": "Every 6 hours"})
+    before = datetime.utcnow()
+    assert datetime.fromisoformat(src["next_run_at"]) >= before - timedelta(seconds=5)  # never ran: due now
+    last = datetime.utcnow() - timedelta(hours=1)
+    async with async_session_maker() as db:
+        await db.execute(ScraperSource.__table__.update().where(ScraperSource.id == src["id"]).values(last_run_at=last))
+        await db.commit()
+    listed = {s["id"]: s for s in (await client.get(f"{API}/sources", headers=admin_headers)).json()}
+    assert datetime.fromisoformat(listed[src["id"]]["next_run_at"]) == last + timedelta(hours=6)
+    paused = (await client.put(f"{API}/sources/{src['id']}", json={"status": "paused"}, headers=admin_headers)).json()
+    assert paused["next_run_at"] is None
+
+
+# SR-07
+async def test_retrieve_while_running_is_refused(client, admin_headers, fake_web):
+    fake_web.add(FEED_SOURCE["target_url"], RSS, "application/rss+xml")
+    src = await add_source(client, admin_headers, FEED_SOURCE)
+    lock = runner._locks.setdefault(src["id"], asyncio.Lock())
+    await lock.acquire()  # as if the scheduler were crawling it right now
+    try:
+        res = await client.post(f"{API}/sources/{src['id']}/run", headers=admin_headers)
+        assert res.status_code == 409 and "already" in res.json()["detail"]
+    finally:
+        lock.release()
+    assert (await run(client, admin_headers, src["id"]))["status"] == "SUCCESS"
+    async with async_session_maker() as db:  # the refused click left no log behind
+        count = len((await db.execute(ScraperLog.__table__.select().where(ScraperLog.scraper_source_id == src["id"]))).all())
+    assert count == 1
+
+
+# SR-08
+async def test_schedule_status(client, admin_headers, staff_headers):
+    res = await client.get(f"{API}/schedule", headers=admin_headers)
+    assert res.status_code == 200
+    body = res.json()
+    assert body["enabled"] is False  # tests run with CRAWLER_OFFLINE, so the loop never starts
+    assert set(body) == {"enabled", "check_minutes", "last_check_at"}
+    assert (await client.get(f"{API}/schedule", headers=staff_headers)).status_code == 403

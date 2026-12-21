@@ -3,14 +3,15 @@
 import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { NotificationItem } from '@/types';
-import { Bell, Check, Sparkles, Clock, GraduationCap, Server } from 'lucide-react';
+import { Bell, Check, Sparkles, Clock, UserCheck, Server } from 'lucide-react';
 import { useLanguage } from '@/lib/i18n';
 
 // The server writes notification titles in English; in Khmer show a title for the notification type instead.
 const KM_TITLES: Record<NotificationItem['type'], string> = {
   deadline: 'ជិតផុតកំណត់ដាក់ពាក្យ',
   opportunity: 'ឱកាសថ្មីបានបង្ហោះ',
-  curation: 'គ្រូបានចែករំលែកកម្រងឱកាស',
+  request: 'សំណើគណនីកំពុងរង់ចាំ',
+  review: 'ការបង្ហោះកំពុងរង់ចាំការពិនិត្យ',
   system: 'ស្ថានភាពម៉ាស៊ីនប្រមូលទិន្នន័យ',
 };
 
@@ -40,8 +41,9 @@ export const NotificationDropdown: React.FC<NotificationDropdownProps> = ({
         return <Sparkles className="w-3.5 h-3.5 text-blue-600" />;
       case 'deadline':
         return <Clock className="w-3.5 h-3.5 text-amber-600" />;
-      case 'curation':
-        return <GraduationCap className="w-3.5 h-3.5 text-purple-600" />;
+      case 'review':
+      case 'request':
+        return <UserCheck className="w-3.5 h-3.5 text-purple-600" />;
       default:
         return <Server className="w-3.5 h-3.5 text-emerald-600" />;
     }

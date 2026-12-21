@@ -9,4 +9,4 @@ export type { TabItem } from './Tabs';
 export { EmptyState } from './EmptyState';
 export { Skeleton, CardSkeleton } from './Skeleton';
 export { Field, inputClasses, textareaClasses } from './Field';
-export { Sheet } from './Sheet';
+export { Modal } from './Modal';

@@ -14,12 +14,7 @@ interface OpportunityCardProps {
   opportunity: Opportunity;
   onSelect: (opp: Opportunity) => void;
   onToggleBookmark: (id: number) => void;
-  onTrack?: (opp: Opportunity) => void;
-  onApply?: (opp: Opportunity) => void;
-  isApplied?: boolean;
-  /** Already in My applications: Track becomes "Tracked". */
-  isTracked?: boolean;
-  /** Save / Track / Apply are for students and visitors (who get a sign-in prompt), not teachers or staff. */
+  /** Save is for students and visitors (who get a sign-in prompt), not teachers or staff. */
   showStudentActions?: boolean;
   language?: Language;
 }
@@ -36,10 +31,6 @@ export const OpportunityCard: React.FC<OpportunityCardProps> = ({
   opportunity,
   onSelect,
   onToggleBookmark,
-  onTrack,
-  onApply,
-  isApplied = false,
-  isTracked = false,
   showStudentActions = true,
   language = 'en',
 }) => {
@@ -134,38 +125,6 @@ export const OpportunityCard: React.FC<OpportunityCardProps> = ({
 
         {/* Actions */}
         <div className="mt-auto pt-4 flex flex-wrap items-center gap-2">
-          {showStudentActions &&
-            (isApplied ? (
-              <span className="h-8 px-3 rounded-lg bg-success-50 text-success-700 text-xs font-semibold inline-flex items-center gap-1">
-                <Check className="w-3.5 h-3.5" aria-hidden />
-                {t('Applied', 'បានដាក់ពាក្យ')}
-              </span>
-            ) : (
-              <button
-                type="button"
-                onClick={e => {
-                  e.stopPropagation();
-                  onApply?.(opportunity);
-                }}
-                className="h-8 px-3 rounded-lg bg-primary-600 hover:bg-primary-700 text-white text-xs font-semibold"
-              >
-                {t('Apply', 'ដាក់ពាក្យ')}
-              </button>
-            ))}
-          {showStudentActions && onTrack && (
-            <button
-              type="button"
-              onClick={e => {
-                e.stopPropagation();
-                onTrack(opportunity);
-              }}
-              disabled={isTracked}
-              className="h-8 px-3 rounded-lg text-xs font-semibold text-neutral-700 hover:bg-neutral-100 disabled:text-muted disabled:hover:bg-transparent"
-              title={t('Track in Pipeline', 'តាមដានក្នុងពាក្យសុំរបស់ខ្ញុំ')}
-            >
-              {isTracked ? t('Tracked', 'កំពុងតាមដាន') : t('Track', 'តាមដាន')}
-            </button>
-          )}
           <button
             type="button"
             onClick={() => onSelect(opportunity)}
@@ -179,8 +138,8 @@ export const OpportunityCard: React.FC<OpportunityCardProps> = ({
               type="button"
               onClick={handleShare}
               className="p-2 rounded-lg text-muted hover:text-ink hover:bg-neutral-100"
-              title={t('Copy Application Link', 'ចម្លងតំណដាក់ពាក្យ')}
-              aria-label={t('Copy Application Link', 'ចម្លងតំណដាក់ពាក្យ')}
+              title={t('Copy link', 'ចម្លងតំណ')}
+              aria-label={t('Copy link', 'ចម្លងតំណ')}
             >
               {copied ? <Check className="w-4 h-4 text-success-600" /> : <Share2 className="w-4 h-4" />}
             </button>

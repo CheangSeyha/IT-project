@@ -1,6 +1,6 @@
 from datetime import datetime, timedelta
 from typing import List, Optional
-from urllib.parse import urlparse
+from urllib.parse import urljoin, urlparse
 import re
 import asyncio
 import requests
@@ -9,14 +9,23 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select, func, update, or_
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import settings
 from app.core.database import get_db
 from app.api.v1.auth import require_role
 from app.models.user import User, UserRole
 from app.models.opportunity import Opportunity, OpportunityCategory, LocationType, WorkFormat
 from app.models.scraper import ScraperSource, ScraperLog, ScraperStatus
 from app.services.crawler import get_fetcher
-from app.services.crawler.fetcher import Fetcher
-from app.services.crawler.runner import run_source, validate_source_settings
+from app.services.crawler.fetcher import (
+    BlockedHost,
+    FetchError,
+    Fetcher,
+    MAX_REDIRECTS,
+    REDIRECT_STATUSES,
+    validate_public_http_url,
+)
+from app.services.crawler.runner import is_running, run_source, validate_source_settings
+from app.services.crawler.scheduler import STATE as SCHEDULER, next_run_at, parse_interval
 from app.schemas.scraper import (
     ScraperSourceUpdate,
     ScraperSourceCreate,
@@ -26,6 +35,7 @@ from app.schemas.scraper import (
     ManualRetrieveRequest,
     ManualRetrievedItem,
     ManualRetrieveResponse,
+    ScheduleStatus,
 )
 
 router = APIRouter()
@@ -90,16 +100,47 @@ def _infer_platform(url: str, fallback_type: str, fallback_platform: str) -> tup
 
 
 def _fetch_html_metadata(url: str) -> dict:
-    """Safely fetch page metadata with a short timeout; returns fallback dict on failure."""
+    """Safely fetch page metadata with a short timeout and SSRF redirect checks; returns fallback dict on failure."""
+    if settings.CRAWLER_OFFLINE:
+        return {"ok": False, "reason": "Network access is disabled (CRAWLER_OFFLINE is set)"}
     headers = {
         "User-Agent": "Mozilla/5.0 (compatible; OpportunityHubBot/1.0; +https://opphub.kh)",
         "Accept-Language": "en-US,en;q=0.9",
     }
+    max_bytes = 2_000_000
+    current_url = url
     try:
-        resp = requests.get(url, headers=headers, timeout=5, allow_redirects=True)
-        if resp.status_code >= 400 or not resp.text:
-            return {"ok": False, "reason": f"HTTP {resp.status_code}"}
-        soup = BeautifulSoup(resp.text, "html.parser")
+        resp = None
+        for _ in range(MAX_REDIRECTS + 1):
+            validate_public_http_url(current_url)
+            resp = requests.get(current_url, headers=headers, timeout=5, allow_redirects=False, stream=True)
+            if resp.status_code in REDIRECT_STATUSES:
+                location = resp.headers.get("Location")
+                resp.close()
+                if not location:
+                    return {"ok": False, "reason": f"HTTP {resp.status_code} without Location"}
+                current_url = urljoin(current_url, location)
+                continue
+            break
+        else:
+            return {"ok": False, "reason": "Too many redirects"}
+
+        try:
+            if resp.status_code >= 400:
+                return {"ok": False, "reason": f"HTTP {resp.status_code}"}
+            body = bytearray()
+            for chunk in resp.iter_content(64 * 1024):
+                body.extend(chunk)
+                if len(body) > max_bytes:
+                    break
+            encoding = resp.encoding or resp.apparent_encoding or "utf-8"
+            html = bytes(body).decode(encoding, errors="replace")
+        finally:
+            resp.close()
+
+        if not html:
+            return {"ok": False, "reason": "Empty response"}
+        soup = BeautifulSoup(html, "html.parser")
 
         def _meta(prop: str, attr: str = "property") -> Optional[str]:
             tag = soup.find("meta", attrs={attr: prop})
@@ -201,6 +242,31 @@ async def ensure_name_free(db: AsyncSession, name: str, source_id: int | None = 
         raise HTTPException(status_code=409, detail=f"A scraper source named '{name}' already exists")
 
 
+def check_schedule(mode: str, interval: str) -> None:
+    """A scheduled source needs a frequency the scheduler can read; a manual one keeps any text."""
+    if mode == "scheduled" and parse_interval(interval) is None:
+        raise HTTPException(
+            status_code=422,
+            detail="Choose how often to retrieve this source, e.g. 'Every 6 hours', 'Daily' or 'Weekly'",
+        )
+
+
+def source_response(src: ScraperSource, now: datetime, runs: int = 0, ok: int = 0) -> ScraperSourceResponse:
+    resp = ScraperSourceResponse.model_validate(src)
+    resp.next_run_at = next_run_at(src, now)
+    resp.runs = runs
+    resp.success_rate = round(100 * ok / runs, 1) if runs else None
+    return resp
+
+
+@router.get("/schedule", response_model=ScheduleStatus)
+async def get_schedule_status(current_user: User = Depends(require_role([UserRole.ADMIN]))):
+    """Whether this server runs scheduled sources by itself. If not, only Retrieve runs them."""
+    return ScheduleStatus(
+        enabled=SCHEDULER.enabled, check_minutes=SCHEDULER.check_minutes, last_check_at=SCHEDULER.last_check_at
+    )
+
+
 @router.get("/sources", response_model=List[ScraperSourceResponse])
 async def list_scraper_sources(
     category: Optional[str] = None,
@@ -227,13 +293,8 @@ async def list_scraper_sources(
         .where(ScraperLog.status == "SUCCESS")
         .group_by(ScraperLog.scraper_source_id)
     )).all())
-    out = []
-    for src in sources:
-        resp = ScraperSourceResponse.model_validate(src)
-        resp.runs = runs.get(src.id, 0)
-        resp.success_rate = round(100 * ok.get(src.id, 0) / resp.runs, 1) if resp.runs else None
-        out.append(resp)
-    return out
+    now = datetime.utcnow()
+    return [source_response(src, now, runs.get(src.id, 0), ok.get(src.id, 0)) for src in sources]
 
 
 @router.post("/sources", response_model=ScraperSourceResponse)
@@ -246,6 +307,7 @@ async def create_scraper_source(
         validate_source_settings(source_in.target_url, source_in.parser, source_in.detail_link_pattern, source_in.max_items)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc))
+    check_schedule(source_in.schedule_mode, source_in.schedule_interval)
     await ensure_name_free(db, source_in.name)
     source = ScraperSource(
         name=source_in.name,
@@ -256,6 +318,7 @@ async def create_scraper_source(
         category=source_in.category,
         location_type=source_in.location_type,
         schedule_interval=source_in.schedule_interval,
+        schedule_mode=source_in.schedule_mode,
         parser=source_in.parser,
         detail_link_pattern=source_in.detail_link_pattern or None,
         max_items=source_in.max_items,
@@ -265,7 +328,7 @@ async def create_scraper_source(
     db.add(source)
     await db.commit()
     await db.refresh(source)
-    return source
+    return source_response(source, datetime.utcnow())
 
 
 @router.put("/sources/{source_id}", response_model=ScraperSourceResponse)
@@ -284,6 +347,11 @@ async def update_scraper_source(
         validate_source_settings(merged["target_url"], merged["parser"], merged["detail_link_pattern"], merged["max_items"])
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc))
+    if changes.get("schedule_mode") is None:
+        changes.pop("schedule_mode", None)  # null means "leave it" (the column is NOT NULL)
+    if changes.get("schedule_interval") is None:
+        changes.pop("schedule_interval", None)
+    check_schedule(changes.get("schedule_mode", source.schedule_mode), changes.get("schedule_interval", source.schedule_interval))
     if "name" in changes:
         await ensure_name_free(db, changes["name"], source.id)
     if "detail_link_pattern" in changes:
@@ -292,7 +360,7 @@ async def update_scraper_source(
         setattr(source, key, value)
     await db.commit()
     await db.refresh(source)
-    return source
+    return source_response(source, datetime.utcnow())
 
 
 @router.delete("/sources/{source_id}")
@@ -321,7 +389,14 @@ async def retrieve_source_manually(
     current_user: User = Depends(require_role([UserRole.ADMIN])),
 ):
     """Manually retrieve an opportunity from a social media link, job platform, or portal URL."""
-    meta = await asyncio.to_thread(_fetch_html_metadata, req.target_url)
+    try:
+        await asyncio.to_thread(validate_public_http_url, req.target_url)
+    except (ValueError, BlockedHost) as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    except FetchError as exc:
+        meta = {"ok": False, "reason": str(exc)}
+    else:
+        meta = await asyncio.to_thread(_fetch_html_metadata, req.target_url)
     extracted = _build_extracted_item(req, meta)
     fetch_status = "live_extracted" if meta.get("ok") else "metadata_fallback"
     existing = await _check_duplicate(db, extracted.title, extracted.source_url)
@@ -399,6 +474,9 @@ async def trigger_scraper(
     source = res.scalars().first()
     if not source:
         raise HTTPException(status_code=404, detail="Scraper source not found")
+    if is_running(source.id):
+        # A scheduled run is crawling it now; a second crawl would only hit the site twice.
+        raise HTTPException(status_code=409, detail="This source is already being retrieved. Try again in a minute.")
     return await run_source(db, source, fetcher)
 
 

@@ -36,6 +36,8 @@ import {
   GraduationCap,
   Briefcase,
   Building2,
+  UserCheck,
+  ClipboardCheck,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
@@ -46,6 +48,8 @@ import {
   User,
   UserRole,
   ScraperSourceInput,
+  ScheduleStatus,
+  ReviewQueueItem,
 } from '@/types';
 import {
   getStoredUser,
@@ -56,11 +60,16 @@ import {
   fetchNotifications,
   fetchAdminUsers,
   updateUserRole,
+  fetchRoleRequests,
+  RoleRequestDecision,
+  fetchPostReviewQueue,
+  PostReviewDecision,
   adminDeleteUser,
   createScraperSource,
   updateScraperSource,
   deleteScraperSource,
   triggerScraperSource,
+  fetchScheduleStatus,
   updateOpportunity,
   deleteOpportunity,
 } from '@/services/api';
@@ -71,13 +80,26 @@ import { ManualRetrieveModal } from '@/components/ManualRetrieveModal';
 import { AdminAddUserModal } from '@/components/AdminAddUserModal';
 import { NotificationDropdown } from '@/components/NotificationDropdown';
 import { StaffAnalyticsView } from '@/components/StaffAnalyticsView';
+import { AdminRoleRequests } from '@/components/AdminRoleRequests';
+import { AdminPostReviews } from '@/components/AdminPostReviews';
+import { SourceScheduleControl } from '@/components/SourceScheduleControl';
+import type { ScheduleMode } from '@/lib/schedule';
 
-type AdminTab = 'overview' | 'data' | 'sources' | 'users' | 'analytics' | 'logs';
+type AdminTab = 'overview' | 'reviews' | 'requests' | 'data' | 'sources' | 'users' | 'analytics' | 'logs';
+const ADMIN_TABS: AdminTab[] = ['overview', 'reviews', 'requests', 'data', 'sources', 'users', 'analytics', 'logs'];
 
 const TAB_META: Record<AdminTab, { title: string; subtitle: string }> = {
   overview: {
     title: 'System Health & Crawl Metrics',
     subtitle: 'Centralized snapshot of opportunities, multi-platform sources, and ecosystem users',
+  },
+  reviews: {
+    title: 'Post Reviews',
+    subtitle: 'Posts from teachers and career staff. Students and the public only see them after you approve; a rejection needs a reason.',
+  },
+  requests: {
+    title: 'Account Requests',
+    subtitle: 'People who signed up as teacher or career staff. They stay students until you approve; both answers are emailed to them.',
   },
   data: {
     title: 'Centralized Opportunity Data',
@@ -93,7 +115,7 @@ const TAB_META: Record<AdminTab, { title: string; subtitle: string }> = {
   },
   analytics: {
     title: 'Engagement & Search Intelligence',
-    subtitle: 'Live metrics across student searches, bookmarks, and application starts',
+    subtitle: 'Live metrics across student searches and bookmarks',
   },
   logs: {
     title: 'Ingestion & Retrieval Audit Logs',
@@ -128,8 +150,13 @@ function AdminPortal() {
   const [activeTab, setActiveTab] = useState<AdminTab>('overview');
   const [sources, setSources] = useState<ScraperSource[]>([]);
   const [logs, setLogs] = useState<ScraperLog[]>([]);
+  const [scheduleStatus, setScheduleStatus] = useState<ScheduleStatus | null>(null);
   const [opportunities, setOpportunities] = useState<Opportunity[]>([]);
   const [usersList, setUsersList] = useState<User[]>([]);
+  const [roleRequests, setRoleRequests] = useState<User[] | null>(null);
+  const [requestsError, setRequestsError] = useState<string | null>(null);
+  const [postReviews, setPostReviews] = useState<ReviewQueueItem[] | null>(null);
+  const [reviewsError, setReviewsError] = useState<string | null>(null);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
 
   const [runningId, setRunningId] = useState<number | null>(null);
@@ -161,19 +188,34 @@ function AdminPortal() {
   const loadData = async () => {
     setLoadingData(true);
     try {
-      const [srcs, lgs, opps, notifs, usrs] = await Promise.allSettled([
+      const [srcs, lgs, opps, notifs, usrs, reqs, revs] = await Promise.allSettled([
         fetchScraperSources(),
         fetchScraperLogs(),
         fetchOpportunities(),
         fetchNotifications(),
         fetchAdminUsers(),
+        fetchRoleRequests(),
+        fetchPostReviewQueue(),
       ]);
+      fetchScheduleStatus().then(setScheduleStatus).catch(() => setScheduleStatus(null));
 
       if (srcs.status === 'fulfilled') setSources(srcs.value);
       if (lgs.status === 'fulfilled') setLogs(lgs.value);
       if (opps.status === 'fulfilled') setOpportunities(opps.value.items || []);
       if (notifs.status === 'fulfilled') setNotifications(notifs.value);
       if (usrs.status === 'fulfilled') setUsersList(usrs.value);
+      if (reqs.status === 'fulfilled') {
+        setRoleRequests(reqs.value);
+        setRequestsError(null);
+      } else {
+        setRequestsError(reqs.reason instanceof Error ? reqs.reason.message : 'Failed to load account requests');
+      }
+      if (revs.status === 'fulfilled') {
+        setPostReviews(revs.value);
+        setReviewsError(null);
+      } else {
+        setReviewsError(revs.reason instanceof Error ? revs.reason.message : 'Failed to load posts waiting for review');
+      }
     } catch (e) {
       console.error('Failed to load admin data', e);
     } finally {
@@ -185,6 +227,9 @@ function AdminPortal() {
     const user = getStoredUser();
     setCurrentUser(user);
     setAuthChecked(true);
+    // /admin?tab=requests opens a tab directly (used by links and notifications).
+    const wanted = new URLSearchParams(window.location.search).get('tab') as AdminTab | null;
+    if (wanted && ADMIN_TABS.includes(wanted)) setActiveTab(wanted);
     if (user && user.role === 'admin') {
       loadData();
     }
@@ -201,9 +246,36 @@ function AdminPortal() {
     try {
       const updated = await updateUserRole(userId, newRole);
       setUsersList((prev) => prev.map((u) => (u.id === userId ? updated : u)));
+      // Any role change also settles a pending request on the server.
+      setRoleRequests((prev) => prev?.filter((u) => u.id !== userId) ?? prev);
       toast.success(`Role updated to ${newRole.toUpperCase()}`);
     } catch (err) {
       toast.error(err instanceof Error && err.message ? err.message : 'Failed to update user role');
+    }
+  };
+
+  const handleRoleRequestDecided = (userId: number, decision: RoleRequestDecision) => {
+    setRoleRequests((prev) => prev?.filter((u) => u.id !== userId) ?? prev);
+    setUsersList((prev) =>
+      prev.map((u) =>
+        u.id === userId
+          ? { ...u, role: decision === 'approve' && u.requested_role ? u.requested_role : u.role, requested_role: null }
+          : u
+      )
+    );
+    setNotifications((prev) => prev.filter((n) => n.type !== 'request'));
+  };
+
+  const handlePostReviewed = async (id: number, decision: PostReviewDecision) => {
+    setPostReviews((prev) => prev?.filter((p) => p.id !== id) ?? prev);
+    setNotifications((prev) => prev.filter((n) => n.type !== 'review'));
+    if (decision === 'approve') {
+      // The approved post is now part of the catalogue: refresh the data tab and counts.
+      try {
+        setOpportunities((await fetchOpportunities()).items || []);
+      } catch {
+        /* the Refresh button can load it later */
+      }
     }
   };
 
@@ -215,6 +287,7 @@ function AdminPortal() {
     try {
       await adminDeleteUser(user.id);
       setUsersList((prev) => prev.filter((u) => u.id !== user.id));
+      setRoleRequests((prev) => prev?.filter((u) => u.id !== user.id) ?? prev);
       toast.success(`Removed user ${user.full_name}`);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Failed to delete user');
@@ -233,8 +306,8 @@ function AdminPortal() {
       toast.success('Manual Source Retrieval Complete', {
         description: `Found ${newLog.items_found} item • ${newLog.new_items} new centralized • ${newLog.duplicates} duplicate skipped.`,
       });
-    } catch {
-      toast.error('Failed to retrieve from source');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Failed to retrieve from source');
     } finally {
       setRunningId(null);
     }
@@ -269,6 +342,25 @@ function AdminPortal() {
       toast.success(`${src.name} ${nextStatus === 'active' ? 'activated' : 'paused'}`);
     } catch {
       toast.error('Failed to update source status');
+    }
+  };
+
+  // Scheduled or manual retrieval (docs/testing/scheduled-retrieval-test-plan.md).
+  const handleScheduleChange = async (
+    src: ScraperSource,
+    change: { schedule_mode: ScheduleMode; schedule_interval?: string }
+  ) => {
+    try {
+      const updated = await updateScraperSource(src.id, change);
+      setSources((prev) => prev.map((s) => (s.id === src.id ? updated : s)));
+      toast.success(
+        change.schedule_mode === 'manual'
+          ? `${src.name}: retrieved only when you click Retrieve`
+          : `${src.name}: retrieved automatically (${(change.schedule_interval ?? src.schedule_interval).toLowerCase()})`
+      );
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Failed to change the schedule');
+      throw err;
     }
   };
 
@@ -376,6 +468,8 @@ function AdminPortal() {
 
   const navItems: { id: AdminTab; label: string; icon: React.ComponentType<{ className?: string }>; badge?: number }[] = [
     { id: 'overview', label: 'Overview & KPIs', icon: LayoutDashboard },
+    { id: 'reviews', label: 'Post Reviews', icon: ClipboardCheck, badge: postReviews?.length || undefined },
+    { id: 'requests', label: 'Account Requests', icon: UserCheck, badge: roleRequests?.length || undefined },
     { id: 'data', label: 'Centralized Data', icon: Database, badge: opportunities.length },
     { id: 'sources', label: 'Sources & Retrieval', icon: Radar, badge: sources.length },
     { id: 'users', label: 'User Roles & RBAC', icon: Users, badge: usersList.length },
@@ -637,9 +731,9 @@ function AdminPortal() {
                 onMarkAllAsRead={() =>
                   setNotifications((prev) => prev.map((n) => ({ ...n, read: true })))
                 }
-                onSelectNotification={() => {
+                onSelectNotification={(item) => {
                   setShowNotifications(false);
-                  setActiveTab('logs');
+                  setActiveTab(item.type === 'request' ? 'requests' : item.type === 'review' ? 'reviews' : 'logs');
                 }}
               />
             </div>
@@ -687,6 +781,52 @@ function AdminPortal() {
           {/* TAB 1: OVERVIEW */}
           {activeTab === 'overview' && (
             <div className="space-y-6">
+              {postReviews && postReviews.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('reviews')}
+                  className="w-full p-4 rounded-2xl bg-amber-50 border border-amber-200 text-left flex items-center justify-between gap-3 hover:border-amber-400 transition-colors"
+                >
+                  <span className="flex items-center space-x-3">
+                    <span className="w-9 h-9 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0">
+                      <ClipboardCheck className="w-4 h-4" />
+                    </span>
+                    <span>
+                      <span className="block text-sm font-bold text-slate-900">
+                        {postReviews.length} post{postReviews.length === 1 ? '' : 's'} waiting for review
+                      </span>
+                      <span className="block text-xs text-slate-600">
+                        Students can&apos;t see these teacher and staff posts until you approve them.
+                      </span>
+                    </span>
+                  </span>
+                  <span className="text-xs font-bold text-amber-800 shrink-0">Review →</span>
+                </button>
+              )}
+
+              {roleRequests && roleRequests.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('requests')}
+                  className="w-full p-4 rounded-2xl bg-purple-50 border border-purple-200 text-left flex items-center justify-between gap-3 hover:border-purple-400 transition-colors"
+                >
+                  <span className="flex items-center space-x-3">
+                    <span className="w-9 h-9 rounded-xl bg-purple-600 text-white flex items-center justify-center shrink-0">
+                      <UserCheck className="w-4 h-4" />
+                    </span>
+                    <span>
+                      <span className="block text-sm font-bold text-slate-900">
+                        {roleRequests.length} account request{roleRequests.length === 1 ? '' : 's'} waiting
+                      </span>
+                      <span className="block text-xs text-slate-600">
+                        Teachers and career staff can&apos;t post until you approve them.
+                      </span>
+                    </span>
+                  </span>
+                  <span className="text-xs font-bold text-purple-700 shrink-0">Review →</span>
+                </button>
+              )}
+
               {/* Top KPI Cards */}
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
                 <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-2xs">
@@ -699,7 +839,7 @@ function AdminPortal() {
                   </span>
                   <span className="text-[11px] text-emerald-600 font-semibold mt-1 block">
                     {opportunities.filter((o) => o.is_verified).length} Verified •{' '}
-                    {opportunities.filter((o) => !o.is_verified).length} Pending Review
+                    {opportunities.filter((o) => !o.is_verified).length} Unverified
                   </span>
                 </div>
 
@@ -849,6 +989,26 @@ function AdminPortal() {
             </div>
           )}
 
+          {/* POST REVIEWS (teacher/staff posts waiting for approval) */}
+          {activeTab === 'reviews' && (
+            <AdminPostReviews
+              posts={postReviews}
+              error={reviewsError}
+              onRetry={loadData}
+              onReviewed={handlePostReviewed}
+            />
+          )}
+
+          {/* ACCOUNT REQUESTS (teacher/staff sign-ups waiting for approval) */}
+          {activeTab === 'requests' && (
+            <AdminRoleRequests
+              requests={roleRequests}
+              error={requestsError}
+              onRetry={loadData}
+              onDecided={handleRoleRequestDecided}
+            />
+          )}
+
           {/* TAB 2: CENTRALIZED DATA (ADD DATA + CATEGORY FILTERS + MODERATION) */}
           {activeTab === 'data' && (
             <div className="space-y-4">
@@ -886,7 +1046,7 @@ function AdminPortal() {
                     >
                       <option value="all">All Statuses</option>
                       <option value="verified">Verified Only</option>
-                      <option value="pending">Pending Review</option>
+                      <option value="pending">Unverified</option>
                     </select>
 
                     <button
@@ -945,7 +1105,7 @@ function AdminPortal() {
                           </span>
                         ) : (
                           <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-amber-50 text-amber-700">
-                            Pending Review
+                            Unverified
                           </span>
                         )}
                         <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-slate-100 text-slate-600">
@@ -1010,6 +1170,13 @@ function AdminPortal() {
           {/* TAB 3: CENTRALIZED SOURCES & MANUAL RETRIEVAL */}
           {activeTab === 'sources' && (
             <div className="space-y-4">
+              {scheduleStatus && !scheduleStatus.enabled && (
+                <div role="status" className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
+                  <strong>Automatic retrieval is off on this server.</strong> Sources set to a schedule only run when you
+                  click Retrieve. Set <code>CRAWLER_SCHEDULE_ENABLED=true</code> (and leave <code>CRAWLER_OFFLINE</code> unset)
+                  on one backend to turn it on.
+                </div>
+              )}
               {/* Manual Retrieval Callout Banner */}
               <div className="p-4 sm:p-5 rounded-2xl bg-indigo-600 text-white flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 shadow-md">
                 <div className="space-y-1">
@@ -1100,13 +1267,14 @@ function AdminPortal() {
               {/* Sources Table */}
               <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs overflow-hidden">
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[720px] text-left text-xs text-slate-700">
+                  <table className="w-full min-w-[860px] text-left text-xs text-slate-700">
                     <thead className="bg-slate-50 text-slate-500 font-bold border-b border-slate-100">
                       <tr>
                         <th className="py-3 px-4">Source & Platform</th>
                         <th className="py-3 px-4">Type</th>
                         <th className="py-3 px-4">Category</th>
                         <th className="py-3 px-4">Scope</th>
+                        <th className="py-3 px-4">Schedule</th>
                         <th className="py-3 px-4">Status / Total</th>
                         <th className="py-3 px-4 text-right">Actions</th>
                       </tr>
@@ -1160,6 +1328,13 @@ function AdminPortal() {
                                 )}
                                 <span>{source.location_type === 'local' ? 'Local' : 'Overseas'}</span>
                               </span>
+                            </td>
+                            <td className="py-3.5 px-4">
+                              <SourceScheduleControl
+                                source={source}
+                                schedulerOn={scheduleStatus?.enabled ?? true}
+                                onChange={(change) => handleScheduleChange(source, change)}
+                              />
                             </td>
                             <td className="py-3.5 px-4">
                               <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
@@ -1222,7 +1397,7 @@ function AdminPortal() {
 
                       {filteredSources.length === 0 && (
                         <tr>
-                          <td colSpan={6} className="p-8 text-center text-slate-400">
+                          <td colSpan={7} className="p-8 text-center text-slate-400">
                             No sources match the selected category or platform filter.
                           </td>
                         </tr>
@@ -1348,6 +1523,15 @@ function AdminPortal() {
                             >
                               {user.role}
                             </span>
+                            {user.requested_role && (
+                              <button
+                                type="button"
+                                onClick={() => setActiveTab('requests')}
+                                className="block mt-1 text-[11px] font-semibold text-purple-700 hover:underline"
+                              >
+                                Wants {user.requested_role} →
+                              </button>
+                            )}
                           </td>
                           <td className="p-4 text-slate-500">
                             {user.created_at ? new Date(user.created_at).toLocaleDateString() : '—'}
@@ -1429,6 +1613,13 @@ function AdminPortal() {
                       <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
                       <div>
                         <span className="font-bold text-slate-900">{log.source_name}</span>
+                        <span
+                          className={`ml-2 px-1.5 py-0.5 rounded-md text-[10px] font-bold ${
+                            log.triggered_by === 'scheduled' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'
+                          }`}
+                        >
+                          {log.triggered_by === 'scheduled' ? 'Scheduled' : 'Manual'}
+                        </span>
                         <span className="text-slate-400 block text-[11px]">
                           {new Date(log.started_at).toLocaleString()}
                         </span>

@@ -12,7 +12,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.opportunity import Opportunity
-from app.models.scraper import ScraperLog, ScraperSource, ScraperStatus
+from app.models.scraper import RunTrigger, ScraperLog, ScraperSource, ScraperStatus
 from app.services.crawler.fetcher import Fetcher, FetchError
 from app.services.crawler.normalize import Listing, SourceConfig, dedupe_key, from_feed_item, from_job_posting
 from app.services.crawler.parsers import extract_job_postings, extract_links, looks_like_feed, parse_feed
@@ -116,13 +116,23 @@ async def save_listings(db: AsyncSession, source: SourceConfig, listings: list[L
 _locks: dict[int, asyncio.Lock] = {}
 
 
-async def run_source(db: AsyncSession, source: ScraperSource, fetcher: Fetcher) -> ScraperLog:
+def is_running(source_id: int) -> bool:
+    """A crawl of this source is in progress in this process (scheduled or manual)."""
+    lock = _locks.get(source_id)
+    return lock is not None and lock.locked()
+
+
+async def run_source(
+    db: AsyncSession, source: ScraperSource, fetcher: Fetcher, triggered_by: RunTrigger = RunTrigger.MANUAL
+) -> ScraperLog:
     """Crawl one source now and record the outcome. One run per source at a time."""
     lock = _locks.setdefault(source.id, asyncio.Lock())
     async with lock:
         cfg = config_of(source)
         started = datetime.utcnow()
-        entry = ScraperLog(source_name=source.name, scraper_source_id=source.id, started_at=started)
+        entry = ScraperLog(
+            source_name=source.name, scraper_source_id=source.id, started_at=started, triggered_by=triggered_by.value
+        )
         try:
             result = await asyncio.to_thread(crawl, cfg, fetcher)
             new, duplicates = await save_listings(db, cfg, result.listings)
@@ -153,7 +163,8 @@ async def run_source(db: AsyncSession, source: ScraperSource, fetcher: Fetcher) 
             await db.rollback()
             await db.refresh(source)
             entry = ScraperLog(
-                source_name=source.name, started_at=started, finished_at=datetime.utcnow(), status="ERROR",
+                source_name=source.name, scraper_source_id=source.id, started_at=started, finished_at=datetime.utcnow(),
+                status="ERROR", triggered_by=triggered_by.value,
                 error_message="Another crawl saved the same listings at the same time; nothing was saved. Run again.",
             )
             source.last_run_at = entry.finished_at

@@ -3,7 +3,7 @@ import pytest
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
-from app.models import ApplicationTracker, Bookmark, Opportunity, OpportunityView, User
+from app.models import Bookmark, Opportunity, OpportunityView, User
 from app.models.opportunity import LocationType, OpportunityCategory
 from app.services.crawler.normalize import Listing, SourceConfig
 from app.services.crawler.runner import save_listings
@@ -47,15 +47,14 @@ async def test_anonymous_repeat_views_count_once(client, db_session):
 
 
 # --- foreign keys on SQLite ---
-async def test_deleting_a_listing_removes_its_bookmarks_and_trackers(client, admin_headers, student_headers, db_session):
+async def test_deleting_a_listing_removes_its_bookmarks_and_views(client, admin_headers, student_headers, db_session):
     oid = await first_id(client)
     await client.post(f"{API}/tracking/bookmarks/{oid}", headers=student_headers)
-    await client.post(f"{API}/tracking/applications", json={"opportunity_id": oid}, headers=student_headers)
     await client.post(f"{OPP}/{oid}/view")
 
     assert (await client.delete(f"{OPP}/{oid}", headers=admin_headers)).status_code == 200
 
-    for model in (Bookmark, ApplicationTracker, OpportunityView):
+    for model in (Bookmark, OpportunityView):
         left = (await db_session.execute(select(func.count()).select_from(model).where(model.opportunity_id == oid))).scalar_one()
         assert left == 0, model.__name__
 
@@ -67,15 +66,6 @@ async def test_foreign_keys_are_enforced(db_session):
 
 
 # --- unique rules ---
-async def test_tracker_is_unique_per_user_and_listing(client, db_session):
-    user = (await db_session.execute(select(User).where(User.email == STUDENT))).scalars().one()
-    oid = await first_id(client)
-    db_session.add_all([ApplicationTracker(user_id=user.id, opportunity_id=oid),
-                        ApplicationTracker(user_id=user.id, opportunity_id=oid)])
-    with pytest.raises(IntegrityError):
-        await db_session.commit()
-
-
 def _listing(url: str, title: str = "Unique Test Job") -> Listing:
     return Listing(title=title, organization="Org", category=OpportunityCategory.JOB, location_type=LocationType.LOCAL,
                    source_url=url, source_name="Test Source", description="d")

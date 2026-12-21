@@ -64,7 +64,7 @@ export const AuthPromptModal: React.FC<AuthPromptModalProps> = ({
 
             <h3 className="text-lg font-black tracking-tight">Sign In to Continue</h3>
             <p className="text-xs text-blue-100 mt-1 leading-relaxed">
-              Sign in or create a free <span className="font-bold underline">Student</span> account to apply for opportunities, save bookmarks, and track your application progress.
+              Sign in or create a free <span className="font-bold underline">Student</span> account to save opportunities and see how well they match your profile.
             </p>
           </div>
 
@@ -100,7 +100,7 @@ export const AuthPromptModal: React.FC<AuthPromptModalProps> = ({
                 </div>
                 <div className="text-left">
                   <p className="font-extrabold leading-tight">Sign In to Your Account</p>
-                  <p className="text-[10px] text-blue-100 font-normal">Access your profile & tracker</p>
+                  <p className="text-[10px] text-blue-100 font-normal">Access your profile & saved listings</p>
                 </div>
               </div>
               <ArrowRight className="w-4 h-4 text-blue-200 group-hover:translate-x-1 transition-transform" />

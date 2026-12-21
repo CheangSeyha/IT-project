@@ -6,7 +6,7 @@ from typing import Optional, List
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile, status, Query
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from jose import JWTError, jwt
-from sqlalchemy import select, or_, func
+from sqlalchemy import select, or_, func, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
@@ -24,6 +24,7 @@ from app.core.rate_limit import (
 )
 from app.models.user import User, UserRole, AlertSettings
 from app.services import cv_skills, email_verification
+from app.services import email as email_service
 from app.services.matching import _skills
 from app.schemas.user import (
     CvUploadResponse,
@@ -36,6 +37,7 @@ from app.schemas.user import (
     Token,
     UserProfileUpdate,
     UserRoleUpdate,
+    RoleRequestDecision,
     AdminUserCreate,
     AlertSettingsUpdate,
 )
@@ -61,13 +63,14 @@ async def get_current_user(
         return None
     try:
         payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
-        user_id: str = payload.get("sub")
-        if user_id is None:
+        raw_sub = payload.get("sub")
+        if raw_sub is None or isinstance(raw_sub, bool):
             return None
-    except JWTError:
+        user_id = int(raw_sub)
+    except (JWTError, ValueError, TypeError):
         return None
         
-    res = await db.execute(select(User).where(User.id == int(user_id)))
+    res = await db.execute(select(User).where(User.id == user_id))
     return res.scalars().first()
 
 
@@ -112,15 +115,16 @@ def _too_many(window: SlidingWindow, key, detail: str) -> None:
 async def register(user_in: UserCreate, request: Request, db: AsyncSession = Depends(get_db)):
     ip = client_ip(request)
     _too_many(REGISTER_PER_IP, ip, "Too many sign-ups from this network. Please try again later.")
-    # Check if user already exists
-    res = await db.execute(select(User).where(User.email == user_in.email))
+    email = user_in.email.strip().lower()
+    # Check if user already exists (case-insensitive)
+    res = await db.execute(select(User).where(func.lower(User.email) == email))
     if res.scalars().first():
         raise HTTPException(status_code=400, detail="Email already registered")
         
     # Teacher/staff can post verified listings, so those start as student until an admin approves.
     # Admin is never granted (or requested) through sign-up.
     new_user = User(
-        email=user_in.email,
+        email=email,
         hashed_password=get_password_hash(user_in.password),
         full_name=user_in.full_name,
         role=user_in.role if user_in.role in SELF_SERVICE_ROLES else UserRole.STUDENT,
@@ -182,7 +186,8 @@ async def login(
     db: AsyncSession = Depends(get_db),
 ):
     ip = client_ip(request)
-    account_key = (ip, form_data.username.strip().lower())
+    email = form_data.username.strip().lower()
+    account_key = (ip, email)
     for window, key in ((LOGIN_FAILURES_PER_ACCOUNT, account_key), (LOGIN_FAILURES_PER_IP, ip)):
         if window.blocked(key):
             raise HTTPException(
@@ -191,7 +196,7 @@ async def login(
                 headers={"Retry-After": str(window.retry_after(key))},
             )
 
-    res = await db.execute(select(User).where(User.email == form_data.username))
+    res = await db.execute(select(User).where(func.lower(User.email) == email))
     user = res.scalars().first()
     if not user or not verify_password(form_data.password, user.hashed_password):
         LOGIN_FAILURES_PER_ACCOUNT.hit(account_key)
@@ -309,18 +314,75 @@ async def update_user_role(
     return user
 
 
+def _role_decision_email(user: User, role: str, approved: bool) -> tuple[str, str]:
+    name = "career staff" if role == UserRole.STAFF.value else role
+    if approved:
+        subject = "OpportunityHub: your account request was approved"
+        body = (f"Hello {user.full_name},\n\nAn admin approved your request for a {name} account. "
+                f"Sign in again to use it: {settings.FRONTEND_URL}/login\n")
+    else:
+        subject = "OpportunityHub: your account request was not approved"
+        body = (f"Hello {user.full_name},\n\nAn admin did not approve your request for a {name} account. "
+                "You can keep using OpportunityHub as a student. If you think this is a mistake, "
+                "contact your school's OpportunityHub admin.\n")
+    return subject, body
+
+
+@router.post("/users/{user_id}/role-request", response_model=UserResponse)
+async def decide_role_request(
+    user_id: int,
+    body: RoleRequestDecision,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_role([UserRole.ADMIN])),
+):
+    """Approve or decline a teacher/staff request made at sign-up. Each request is decided once."""
+    user = await db.get(User, user_id)
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    requested = user.requested_role
+    if requested is None:
+        raise HTTPException(status_code=409, detail="This user has no pending role request")
+    approve = body.decision == "approve"
+    if approve and user.email_verified_at is None:
+        raise HTTPException(status_code=400, detail="This user has not verified their email yet")
+
+    values = {"requested_role": None}
+    if approve:
+        values["role"] = UserRole(requested)
+    # Only settles the request if nobody decided it in the meantime (two admins, double click).
+    res = await db.execute(
+        update(User).where(User.id == user_id, User.requested_role == requested).values(**values)
+    )
+    if res.rowcount != 1:
+        await db.rollback()
+        raise HTTPException(status_code=409, detail="This user has no pending role request")
+    await db.commit()
+    await db.refresh(user)
+    logger.info("role_request.decided user_id=%s role=%s decision=%s admin_id=%s",
+                user.id, requested, body.decision, current_user.id)
+
+    # The decision stands even if the email fails; the user also sees their role on next sign-in.
+    subject, text = _role_decision_email(user, requested, approve)
+    try:
+        await asyncio.to_thread(email_service.send_email, user.email, subject, text)
+    except Exception as exc:
+        logger.warning("role_request.email_failed user_id=%s error=%s", user.id, exc)
+    return user
+
+
 @router.post("/users", response_model=UserResponse)
 async def admin_create_user(
     user_in: AdminUserCreate,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(require_role([UserRole.ADMIN])),
 ):
-    res = await db.execute(select(User).where(User.email == user_in.email))
+    email = user_in.email.strip().lower()
+    res = await db.execute(select(User).where(func.lower(User.email) == email))
     if res.scalars().first():
         raise HTTPException(status_code=400, detail="Email already registered")
 
     new_user = User(
-        email=user_in.email,
+        email=email,
         hashed_password=get_password_hash(user_in.password),
         full_name=user_in.full_name,
         role=user_in.role,

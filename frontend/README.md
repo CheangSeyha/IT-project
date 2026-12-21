@@ -66,7 +66,8 @@ frontend/
     ├── components/          # one React component rendered in a fake browser (jsdom)
     │   ├── OpportunityCard.test.tsx
     │   ├── FilterSidebar.test.tsx
-    │   ├── ApplicationTrackerView.test.tsx
+    │   ├── AdminRoleRequests.test.tsx   admin queue for teacher/staff account requests
+    │   ├── AdminPostReviews.test.tsx    admin queue for teacher/staff posts
     │   └── NotificationDropdown.test.tsx
     └── e2e/                 # real Chromium + real frontend + real backend
         └── journeys.spec.ts
@@ -175,9 +176,9 @@ In Playwright output these show as `✘` but are counted under **passed**.
 |---|---|---|
 | FE-01 | Catalogue only shows the first 10 listings | `api.test.ts`, `journeys.spec.ts` |
 | FE-02 | Field of study / education / 90% match filters do nothing | `api.test.ts` |
-| FE-03 | Moving a tracker card erases the application notes | `api.test.ts` |
-| FE-04 | Expired login shows an empty board instead of "please sign in" | `api.test.ts` |
-| FE-05 | Tracker hides rejected applications and those outside the current filter | `ApplicationTrackerView.test.tsx` |
+| FE-03 | Moving a tracker card erases the application notes | removed with the tracker |
+| FE-04 | Expired login shows an empty board instead of "please sign in" | removed with the tracker |
+| FE-05 | Tracker hides rejected applications and those outside the current filter | removed with the tracker |
 | FE-07 | Sign-up form lets anyone choose Teacher / Staff | `journeys.spec.ts` |
 
 ---

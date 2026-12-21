@@ -31,7 +31,8 @@ interface FilterSidebarProps {
   language?: Language;
   /** Signed-in student/applicant with a profile, so match scores exist. */
   canMatch?: boolean;
-  /** Inside the mobile filter sheet: no card frame, no header (the sheet has its own). */
+  /** Inside the filter modal: no card frame and no header (the modal has its title and a Clear all button);
+   *  sections sit in two columns on wider screens. */
   embedded?: boolean;
 }
 
@@ -103,10 +104,17 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
   ];
 
   return (
-    <aside className={embedded ? 'w-full space-y-6' : 'w-full lg:w-72 bg-surface rounded-2xl border border-line p-5 space-y-6 shrink-0'}>
+    <aside
+      className={
+        embedded
+          ? 'w-full grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-6 items-start'
+          : 'w-full lg:w-72 bg-surface rounded-2xl border border-line p-5 space-y-6 shrink-0'
+      }
+    >
       {/* Sidebar Header */}
-      <div className={embedded ? 'flex items-center justify-end -mt-2' : 'flex items-center justify-between pb-4 border-b border-line'}>
-        <div className={embedded ? 'hidden' : 'flex items-center gap-2 text-ink font-semibold text-base'}>
+      {!embedded && (
+      <div className="flex items-center justify-between pb-4 border-b border-line">
+        <div className="flex items-center gap-2 text-ink font-semibold text-base">
           <Filter className="w-4 h-4 text-muted" />
           <span>{language === 'km' ? 'តម្រង' : 'Filters'}</span>
           {activeFilterCount > 0 && (
@@ -123,6 +131,7 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
           <span>{language === 'km' ? 'កំណត់ឡើងវិញ' : 'Reset'}</span>
         </button>
       </div>
+      )}
 
       {/* Scope: Local vs Overseas */}
       <div>

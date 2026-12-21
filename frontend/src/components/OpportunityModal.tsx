@@ -3,13 +3,12 @@
 import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { toast } from 'sonner';
-import confetti from 'canvas-confetti';
 import Link from 'next/link';
-import { Opportunity, ApplicationStatus, Language } from '@/types';
+import { Opportunity, Language } from '@/types';
 import { getStoredUser, recordOpportunityView } from '@/services/api';
 import { matchTier } from '@/components/MatchBadge';
-import { categoryLabel, workFormatLabel, statusLabel, dateLocale } from '@/lib/i18n';
-import { CustomSelect, SelectOption } from '@/components/CustomSelect';
+import { categoryLabel, workFormatLabel, dateLocale } from '@/lib/i18n';
+import { safeExternalUrl } from '@/lib/utils';
 import {
   X,
   ExternalLink,
@@ -47,12 +46,6 @@ interface OpportunityModalProps {
   opportunity: Opportunity | null;
   onClose: () => void;
   onToggleBookmark: (id: number) => void;
-  onUpdateStatus: (opportunityId: number, status: ApplicationStatus) => void;
-  currentStatus?: ApplicationStatus;
-  onApply?: (opp: Opportunity) => void;
-  isApplied?: boolean;
-  /** Pipeline stage and Apply are for students and signed-out visitors (who get a sign-in prompt). */
-  showStudentActions?: boolean;
   language?: Language;
 }
 
@@ -60,11 +53,6 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
   opportunity,
   onClose,
   onToggleBookmark,
-  onUpdateStatus,
-  currentStatus = 'saved',
-  onApply,
-  isApplied = false,
-  showStudentActions = true,
   language = 'en',
 }) => {
   const [activeTab, setActiveTab] = useState<'overview' | 'requirements' | 'funding' | 'match'>('overview');
@@ -90,31 +78,6 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
 
   // The caller confirms the change (or asks the visitor to sign in), so no toast here.
   const handleBookmarkToggle = () => onToggleBookmark(opportunity.id);
-
-  const handleStatusSelect = (status: ApplicationStatus) => {
-    onUpdateStatus(opportunity.id, status);
-    if (status === 'offered') {
-      try {
-        confetti({
-          particleCount: 90,
-          spread: 60,
-          origin: { y: 0.6 },
-        });
-      } catch {
-        // Fallback
-      }
-      toast.success(t('Congratulations on receiving the offer!', 'សូមអបអរសាទរដែលបានទទួលការផ្តល់ជូន!'));
-    } else if (status === 'applied') {
-      try {
-        confetti({ particleCount: 40, spread: 40 });
-      } catch {
-        // Fallback
-      }
-      toast.success(t('Application marked as submitted!', 'បានសម្គាល់ថាបានដាក់ពាក្យរួចហើយ!'));
-    } else {
-      toast.info(t(`Status updated to ${statusLabel(status, 'en')}`, `បានប្តូរស្ថានភាពទៅ ${statusLabel(status, 'km')}`));
-    }
-  };
 
   const tabs = [
     { id: 'overview' as const, label: language === 'km' ? 'ព័ត៌មានទូទៅ' : 'Overview & Details' },
@@ -415,32 +378,6 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
               </div>
             ))}
 
-            {/* Student Status Tracker Action */}
-            {showStudentActions && (
-            <div className="bg-slate-50 border border-slate-200 p-4 rounded-2xl flex items-center justify-between">
-              <div>
-                <span className="block text-xs font-bold text-slate-800">{t('Application Pipeline Stage', 'ដំណាក់កាលពាក្យស្នើសុំ')}</span>
-                <span className="text-[0.75rem] text-slate-500">{t('Advance status as you prepare or interview', 'ធ្វើបច្ចុប្បន្នភាពស្ថានភាពពេលអ្នករៀបចំ ឬសម្ភាសន៍')}</span>
-              </div>
-              <div className="w-52 shrink-0">
-                <CustomSelect<ApplicationStatus>
-                  value={currentStatus}
-                  onChange={handleStatusSelect}
-                  size="sm"
-                  dropdownClassName="min-w-[210px]"
-                  ariaLabel={t('Application Pipeline Stage', 'ដំណាក់កាលពាក្យស្នើសុំ')}
-                  options={[
-                    { value: 'saved', label: t('Saved', 'បានរក្សាទុក') },
-                    { value: 'preparing', label: t('Preparing Application', 'កំពុងរៀបចំពាក្យស្នើសុំ') },
-                    { value: 'applied', label: t('Applied', 'បានដាក់ពាក្យ') },
-                    { value: 'interviewing', label: t('Interviewing', 'សម្ភាសន៍') },
-                    { value: 'offered', label: t('Offered', 'ទទួលបានការផ្តល់ជូន') },
-                    { value: 'rejected', label: t('Archived', 'បានទុកក្នុងបណ្ណសារ') },
-                  ] satisfies SelectOption<ApplicationStatus>[]}
-                />
-              </div>
-            </div>
-            )}
           </div>
 
           {/* Footer Actions */}
@@ -462,7 +399,7 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
                       : 'រក្សាទុក'
                     : opportunity.is_bookmarked
                     ? 'Saved'
-                    : 'Bookmark'}
+                    : 'Save'}
                 </span>
               </button>
 
@@ -484,31 +421,21 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              {!showStudentActions ? null : isApplied ? (
-                <span className="px-4 py-2 text-xs font-bold rounded-2xl bg-emerald-100 text-emerald-800 border border-emerald-200 flex items-center space-x-1.5">
-                  <Check className="w-3.5 h-3.5 text-emerald-700" />
-                  <span>{language === 'km' ? 'បានដាក់ពាក្យរួចរាល់' : 'Applied'}</span>
-                </span>
-              ) : (
-                <button
-                  onClick={() => {
-                    if (onApply) onApply(opportunity);
-                  }}
-                  className="px-5 py-2 text-xs font-bold rounded-2xl bg-primary-600 text-white hover:bg-primary-700 flex items-center space-x-1.5 transition-colors"
-                >
-                  <span>{language === 'km' ? 'ដាក់ពាក្យ' : 'Apply'}</span>
-                </button>
-              )}
-
-              <a
-                href={opportunity.source_url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="px-4 py-2 text-xs font-semibold rounded-2xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 flex items-center space-x-1.5 transition-all"
-              >
-                <span>{language === 'km' ? 'គេហទំព័រដើម' : 'Open original listing'}</span>
-                <ExternalLink className="w-3.5 h-3.5" />
-              </a>
+              {(() => {
+                const externalHref = safeExternalUrl(opportunity.source_url);
+                if (!externalHref) return null;
+                return (
+                  <a
+                    href={externalHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-4 py-2 text-xs font-semibold rounded-2xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 flex items-center space-x-1.5 transition-all"
+                  >
+                    <span>{language === 'km' ? 'គេហទំព័រដើម' : 'Open original listing'}</span>
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                );
+              })()}
             </div>
           </div>
         </motion.div>

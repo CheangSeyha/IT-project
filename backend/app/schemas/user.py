@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import List, Optional
+from typing import List, Literal, Optional
 from pydantic import BaseModel, EmailStr, Field
 from app.models.user import UserRole
 
@@ -77,8 +77,13 @@ class UserRoleUpdate(BaseModel):
     role: UserRole
 
 
+class RoleRequestDecision(BaseModel):
+    """An admin's answer to a teacher/staff account request."""
+    decision: Literal["approve", "decline"]
+
+
 class AdminUserCreate(UserBase):
-    password: str
+    password: str = Field(min_length=PASSWORD_MIN_LENGTH, max_length=128)
 
 
 class AlertSettingsUpdate(BaseModel):

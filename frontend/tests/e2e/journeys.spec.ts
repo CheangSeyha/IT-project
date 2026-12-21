@@ -33,6 +33,12 @@ function emailedCode(email: string): string {
 const bookmarkSaved = (page: Page) =>
   page.waitForResponse(r => r.url().includes('/tracking/bookmarks/') && r.request().method() === 'POST' && r.ok());
 
+// UI-17: filters live in a modal opened by the filter icon button.
+const openFilters = async (page: Page) => {
+  await page.locator('#work-catalog').getByRole('button', { name: /^Filters/ }).click();
+  return page.getByRole('dialog', { name: 'Filters' });
+};
+
 const card = (page: Page, title: string) =>
   page.locator('#work-catalog').locator('article.group', { hasText: title }).first();
 
@@ -41,7 +47,8 @@ test.describe('visitor (not logged in)', () => {
     await page.goto('/opportunities');
     await expect(page.getByText('Chevening Master\'s Scholarship 2027').first()).toBeVisible();
     await expect(page.getByTitle(/% match with your profile/)).toHaveCount(0);
-    await expect(page.getByLabel('High profile match only')).toBeDisabled();
+    const filters = await openFilters(page);
+    await expect(filters.getByLabel('High profile match only')).toBeDisabled();
   });
 
   test('sees listings from the backend', async ({ page }) => {
@@ -52,7 +59,10 @@ test.describe('visitor (not logged in)', () => {
 
   test('Overseas filter shows only international listings', async ({ page }) => {
     await page.goto('/opportunities');
-    await page.locator('#work-catalog').getByRole('button', { name: 'Overseas' }).click();
+    const filters = await openFilters(page);
+    await filters.getByRole('button', { name: 'Overseas' }).click();
+    await filters.getByRole('button', { name: /^Show \d+ listings/ }).click();
+    await expect(filters).toBeHidden();
     // Filters live in the URL, so the search can be shared.
     await expect(page).toHaveURL(/scope=international/);
     await expect(page.locator('#work-catalog').getByText('Overseas', { exact: true }).first()).toBeVisible();
@@ -116,7 +126,7 @@ test.describe('email verification', () => {
     await submitLogin(page, email, 'Verify12345');
     await expect(page).toHaveURL(/\/verify-email/, { timeout: 15_000 });
     await page.getByRole('button', { name: 'Browse first' }).click();
-    await expect(page.getByRole('status').filter({ hasText: 'Verify your email to bookmark' })).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: 'Verify your email to save listings' })).toBeVisible();
   });
 });
 
@@ -133,9 +143,14 @@ test.describe('student journey', () => {
     })).json()).total;
     expect(highMatches).toBeGreaterThan(0);
 
+    const filters = await openFilters(page);
+    await filters.getByLabel('High profile match only').check();
+    await page.keyboard.press('Escape');
+    // 10 cards load first (UI-20), so the line reads "Showing N" or "Showing 10 of N".
+    await expect(page.getByText(/Showing/).first()).toContainText(
+      highMatches > 10 ? `Showing 10 of ${highMatches} listings` : `Showing ${highMatches} listings`
+    );
     await expect(card(page, 'Software Engineering Intern (Summer 2027)').getByTitle(/% match with your profile/)).toBeVisible();
-    await page.getByLabel('High profile match only').check();
-    await expect(page.getByText(/Showing/).first()).toContainText(`Showing ${highMatches} listings`);
     await expect(page.getByText('Digital Marketing & Content Intern')).toHaveCount(0);
 
     // The modal explains the score instead of a made-up 85%.
@@ -159,23 +174,17 @@ test.describe('student journey', () => {
     ]);
   });
 
-  test('track a listing and move it through the pipeline', async ({ page }) => {
+  test('a saved listing shows on the Saved page', async ({ page }) => {
     const title = 'MEXT Japanese Government Postgraduate Research Scholarship';
-    await card(page, title).getByTitle('Track in Pipeline').click();
-    await expect(card(page, title).getByTitle('Track in Pipeline')).toBeDisabled();
-    await page.getByRole('navigation', { name: 'Main' }).first().getByRole('link', { name: /my applications/i }).click();
-    await expect(page.getByRole('heading', { name: 'My applications' })).toBeVisible();
-    const select = page.locator('select').filter({ has: page.locator('option[value="interviewing"]') }).first();
-    await select.selectOption('interviewing');
-    await expect(page.getByText('1 Interviewing')).toBeVisible();
-
-    // the change reached the backend (the app saves in the background, so poll briefly)
-    const token = await page.evaluate(() => localStorage.getItem('opphub_token'));
-    await expect.poll(async () => {
-      const res = await page.request.get(`${API}/tracking/applications`, { headers: { Authorization: `Bearer ${token}` } });
-      const apps: { status: string; opportunity: { title: string } }[] = await res.json();
-      return apps.some(a => a.status === 'interviewing' && a.opportunity.title === title);
-    }, { timeout: 10_000 }).toBe(true);
+    await Promise.all([bookmarkSaved(page), card(page, title).getByTitle('Save Bookmark').click()]);
+    await page.getByRole('navigation', { name: 'Main' }).first().getByRole('link', { name: /saved/i }).click();
+    await expect(page.getByRole('heading', { name: 'Saved', level: 1 })).toBeVisible();
+    // The Saved page lists cards in <main>, not in the catalogue's #work-catalog.
+    const savedCard = page.locator('main article.group', { hasText: title });
+    await expect(savedCard).toBeVisible();
+    // clean up (the same POST toggles the bookmark off)
+    await Promise.all([bookmarkSaved(page), savedCard.getByTitle('Remove Bookmark').click()]);
+    await expect(savedCard).toHaveCount(0);
   });
 });
 
@@ -208,6 +217,7 @@ test.describe('role pages', () => {
     await form.getByRole('button', { name: 'Post opportunity' }).click();
     const row = page.getByRole('listitem').filter({ hasText: title });
     await expect(row).toBeVisible();
+    await expect(row.getByText('Waiting for admin review')).toBeVisible(); // PR-13: hidden from students until approved
 
     await row.getByRole('button', { name: 'Edit' }).click();
     const edit = page.getByRole('dialog', { name: 'Edit opportunity' });
@@ -232,7 +242,21 @@ test.describe('catalogue', () => {
     await expect(page.getByText('Senior Full-Stack Developer (FastAPI & Next.js)')).toHaveCount(0);
   });
 
-  // FE-01 (fixed): listings load in pages of 24 with "Load more" (see the pagination test at the end).
+  // UI-19: the sort menu sits next to the filter button and is kept in the URL.
+  test('sorts listings A to Z and by soonest deadline', async ({ page, request }) => {
+    const az = (await (await request.get(`${API}/opportunities?sort=title_asc&page_size=1`)).json()).items[0].title;
+    await page.goto('/opportunities');
+    await page.getByLabel('Sort listings').selectOption('title_asc');
+    await expect(page).toHaveURL(/sort=title_asc/);
+    await expect(page.locator('#work-catalog article.group').first()).toContainText(az);
+
+    const soonest = (await (await request.get(`${API}/opportunities?sort=deadline&page_size=1`)).json()).items[0].title;
+    await page.getByLabel('Sort listings').selectOption('deadline');
+    await expect(page).toHaveURL(/sort=deadline/);
+    await expect(page.locator('#work-catalog article.group').first()).toContainText(soonest);
+  });
+
+  // FE-01 (fixed): listings load 10 at a time as you scroll (see the pagination test at the end).
   test('shows every listing, not only the first 10', async ({ page, request }) => {
     const total = (await (await request.get(`${API}/opportunities`)).json()).total;
     expect(total).toBeGreaterThan(10);
@@ -292,33 +316,46 @@ test.describe('staff analytics', () => {
   });
 });
 
-// Runs last: it adds listings, then removes them, so earlier tests see only the demo seed.
+// UI-20: lazy loading. 10 cards first, then 10 more each time the bottom of the grid scrolls into view.
+// Runs last: it adds listings (25 in total = three pages), then removes them.
 test.describe('pagination', () => {
-  test('loads 24 at a time with "Load more"', async ({ page, request }) => {
+  test('loads 10 cards at a time as the visitor scrolls', async ({ page, request }) => {
     const token = (await (await request.post(`${API}/auth/login`, {
       form: { username: 'admin@opphub.kh', password: 'password123' },
     })).json()).access_token;
     const auth = { Authorization: `Bearer ${token}` };
     const seeded = (await (await request.get(`${API}/opportunities`)).json()).total;
-    const extra = 25 - seeded + 3; // 28 listings in total: 24 on page 1, 4 more
+    const total = 25;
     const created: number[] = [];
     try {
-      for (let i = 0; i < extra; i++) {
+      for (let i = 0; i < total - seeded; i++) {
         const res = await request.post(`${API}/opportunities`, {
-          headers: auth,
+          headers: auth, // admin posts go live at once
           data: { title: `Paging Test Listing ${i}`, organization: 'E2E', category: 'job', location_type: 'local', description: 'x' },
         });
         created.push((await res.json()).id);
       }
-      const total = seeded + extra;
+      const cards = page.locator('#work-catalog article.group');
+      const showing = page.getByText(/Showing/).first();
+      const pageSizes = new Set<string>();
+      page.on('request', r => {
+        const url = new URL(r.url());
+        if (url.pathname.endsWith('/opportunities') && url.searchParams.has('page_size')) pageSizes.add(url.searchParams.get('page_size')!);
+      });
 
       await page.goto('/opportunities');
-      await expect(page.getByText(/Showing/).first()).toContainText(`Showing 24 of ${total} listings`);
-      await page.getByRole('button', { name: `Load ${total - 24} more` }).click();
-      await expect(page.getByText(/Showing/).first()).toContainText(`Showing ${total} listings`);
-      await expect(page.getByRole('button', { name: /Load \d+ more/ })).toHaveCount(0);
-      // The oldest demo listing is only on page 2, and is now visible.
+      await expect(showing).toContainText(`Showing 10 of ${total} listings`);
+      await expect(cards).toHaveCount(10);
+      await expect(page.getByRole('button', { name: /Load \d+ more/ })).toHaveCount(0); // no button: scrolling loads
+
+      await cards.last().scrollIntoViewIfNeeded();
+      await expect(showing).toContainText(`Showing 20 of ${total} listings`);
+      await cards.last().scrollIntoViewIfNeeded();
+      await expect(showing).toContainText(`Showing ${total} listings`);
+      await expect(cards).toHaveCount(total);
+      // The oldest demo listing is only on the last page, and is now visible.
       await expect(page.getByText('Senior Full-Stack Developer (FastAPI & Next.js)').first()).toBeVisible();
+      expect(Array.from(pageSizes)).toEqual(['10']);
     } finally {
       for (const id of created) await request.delete(`${API}/opportunities/${id}`, { headers: auth });
     }

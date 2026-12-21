@@ -1,25 +1,18 @@
 from datetime import datetime, timedelta
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import select, and_, func
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.api.v1.auth import get_current_user, require_role, require_verified_user
 from app.models.user import User, UserRole
-from app.models.opportunity import Opportunity
+from app.models.opportunity import Opportunity, ReviewStatus
 from app.models.scraper import ScraperLog
-from app.models.tracking import Bookmark, ApplicationTracker, CuratedCollection
+from app.models.tracking import Bookmark
 from app.schemas.opportunity import OpportunityResponse
 from app.services.analytics import staff_analytics
-from app.schemas.tracking import (
-    ApplicationTrackerCreate,
-    ApplicationTrackerUpdate,
-    ApplicationTrackerResponse,
-    CuratedCollectionCreate,
-    CuratedCollectionResponse,
-)
 
 router = APIRouter()
 
@@ -29,8 +22,13 @@ Limit = Query(200, ge=1, le=MAX_LIST_LIMIT)
 Offset = Query(0, ge=0)
 
 
-async def ensure_opportunity_exists(db: AsyncSession, opportunity_id: int) -> None:
-    if await db.get(Opportunity, opportunity_id) is None:
+# Students and the public only ever see listings an admin approved (or that never needed review).
+IS_LIVE = Opportunity.review_status == ReviewStatus.APPROVED.value
+
+
+async def ensure_live_opportunity(db: AsyncSession, opportunity_id: int) -> None:
+    opp = await db.get(Opportunity, opportunity_id)
+    if opp is None or opp.review_status != ReviewStatus.APPROVED.value:
         raise HTTPException(status_code=404, detail="Opportunity not found")
 
 
@@ -45,7 +43,7 @@ async def list_bookmarks(
     query = (
         select(Opportunity)
         .join(Bookmark, Bookmark.opportunity_id == Opportunity.id)
-        .where(Bookmark.user_id == current_user.id)
+        .where(Bookmark.user_id == current_user.id, IS_LIVE)  # hidden while an edit waits for review
         .order_by(Bookmark.created_at.desc(), Bookmark.id.desc())
         .offset(offset)
         .limit(limit)
@@ -66,16 +64,17 @@ async def toggle_bookmark(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(require_verified_user),
 ):
-    await ensure_opportunity_exists(db, opportunity_id)
     res = await db.execute(
         select(Bookmark).where(Bookmark.user_id == current_user.id, Bookmark.opportunity_id == opportunity_id)
     )
     bookmark = res.scalars().first()
     if bookmark:
+        # Removing always works, even if the listing went back to review after being saved.
         await db.delete(bookmark)
         await db.commit()
         return {"bookmarked": False, "message": "Bookmark removed"}
     else:
+        await ensure_live_opportunity(db, opportunity_id)
         new_bm = Bookmark(user_id=current_user.id, opportunity_id=opportunity_id)
         db.add(new_bm)
         try:
@@ -86,191 +85,12 @@ async def toggle_bookmark(
         return {"bookmarked": True, "message": "Bookmark added"}
 
 
-# --- Application Tracker ---
-@router.get("/applications", response_model=List[ApplicationTrackerResponse])
-async def list_applications(
-    limit: int = Limit,
-    offset: int = Offset,
-    db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(require_verified_user),
-):
-    query = (
-        select(ApplicationTracker)
-        .where(ApplicationTracker.user_id == current_user.id)
-        .order_by(ApplicationTracker.updated_at.desc(), ApplicationTracker.id.desc())
-        .offset(offset)
-        .limit(limit)
-    )
-    res = await db.execute(query)
-    trackers = res.scalars().all()
-
-    # One query for all the listings, not one per tracker.
-    opp_ids = {tr.opportunity_id for tr in trackers}
-    opps = {}
-    if opp_ids:
-        opps = {o.id: o for o in (await db.execute(select(Opportunity).where(Opportunity.id.in_(opp_ids)))).scalars()}
-
-    items = []
-    for tr in trackers:
-        opp = opps.get(tr.opportunity_id)
-        tr_resp = ApplicationTrackerResponse.from_orm(tr)
-        if opp:
-            tr_resp.opportunity = OpportunityResponse.from_orm(opp)
-        items.append(tr_resp)
-    return items
-
-
-@router.post("/applications", response_model=ApplicationTrackerResponse)
-async def create_application_tracker(
-    tracker_in: ApplicationTrackerCreate,
-    db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(require_verified_user),
-):
-    await ensure_opportunity_exists(db, tracker_in.opportunity_id)
-    res = await db.execute(
-        select(ApplicationTracker).where(
-            ApplicationTracker.user_id == current_user.id,
-            ApplicationTracker.opportunity_id == tracker_in.opportunity_id,
-        )
-    )
-    existing = res.scalars().first()
-    if existing:
-        existing.status = tracker_in.status
-        if tracker_in.notes is not None:
-            existing.notes = tracker_in.notes
-        existing.updated_at = datetime.utcnow()
-        await db.commit()
-        await db.refresh(existing)
-        return ApplicationTrackerResponse.from_orm(existing)
-
-    new_tracker = ApplicationTracker(
-        user_id=current_user.id,
-        opportunity_id=tracker_in.opportunity_id,
-        status=tracker_in.status,
-        notes=tracker_in.notes,
-        applied_date=datetime.utcnow(),
-    )
-    db.add(new_tracker)
-    try:
-        await db.commit()
-    except IntegrityError:
-        # Another request created this tracker at the same moment: update that one instead.
-        await db.rollback()
-        return await create_application_tracker(tracker_in, db, current_user)
-    await db.refresh(new_tracker)
-    return ApplicationTrackerResponse.from_orm(new_tracker)
-
-
-@router.put("/applications/{tracker_id}", response_model=ApplicationTrackerResponse)
-async def update_application_tracker(
-    tracker_id: int,
-    tracker_update: ApplicationTrackerUpdate,
-    db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(require_verified_user),
-):
-    res = await db.execute(
-        select(ApplicationTracker).where(
-            ApplicationTracker.id == tracker_id, ApplicationTracker.user_id == current_user.id
-        )
-    )
-    tracker = res.scalars().first()
-    if not tracker:
-        raise HTTPException(status_code=404, detail="Application tracker record not found")
-
-    tracker.status = tracker_update.status
-    if tracker_update.notes is not None:
-        tracker.notes = tracker_update.notes
-    tracker.updated_at = datetime.utcnow()
-
-    await db.commit()
-    await db.refresh(tracker)
-    return ApplicationTrackerResponse.from_orm(tracker)
-
-
-@router.delete("/applications/{tracker_id}")
-async def delete_application_tracker(
-    tracker_id: int,
-    db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(require_verified_user),
-):
-    res = await db.execute(
-        select(ApplicationTracker).where(
-            ApplicationTracker.id == tracker_id, ApplicationTracker.user_id == current_user.id
-        )
-    )
-    tracker = res.scalars().first()
-    if not tracker:
-        raise HTTPException(status_code=404, detail="Application tracker record not found")
-
-    await db.delete(tracker)
-    await db.commit()
-    return {"message": "Application removed from tracker"}
-
-
-# --- Teacher Curation ---
-@router.get("/curated", response_model=List[CuratedCollectionResponse])
-async def list_curated_collections(
-    limit: int = Limit,
-    offset: int = Offset,
-    db: AsyncSession = Depends(get_db),
-):
-    res = await db.execute(
-        select(CuratedCollection)
-        .order_by(CuratedCollection.created_at.desc(), CuratedCollection.id.desc())
-        .offset(offset)
-        .limit(limit)
-    )
-    return res.scalars().all()
-
-
-@router.post("/curated", response_model=CuratedCollectionResponse)
-async def create_curated_collection(
-    collection_in: CuratedCollectionCreate,
-    db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(require_role([UserRole.TEACHER, UserRole.STAFF, UserRole.ADMIN])),
-):
-    wanted = set(collection_in.opportunity_ids)
-    found = set((await db.execute(select(Opportunity.id).where(Opportunity.id.in_(wanted)))).scalars()) if wanted else set()
-    missing = sorted(wanted - found)
-    if missing:
-        raise HTTPException(status_code=404, detail=f"Opportunity not found: {', '.join(map(str, missing))}")
-
-    new_collection = CuratedCollection(
-        teacher_id=current_user.id,
-        title=collection_in.title,
-        description=collection_in.description,
-        target_group=collection_in.target_group,
-    )
-    new_collection.set_opportunities(collection_in.opportunity_ids)
-    db.add(new_collection)
-    await db.commit()
-    await db.refresh(new_collection)
-    return CuratedCollectionResponse.from_orm(new_collection)
-
-
-@router.delete("/curated/{collection_id}")
-async def delete_curated_collection(
-    collection_id: int,
-    db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(require_role([UserRole.TEACHER, UserRole.STAFF, UserRole.ADMIN])),
-):
-    res = await db.execute(select(CuratedCollection).where(CuratedCollection.id == collection_id))
-    col = res.scalars().first()
-    if not col:
-        raise HTTPException(status_code=404, detail="Curated collection not found")
-    if current_user.role == UserRole.TEACHER and col.teacher_id != current_user.id:
-        raise HTTPException(status_code=403, detail="Not authorized to delete this collection")
-    await db.delete(col)
-    await db.commit()
-    return {"message": "Collection deleted successfully"}
-
-
 @router.get("/analytics")
 async def get_engagement_analytics(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(require_role([UserRole.STAFF, UserRole.ADMIN])),
 ):
-    """Counted from recorded views, searches, bookmarks and applications. No estimates."""
+    """Counted from recorded views, searches and bookmarks. No estimates."""
     return await staff_analytics(db)
 
 
@@ -286,7 +106,7 @@ async def get_notifications(
     # 1. Closing soon opportunities
     closing_res = await db.execute(
         select(Opportunity)
-        .where(Opportunity.deadline.isnot(None), Opportunity.deadline >= now, Opportunity.deadline <= in_14_days)
+        .where(IS_LIVE, Opportunity.deadline.isnot(None), Opportunity.deadline >= now, Opportunity.deadline <= in_14_days)
         .order_by(Opportunity.deadline.asc())
         .limit(3)
     )
@@ -304,7 +124,7 @@ async def get_notifications(
 
     # 2. Latest Opportunities
     latest_res = await db.execute(
-        select(Opportunity).order_by(Opportunity.created_at.desc()).limit(2)
+        select(Opportunity).where(IS_LIVE).order_by(Opportunity.created_at.desc()).limit(2)
     )
     for opp in latest_res.scalars().all():
         notifications.append({
@@ -317,19 +137,35 @@ async def get_notifications(
             "opportunityId": opp.id,
         })
 
-    # 3. Latest Curated Collections
-    col_res = await db.execute(
-        select(CuratedCollection).order_by(CuratedCollection.created_at.desc()).limit(2)
-    )
-    for col in col_res.scalars().all():
-        notifications.append({
-            "id": 3000 + col.id,
-            "title": "Teacher Collection Shared",
-            "message": f"'{col.title}' was curated for {col.target_group or 'students'}.",
-            "timestamp": "Recent",
-            "read": True,
-            "type": "curation",
-        })
+    # 3. Admins: teacher/staff account requests and posts waiting for a decision
+    if current_user is not None and current_user.role == UserRole.ADMIN:
+        posts = (await db.execute(
+            select(func.count()).select_from(Opportunity)
+            .where(Opportunity.review_status == ReviewStatus.PENDING.value)
+        )).scalar_one()
+        if posts:
+            notifications.append({
+                "id": 3001,
+                "title": "Posts Waiting for Review",
+                "message": f"{posts} post{'s' if posts != 1 else ''} from teachers or staff "
+                           f"{'are' if posts != 1 else 'is'} waiting for your review.",
+                "timestamp": "Now",
+                "read": False,
+                "type": "review",
+            })
+        waiting = (await db.execute(
+            select(func.count()).select_from(User).where(User.requested_role.isnot(None))
+        )).scalar_one()
+        if waiting:
+            notifications.append({
+                "id": 3000,
+                "title": "Account Requests Waiting",
+                "message": f"{waiting} account request{'s' if waiting != 1 else ''} for teacher or staff "
+                           f"{'are' if waiting != 1 else 'is'} waiting for your decision.",
+                "timestamp": "Now",
+                "read": False,
+                "type": "request",
+            })
 
     # 4. Scraper activity
     log_res = await db.execute(

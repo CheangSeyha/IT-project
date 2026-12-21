@@ -47,10 +47,10 @@ Finding career, training, and scholarship opportunities in Cambodia is currently
 - Real-time faceted search powered by **Meilisearch**.
 - Granular search criteria: Job title, required skills, field of study, education level, program format (on-site / remote / hybrid), and application deadlines (e.g., closing soon).
 
-### 👤 User Portals & Application Tracking
-- **Interactive Tracking**: Kanban pipeline (`Saved` → `Applied` → `Interview` → `Offer` / `Rejected`).
+### 👤 User Portals
+- **Saved listings**: Students save (bookmark) listings and see the next deadlines on one page.
 - **Smart Alerts**: Automated email and in-app alerts triggered when newly crawled listings match user profiles.
-- **Curated Collections**: Instructors can curate and broadcast specific opportunity bundles to students.
+- **Account requests**: People who sign up as teacher or career staff stay students until an admin approves or declines them; both answers are emailed.
 
 ---
 
@@ -61,10 +61,10 @@ The platform implements Role-Based Access Control across five distinct user grou
 | Role | Permissions & Core Capabilities |
 | :--- | :--- |
 | **Public Users** | Search, filter, and view open opportunity listings without an account. |
-| **Students** | Bookmark listings, manage personal application pipelines, set match alerts, and configure skill profiles. |
-| **Teachers** | Curate and share targeted opportunity lists with students; post academic events and seminars. |
-| **Staff / Career Officers** | Post verified institutional opportunities; view student engagement metrics and search analytics. |
-| **Admin** | Manage crawler target URLs, schedule spiders, moderate listings, monitor crawler health, and manage user roles. |
+| **Students** | Save listings, set match alerts, and configure skill profiles. |
+| **Teachers** | Post school work, academic events and seminars for students; each post is shown after an admin approves it. |
+| **Staff / Career Officers** | Post institutional opportunities (live after admin review); view student engagement metrics and search analytics. |
+| **Admin** | Manage crawler target URLs, schedule spiders, moderate listings, monitor crawler health, approve teacher/staff account requests, and manage user roles. |
 
 ---
 

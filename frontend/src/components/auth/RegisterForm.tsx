@@ -40,8 +40,9 @@ export function RegisterForm({
       setError(t('Fill in your name, email and password.', 'សូមបំពេញឈ្មោះ អ៊ីមែល និងពាក្យសម្ងាត់។'));
       return;
     }
-    if (password.length < 6) {
-      setError(t('Use at least 6 characters for the password.', 'ពាក្យសម្ងាត់ត្រូវមានយ៉ាងតិច ៦ តួអក្សរ។'));
+    // Same rule as the backend (PASSWORD_MIN_LENGTH in schemas/user.py).
+    if (password.length < 8) {
+      setError(t('Use at least 8 characters for the password.', 'ពាក្យសម្ងាត់ត្រូវមានយ៉ាងតិច ៨ តួអក្សរ។'));
       return;
     }
     setLoading(true);
@@ -97,7 +98,7 @@ export function RegisterForm({
           className={inputClasses}
         />
       </Field>
-      <Field label={t('Password', 'ពាក្យសម្ងាត់')} htmlFor="reg-password" hint={t('At least 6 characters.', 'យ៉ាងតិច ៦ តួអក្សរ។')}>
+      <Field label={t('Password', 'ពាក្យសម្ងាត់')} htmlFor="reg-password" hint={t('At least 8 characters.', 'យ៉ាងតិច ៨ តួអក្សរ។')}>
         <PasswordInput id="reg-password" autoComplete="new-password" value={password} onChange={e => setPassword(e.target.value)} />
       </Field>
 
