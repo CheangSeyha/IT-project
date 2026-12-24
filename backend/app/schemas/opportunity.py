@@ -124,6 +124,23 @@ class PostReviewDecision(BaseModel):
         return self
 
 
+class CrawledModerationDecision(BaseModel):
+    """Approve, hide or reject a crawled listing. Rejecting needs a note for the audit trail."""
+    decision: Literal["approve", "hide", "reject"]
+    note: Optional[str] = Field(None, max_length=500)
+
+    @field_validator("note")
+    @classmethod
+    def strip_note(cls, v: Optional[str]) -> Optional[str]:
+        return v.strip() or None if v is not None else None
+
+    @model_validator(mode="after")
+    def reject_needs_note(self):
+        if self.decision == "reject" and not self.note:
+            raise ValueError("Give a reason when rejecting a crawled listing")
+        return self
+
+
 class OpportunityListResponse(BaseModel):
     total: int
     page: int

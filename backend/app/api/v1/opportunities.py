@@ -21,6 +21,7 @@ from app.services.analytics import record_search, VIEW_DEDUPE_MINUTES
 from app.services.search import keyword_ids
 from app.services.matching import HIGH_MATCH_THRESHOLD, can_score, education_levels, score_opportunity, user_level
 from app.schemas.opportunity import (
+    CrawledModerationDecision,
     MatchDetails,
     OpportunityCreate,
     OpportunityUpdate,
@@ -337,6 +338,24 @@ async def list_posts_waiting_for_review(
     return items
 
 
+@router.get("/moderation", response_model=List[OpportunityResponse])
+async def list_crawled_listings_for_moderation(
+    status: Optional[ReviewStatus] = Query(None, description="Filter crawled listings by review status"),
+    limit: int = Query(200, ge=1, le=500),
+    offset: int = Query(0, ge=0),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_role([UserRole.ADMIN])),
+):
+    """Crawled listings for admin moderation, newest first, optionally filtered by status."""
+    query = select(Opportunity).where(Opportunity.created_by.is_(None))
+    if status is not None:
+        query = query.where(Opportunity.review_status == status.value)
+    res = await db.execute(
+        query.order_by(Opportunity.created_at.desc(), Opportunity.id.desc()).offset(offset).limit(limit)
+    )
+    return [OpportunityResponse.from_orm(o) for o in res.scalars().all()]
+
+
 def _review_email(opp: Opportunity, poster: User, approved: bool, note: Optional[str]) -> tuple[str, str]:
     link = f"{settings.FRONTEND_URL}/opportunities/{opp.id}"
     if approved:
@@ -392,6 +411,42 @@ async def review_post(
             await asyncio.to_thread(email_service.send_email, poster.email, subject, text)
         except Exception as exc:
             logger.warning("post_review.email_failed opportunity_id=%s error=%s", opp.id, exc)
+    return OpportunityResponse.from_orm(opp)
+
+
+@router.post("/{opportunity_id}/moderate", response_model=OpportunityResponse)
+async def moderate_crawled_listing(
+    opportunity_id: int,
+    body: CrawledModerationDecision,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_role([UserRole.ADMIN])),
+):
+    """Approve (verify and publish), hide (take down temporarily) or reject a crawled listing."""
+    opp = await db.get(Opportunity, opportunity_id)
+    if not opp:
+        raise HTTPException(status_code=404, detail="Opportunity not found")
+    if opp.created_by is not None:
+        raise HTTPException(status_code=409, detail="Only crawled listings can be moderated here")
+
+    now = datetime.utcnow()
+    if body.decision == "approve":
+        opp.review_status = ReviewStatus.APPROVED.value
+        opp.is_verified = True
+        opp.review_note = None
+    elif body.decision == "hide":
+        opp.review_status = ReviewStatus.HIDDEN.value
+        opp.is_verified = False
+        opp.review_note = body.note
+    else:
+        opp.review_status = ReviewStatus.REJECTED.value
+        opp.is_verified = False
+        opp.review_note = body.note
+    opp.reviewed_at = now
+    opp.updated_at = now
+    await db.commit()
+    await db.refresh(opp)
+    logger.info("crawled_moderation.decided opportunity_id=%s decision=%s admin_id=%s",
+                opp.id, body.decision, current_user.id)
     return OpportunityResponse.from_orm(opp)
 
 

@@ -183,7 +183,7 @@ The 11 tables fall into five groups.
   - `created_by` is the poster. `NULL` means the crawler made it (or it is an old row from before Sprint 1). Owner checks on edit and delete use this column.
   - `source_name` and `source_url` say where the listing came from; `source_name` is display text. For crawled rows `scraper_source_id` points to the source; it stays when the source is renamed and becomes `NULL` when the source is deleted.
   - The crawler treats two listings as the same when `source_url` matches or when `title` + `organization` give the same key (`save_listings` in `backend/app/services/crawler/runner.py`). It only refreshes a duplicate that the same source made (same `scraper_source_id`).
-  - `is_verified` is `false` for crawled listings. The admin moderation task (Sprint 3) will build on it.
+  - `is_verified` is `false` for crawled listings until an admin approves them. Admins can approve, hide or reject a crawled listing (`POST /api/v1/opportunities/{id}/moderate`); hidden and rejected listings stay in the database but are not public (`review_status = 'hidden' | 'rejected'`).
 
 ### Student and teacher activity
 

@@ -26,10 +26,11 @@ class WorkFormat(str, enum.Enum):
 
 
 class ReviewStatus(str, enum.Enum):
-    """Teacher/staff posts wait for an admin. Only APPROVED listings reach students and the public."""
+    """Admin review state. Only APPROVED listings reach students and the public."""
     PENDING = "pending"
     APPROVED = "approved"
     REJECTED = "rejected"
+    HIDDEN = "hidden"  # crawled listing taken down by an admin; can be approved again later
 
 
 def dedupe_key(title: str, organization: str) -> str:
@@ -50,7 +51,8 @@ class Opportunity(Base):
             sqlite_where=text("created_by IS NULL"), postgresql_where=text("created_by IS NULL"),
         ),
         CheckConstraint(
-            "review_status IN ('pending', 'approved', 'rejected')", name="ck_opportunities_review_status"
+            "review_status IN ('pending', 'approved', 'rejected', 'hidden')",
+            name="ck_opportunities_review_status",
         ),
     )
 
@@ -84,7 +86,8 @@ class Opportunity(Base):
     source_name = Column(String, nullable=False)  # e.g., "CamHR", "BongThom", "MEXT", "Chevening"
     is_verified = Column(Boolean, default=False)
 
-    # Admin review of teacher/staff posts. Crawled and admin listings are approved from the start.
+    # Admin review of teacher/staff posts. Crawled and admin listings start approved.
+    # Admins can also approve, hide or reject crawled listings (review_status hidden/rejected).
     review_status = Column(String, nullable=False, default=ReviewStatus.APPROVED.value,
                            server_default=ReviewStatus.APPROVED.value, index=True)
     review_note = Column(Text, nullable=True)  # the admin's reason when a post is rejected

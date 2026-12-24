@@ -283,6 +283,27 @@ def test_0010_sources_get_a_schedule_mode(engine):
         ]
 
 
+def test_0011_crawled_listings_can_be_hidden(engine):
+    upgrade_to(engine, "0010")
+    with engine.begin() as conn:
+        add_listing(conn, 1)
+    upgrade_to(engine, "head")
+    with engine.begin() as conn:
+        conn.execute(text("UPDATE opportunities SET review_status = 'hidden' WHERE id = 1"))
+        assert conn.execute(text("SELECT review_status FROM opportunities WHERE id = 1")).scalar() == "hidden"
+        with pytest.raises(IntegrityError):
+            with conn.begin_nested():
+                conn.execute(text("UPDATE opportunities SET review_status = 'maybe' WHERE id = 1"))
+    with engine.begin() as conn:
+        command.downgrade(_alembic_config(conn), "0010")
+    with engine.connect() as conn:
+        assert conn.execute(text("SELECT review_status FROM opportunities WHERE id = 1")).scalar() == "approved"
+    with engine.begin() as conn:
+        with pytest.raises(IntegrityError):
+            with conn.begin_nested():
+                conn.execute(text("UPDATE opportunities SET review_status = 'hidden' WHERE id = 1"))
+
+
 # RQ-09 (test plan: docs/testing/role-request-queue-test-plan.md)
 def test_0008_drops_curated_tables(engine):
     upgrade_to(engine, "0007")
